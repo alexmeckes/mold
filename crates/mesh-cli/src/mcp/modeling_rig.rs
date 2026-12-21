@@ -3586,7 +3586,7 @@ fn build_sdf_blend_mesh_gpu(
                                 };
                                 let denom = vb - va;
                                 let t = if denom.abs() > 1e-12 {
-                                    (-va / denom).clamp(1e-4, 1.0 - 1e-4)
+                                    (-va / denom).clamp(0.08, 0.92)
                                 } else {
                                     0.5
                                 };
@@ -3614,7 +3614,9 @@ fn build_sdf_blend_mesh_gpu(
         return Err("sdf_sculpt(use_gpu=true) produced empty isosurface".into());
     }
 
-    // Optional Taubin smoothing (lambda = 0.45, mu = -0.47).
+    let raw_positions = positions.clone();
+
+    // Optional Taubin smoothing (lambda = 0.42, mu = -0.43) with validation fallback.
     if opts.smooth_iterations > 0 {
         let mut adj: Vec<Vec<usize>> = vec![Vec::new(); positions.len()];
         for &[a, b, c] in &tris {
@@ -3629,10 +3631,9 @@ fn build_sdf_blend_mesh_gpu(
             nbs.sort_unstable();
             nbs.dedup();
         }
-        let backup = positions.clone();
         let mut scratch = positions.clone();
         for _ in 0..opts.smooth_iterations {
-            for factor in [0.45_f64, -0.47_f64] {
+            for factor in [0.42_f64, -0.43_f64] {
                 for (i, nbs) in adj.iter().enumerate() {
                     if nbs.is_empty() {
                         scratch[i] = positions[i];
@@ -3654,173 +3655,165 @@ fn build_sdf_blend_mesh_gpu(
                 positions.copy_from_slice(&scratch);
             }
         }
-        // Revert smoothing if any triangle became degenerate.
-        let has_degen = tris.iter().any(|&[a, b, c]| {
-            let ab = [
-                positions[b][0] - positions[a][0],
-                positions[b][1] - positions[a][1],
-                positions[b][2] - positions[a][2],
-            ];
-            let ac = [
-                positions[c][0] - positions[a][0],
-                positions[c][1] - positions[a][1],
-                positions[c][2] - positions[a][2],
-            ];
-            let cx = ab[1] * ac[2] - ab[2] * ac[1];
-            let cy = ab[2] * ac[0] - ab[0] * ac[2];
-            let cz = ab[0] * ac[1] - ab[1] * ac[0];
-            cx * cx + cy * cy + cz * cz <= 1e-18
-        });
-        if has_degen {
-            positions = backup;
-        }
     }
 
-    if opts.ground_z {
-        let min_z = positions.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
-        if min_z.is_finite() {
-            for p in &mut positions {
-                p[2] -= min_z;
+    let build_candidate_mesh = |pts_in: &[[f64; 3]],
+                                tris_in: &[[usize; 3]],
+                                ground_z: bool|
+     -> (PolyMesh, BTreeMap<String, Vec<FaceId>>) {
+        let mut pts = pts_in.to_vec();
+        if ground_z {
+            let min_z = pts.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+            if min_z.is_finite() {
+                for p in &mut pts {
+                    p[2] -= min_z;
+                }
             }
         }
-    }
-
-    // Ensure positive signed volume (outward orientation).
-    let signed_vol6: f64 = tris
-        .iter()
-        .map(|&[a, b, c]| {
-            let pa = positions[a];
-            let pb = positions[b];
-            let pc = positions[c];
-            pa[0] * (pb[1] * pc[2] - pb[2] * pc[1])
-                + pa[1] * (pb[2] * pc[0] - pb[0] * pc[2])
-                + pa[2] * (pb[0] * pc[1] - pb[1] * pc[0])
-        })
-        .sum();
-    if signed_vol6 < 0.0 {
-        for tri in &mut tris {
-            tri.swap(1, 2);
+        let mut oriented = tris_in.to_vec();
+        let signed_vol6: f64 = oriented
+            .iter()
+            .map(|&[a, b, c]| {
+                let pa = pts[a];
+                let pb = pts[b];
+                let pc = pts[c];
+                pa[0] * (pb[1] * pc[2] - pb[2] * pc[1])
+                    + pa[1] * (pb[2] * pc[0] - pb[0] * pc[2])
+                    + pa[2] * (pb[0] * pc[1] - pb[1] * pc[0])
+            })
+            .sum();
+        if signed_vol6 < 0.0 {
+            for tri in &mut oriented {
+                tri.swap(1, 2);
+            }
         }
-    }
-
-    let mut pmin = [f64::INFINITY; 3];
-    let mut pmax = [f64::NEG_INFINITY; 3];
-    for p in &positions {
-        for k in 0..3 {
-            pmin[k] = pmin[k].min(p[k]);
-            pmax[k] = pmax[k].max(p[k]);
+        let mut pmin = [f64::INFINITY; 3];
+        let mut pmax = [f64::NEG_INFINITY; 3];
+        for p in &pts {
+            for k in 0..3 {
+                pmin[k] = pmin[k].min(p[k]);
+                pmax[k] = pmax[k].max(p[k]);
+            }
         }
-    }
-    let span = [
-        (pmax[0] - pmin[0]).max(1e-6),
-        (pmax[1] - pmin[1]).max(1e-6),
-        (pmax[2] - pmin[2]).max(1e-6),
-    ];
+        let span = [
+            (pmax[0] - pmin[0]).max(1e-6),
+            (pmax[1] - pmin[1]).max(1e-6),
+            (pmax[2] - pmin[2]).max(1e-6),
+        ];
 
-    let mut mesh = PolyMesh::default();
-    let mut next_id = 1u64;
-    let mut vids = Vec::with_capacity(positions.len());
-    for pos in &positions {
-        let vid = VertexId(next_id);
-        next_id += 1;
-        mesh.vertices
-            .insert(vid, [pos[0] as f32, pos[1] as f32, pos[2] as f32]);
-        vids.push(vid);
-    }
-    let labeled_nodes: Vec<(&str, [f64; 3], bool)> = nodes
-        .iter()
-        .filter_map(|n| {
-            n.label
-                .as_deref()
-                .map(|lbl| (lbl, sdf_node_center(n), n.mirror_x))
-        })
-        .collect();
-    let mut node_labels: BTreeMap<String, Vec<FaceId>> = BTreeMap::new();
-    let mut edge_set: BTreeSet<(VertexId, VertexId)> = BTreeSet::new();
-    for &[a, b, c] in &tris {
-        let pa = positions[a];
-        let pb = positions[b];
-        let pc = positions[c];
-        let ab = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
-        let ac = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
-        let ax = (ab[1] * ac[2] - ab[2] * ac[1]).abs();
-        let ay = (ab[2] * ac[0] - ab[0] * ac[2]).abs();
-        let az = (ab[0] * ac[1] - ab[1] * ac[0]).abs();
-        let project_uv = |p: [f64; 3]| -> [f32; 2] {
-            let (u, v) = if az >= ax && az >= ay {
-                ((p[0] - pmin[0]) / span[0], (p[1] - pmin[1]) / span[1])
-            } else if ay >= ax {
-                ((p[0] - pmin[0]) / span[0], (p[2] - pmin[2]) / span[2])
-            } else {
-                ((p[1] - pmin[1]) / span[1], (p[2] - pmin[2]) / span[2])
+        let mut mesh = PolyMesh::default();
+        let mut next_id = 1u64;
+        let mut vids = Vec::with_capacity(pts.len());
+        for pos in &pts {
+            let vid = VertexId(next_id);
+            next_id += 1;
+            mesh.vertices
+                .insert(vid, [pos[0] as f32, pos[1] as f32, pos[2] as f32]);
+            vids.push(vid);
+        }
+        let labeled_nodes: Vec<(&str, [f64; 3], bool)> = nodes
+            .iter()
+            .filter_map(|n| {
+                n.label
+                    .as_deref()
+                    .map(|lbl| (lbl, sdf_node_center(n), n.mirror_x))
+            })
+            .collect();
+        let mut node_labels: BTreeMap<String, Vec<FaceId>> = BTreeMap::new();
+        let mut edge_set: BTreeSet<(VertexId, VertexId)> = BTreeSet::new();
+        for &[a, b, c] in &oriented {
+            let pa = pts[a];
+            let pb = pts[b];
+            let pc = pts[c];
+            let ab = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
+            let ac = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
+            let ax = (ab[1] * ac[2] - ab[2] * ac[1]).abs();
+            let ay = (ab[2] * ac[0] - ab[0] * ac[2]).abs();
+            let az = (ab[0] * ac[1] - ab[1] * ac[0]).abs();
+            let project_uv = |p: [f64; 3]| -> [f32; 2] {
+                let (u, v) = if az >= ax && az >= ay {
+                    ((p[0] - pmin[0]) / span[0], (p[1] - pmin[1]) / span[1])
+                } else if ay >= ax {
+                    ((p[0] - pmin[0]) / span[0], (p[2] - pmin[2]) / span[2])
+                } else {
+                    ((p[1] - pmin[1]) / span[1], (p[2] - pmin[2]) / span[2])
+                };
+                [u as f32, v as f32]
             };
-            [u as f32, v as f32]
-        };
-        let va = vids[a];
-        let vb = vids[b];
-        let vc = vids[c];
-        for (u, v) in [(va, vb), (vb, vc), (vc, va)] {
-            edge_set.insert(if u < v { (u, v) } else { (v, u) });
-        }
-        let fid = FaceId(next_id);
-        next_id += 1;
-        mesh.faces.insert(
-            fid,
-            PolyFace {
-                quad_diagonal: None,
-                shading: FaceShading::Flat,
-                vertices: vec![va, vb, vc],
-                corner_uvs: vec![project_uv(pa), project_uv(pb), project_uv(pc)],
-                material: 0,
-                hole_starts: Vec::new(),
-                hole_names: Vec::new(),
-            },
-        );
-        if !labeled_nodes.is_empty() {
-            let centroid = [
-                (pa[0] + pb[0] + pc[0]) / 3.0,
-                (pa[1] + pb[1] + pc[1]) / 3.0,
-                (pa[2] + pb[2] + pc[2]) / 3.0,
-            ];
-            let mut best_lbl = labeled_nodes[0].0;
-            let mut best_d2 = f64::INFINITY;
-            for &(lbl, ctr, mir) in &labeled_nodes {
-                let d2 = (centroid[0] - ctr[0]).powi(2)
-                    + (centroid[1] - ctr[1]).powi(2)
-                    + (centroid[2] - ctr[2]).powi(2);
-                if d2 < best_d2 {
-                    best_d2 = d2;
-                    best_lbl = lbl;
-                }
-                if mir {
-                    let md2 = (centroid[0] + ctr[0]).powi(2)
+            let va = vids[a];
+            let vb = vids[b];
+            let vc = vids[c];
+            for (u, v) in [(va, vb), (vb, vc), (vc, va)] {
+                edge_set.insert(if u < v { (u, v) } else { (v, u) });
+            }
+            let fid = FaceId(next_id);
+            next_id += 1;
+            mesh.faces.insert(
+                fid,
+                PolyFace {
+                    quad_diagonal: None,
+                    shading: FaceShading::Flat,
+                    vertices: vec![va, vb, vc],
+                    corner_uvs: vec![project_uv(pa), project_uv(pb), project_uv(pc)],
+                    material: 0,
+                    hole_starts: Vec::new(),
+                    hole_names: Vec::new(),
+                },
+            );
+            if !labeled_nodes.is_empty() {
+                let centroid = [
+                    (pa[0] + pb[0] + pc[0]) / 3.0,
+                    (pa[1] + pb[1] + pc[1]) / 3.0,
+                    (pa[2] + pb[2] + pc[2]) / 3.0,
+                ];
+                let mut best_lbl = labeled_nodes[0].0;
+                let mut best_d2 = f64::INFINITY;
+                for &(lbl, ctr, mir) in &labeled_nodes {
+                    let d2 = (centroid[0] - ctr[0]).powi(2)
                         + (centroid[1] - ctr[1]).powi(2)
                         + (centroid[2] - ctr[2]).powi(2);
-                    if md2 < best_d2 {
-                        best_d2 = md2;
+                    if d2 < best_d2 {
+                        best_d2 = d2;
                         best_lbl = lbl;
                     }
+                    if mir {
+                        let md2 = (centroid[0] + ctr[0]).powi(2)
+                            + (centroid[1] - ctr[1]).powi(2)
+                            + (centroid[2] - ctr[2]).powi(2);
+                        if md2 < best_d2 {
+                            best_d2 = md2;
+                            best_lbl = lbl;
+                        }
+                    }
                 }
+                node_labels
+                    .entry(best_lbl.to_owned())
+                    .or_default()
+                    .push(fid);
             }
-            node_labels
-                .entry(best_lbl.to_owned())
-                .or_default()
-                .push(fid);
         }
+        for (u, v) in edge_set {
+            let eid = EdgeId(next_id);
+            next_id += 1;
+            mesh.edges.insert(
+                eid,
+                PolyEdge {
+                    vertices: [u, v],
+                    seam: false,
+                    crease: 0.0,
+                },
+            );
+        }
+        mesh.next_id = next_id;
+        (mesh, node_labels)
+    };
+
+    let (mut mesh, mut node_labels) = build_candidate_mesh(&positions, &tris, opts.ground_z);
+    if mesh_model::validate(&mesh).is_err() && opts.smooth_iterations > 0 {
+        let fallback = build_candidate_mesh(&raw_positions, &tris, opts.ground_z);
+        mesh = fallback.0;
+        node_labels = fallback.1;
     }
-    for (u, v) in edge_set {
-        let eid = EdgeId(next_id);
-        next_id += 1;
-        mesh.edges.insert(
-            eid,
-            PolyEdge {
-                vertices: [u, v],
-                seam: false,
-                crease: 0.0,
-            },
-        );
-    }
-    mesh.next_id = next_id;
 
     mesh_model::validate(&mesh)
         .map_err(|e| format!("sdf_sculpt(use_gpu=true) extracted mesh failed validation: {e}"))?;

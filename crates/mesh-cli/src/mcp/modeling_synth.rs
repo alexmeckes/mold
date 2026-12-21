@@ -2280,7 +2280,12 @@ mod gpu_mcp_tests {
             assert_eq!(val["executor"], json!("wgpu_compute"));
             assert_eq!(val["resolution"], json!(128));
             assert!(val["rasterized_texels"].as_u64().unwrap_or(0) > 0);
-            assert!(val["textures"]["albedo"]["bytes"].as_u64().unwrap_or(0) > 0);
+            assert!(
+                val["textures"]["albedo"]["byte_length"]
+                    .as_u64()
+                    .unwrap_or(0)
+                    > 0
+            );
             println!(
                 "MCP synthesize_material(use_gpu=true, 128x128): executor={}, elapsed={elapsed_ms:.2}ms",
                 val["executor"]
