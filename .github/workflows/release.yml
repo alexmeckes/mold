@@ -1,0 +1,136 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional version label for manual release builds (e.g. v0.1.0-rc1)"
+        required: false
+        default: "dev"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_RELEASE_LTO: "off"
+
+jobs:
+  build-release:
+    name: Build Release (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain and target
+        run: |
+          rustup show
+          rustup target add ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build mold and mesh-cli release binaries
+        run: >
+          cargo build --locked --release
+          --target ${{ matrix.target }}
+          -p mesh-cli
+          --bin mold
+          --bin mesh-cli
+
+      - name: Package Unix archive & SHA-256 checksum
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME:-${{ github.event.inputs.tag || 'dev' }}}"
+          STAGE="mold-${VERSION}-${{ matrix.target }}"
+          mkdir -p "dist/${STAGE}"
+          cp "target/${{ matrix.target }}/release/mold" "dist/${STAGE}/mold"
+          cp "target/${{ matrix.target }}/release/mesh-cli" "dist/${STAGE}/mesh-cli"
+          cp README.md CHANGELOG.md CONSTITUTION.md "dist/${STAGE}/"
+          chmod +x "dist/${STAGE}/mold" "dist/${STAGE}/mesh-cli"
+          tar -C dist -czf "dist/${STAGE}.tar.gz" "${STAGE}"
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist && sha256sum "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256")
+          else
+            (cd dist && shasum -a 256 "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256")
+          fi
+
+      - name: Package Windows archive & SHA-256 checksum
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } elseif ("${{ github.event.inputs.tag }}") { "${{ github.event.inputs.tag }}" } else { "dev" }
+          $stage = "mold-$version-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path "dist/$stage" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/mold.exe" "dist/$stage/mold.exe"
+          Copy-Item "target/${{ matrix.target }}/release/mesh-cli.exe" "dist/$stage/mesh-cli.exe"
+          Copy-Item README.md, CHANGELOG.md, CONSTITUTION.md "dist/$stage/"
+          Compress-Archive -Path "dist/$stage" -DestinationPath "dist/$stage.zip" -Force
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/$stage.zip").Hash.ToLowerInvariant()
+          "$hash  $stage.zip" | Out-File -Encoding ascii -NoNewline "dist/$stage.zip.sha256"
+
+      - name: Upload packaged release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform release archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Assemble combined SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          cat *.sha256 | sort > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release and attach archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber
+          else
+            gh release create "${TAG}" release-assets/* \
+              --title "Mold ${TAG}" \
+              --generate-notes
+          fi
