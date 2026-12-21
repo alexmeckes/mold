@@ -117,8 +117,7 @@ fn conditioned_cap_keeps_authored_zero_error_and_real_contact_rejections_atomic(
             params: Box::new(p),
         },
     )
-    .err()
-    .expect("zero error budget accepted");
+    .expect_err("zero error budget accepted");
     assert!(error.to_string().contains("binary32 conversion"));
     assert_eq!(before, serde_json::to_vec(&base).unwrap());
     let contact = evaluate_reference(
@@ -152,8 +151,7 @@ fn conditioned_cap_keeps_authored_zero_error_and_real_contact_rejections_atomic(
             params: Box::new(params()),
         },
     )
-    .err()
-    .expect("intended contact accepted");
+    .expect_err("intended contact accepted");
     assert!(
         error.to_string().contains("contact") || error.to_string().contains("intersection"),
         "{error}"

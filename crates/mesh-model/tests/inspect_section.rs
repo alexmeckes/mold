@@ -80,10 +80,10 @@ fn ordinary_section_retains_annulus_frame_ancestry_and_all_source_bits() {
     ) {
         for (p, q) in world.iter().zip(chart) {
             assert!((p[2] - 1. - 0.125 * p[0] - 0.0625 * p[1]).abs() < 1e-14);
-            for k in 0..3 {
+            for (k, &coord) in p.iter().enumerate() {
                 let reconstructed =
                     report.frame.origin[k] + report.frame.x[k] * q[0] + report.frame.y[k] * q[1];
-                assert!((p[k] - reconstructed).abs() < 2e-12);
+                assert!((coord - reconstructed).abs() < 2e-12);
             }
         }
     }

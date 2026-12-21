@@ -280,9 +280,7 @@ fn cube() -> PolyMesh {
 #[track_caller]
 fn rejected(m: &PolyMesh, operation: Operation) -> ModelError {
     let before = serde_json::to_vec(m).unwrap();
-    let error = plan(m, &operation)
-        .err()
-        .expect("invalid section extrusion accepted");
+    let error = plan(m, &operation).expect_err("invalid section extrusion accepted");
     assert_eq!(before, serde_json::to_vec(m).unwrap());
     error
 }

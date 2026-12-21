@@ -460,6 +460,7 @@ dependencies = [
  "mesh-document",
  "mesh-gpu",
  "mesh-model",
+ "mesh-render",
  "png",
  "schemars",
  "serde",

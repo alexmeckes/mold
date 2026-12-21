@@ -256,7 +256,7 @@ fn nema23_five_hole_flange_euler_bounds_and_binary_checkpoint_roundtrip() -> Res
 
     let checkpoint = flange.to_binary_checkpoint()?;
     assert_eq!(&checkpoint[0..8], b"GEOMBIN1");
-    assert_eq!(u32::from_le_bytes(checkpoint[8..12].try_into().unwrap()), 2);
+    assert_eq!(u32::from_le_bytes(checkpoint[8..12].try_into().unwrap()), 3);
 
     let restored = Model::from_binary(&checkpoint)?;
     assert_eq!(restored.revision(), flange.revision());

@@ -389,10 +389,10 @@ fn main() -> Result<()> {
             let chain = derived::lod_chain_with_options(&source, &targets, max_error, &options)?;
             let elapsed_ms = start.elapsed().as_secs_f64() * 1000.;
             timings.push(elapsed_ms);
-            if let Some(previous) = &retained {
-                if previous != &chain {
-                    return Err("repeated chain geometry/reports differ".into());
-                }
+            if let Some(previous) = &retained
+                && previous != &chain
+            {
+                return Err("repeated chain geometry/reports differ".into());
             }
             eprintln!(
                 "{name}: measured chain {} completed in {elapsed_ms:.3} ms",

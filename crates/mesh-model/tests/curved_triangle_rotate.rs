@@ -145,7 +145,7 @@ fn noncoplanar_rotation_has_independent_interior_bound_and_retains_exact_fields(
             assert_eq!(out.edges[&id], *e);
         }
     }
-    for id in parents.iter().copied() {
+    for &id in &parents {
         assert_eq!(p.provenance[&id], parents);
         let f = &out.faces[&id];
         assert_eq!(f.shading, FaceShading::Smooth);

@@ -9,6 +9,7 @@ default-run = "mold"
 schemars.workspace = true
 mesh-core.workspace = true
 mesh-model.workspace = true
+mesh-render.workspace = true
 mesh-document.workspace = true
 mesh-gpu.workspace = true
 serde.workspace = true

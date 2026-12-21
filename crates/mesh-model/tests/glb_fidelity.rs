@@ -36,7 +36,7 @@ fn unpack(bytes: &[u8]) -> (Value, Vec<u8>) {
 }
 fn pack(doc: &Value, binary: &[u8]) -> Vec<u8> {
     let mut text = serde_json::to_vec(doc).unwrap();
-    while text.len() % 4 != 0 {
+    while !text.len().is_multiple_of(4) {
         text.push(b' ');
     }
     let mut out = b"glTF".to_vec();

@@ -4,9 +4,10 @@ use crate::{
     mcp::{
         modeling,
         render::{
-            CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
-            render_character_turnaround_png, render_expression_sheet_png, render_png,
-            render_pose_sheet_png,
+            CameraOverride, CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, OverlayFlags,
+            RenderOptions, RenderOverlayData, RoleLabel, ShadingMode,
+            render_character_turnaround_png, render_expression_sheet_png,
+            render_materials_from_view, render_png, render_pose_sheet_png, resolve_focus_role,
         },
         variants::{DEFAULT_TILE_SIZE, MAX_TILE_SIZE, MIN_TILE_SIZE, tool_explore_variants},
     },
@@ -447,6 +448,39 @@ pub(crate) fn definitions() -> Value {
                         },
                         "required": ["origin", "normal"],
                         "additionalProperties": false
+                    },
+                    "camera_eye": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional custom world-space camera eye position [x, y, z] for look-at framing."
+                    },
+                    "camera_target": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional custom world-space camera look-at target [x, y, z]."
+                    },
+                    "focus_role": {
+                        "type": "string",
+                        "description": "Optional semantic $role or named selection to frame tightly (zooming into a local feature, joint, pocket, or seam)."
+                    },
+                    "show_bones": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Overlay 3D skeleton bone shafts and joint markers from the active character rig (respecting clip_name/clip_time pose)."
+                    },
+                    "show_colliders": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Overlay 3D collision hull wireframes (cyan) and ragdoll capsules (orange) from the active document."
+                    },
+                    "show_sockets": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Overlay 3D RGB XYZ axis triads for bone-attached sockets from the active document."
                     },
                     "token": { "type": "string", "description": "Optional prepared preview token to render an unpublished candidate." },
                     "lod_level": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Optional LOD level to render (0 = base mesh, 1..=8 = generated LOD from generate_lods)." },
@@ -2831,6 +2865,59 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     Some((origin, normal))
                 }
             };
+            let camera_eye: Option<[f32; 3]> = match args.get("camera_eye") {
+                None | Some(Value::Null) => None,
+                Some(_) => {
+                    let v = parse_vec3_f64(args, "camera_eye")?;
+                    if v.iter().any(|x| !x.is_finite()) {
+                        return Err(
+                            "render_preview 'camera_eye' must contain finite numbers".into()
+                        );
+                    }
+                    let f = [v[0] as f32, v[1] as f32, v[2] as f32];
+                    if f.iter().any(|x| !x.is_finite()) {
+                        return Err("render_preview 'camera_eye' exceeds finite f32 range".into());
+                    }
+                    Some(f)
+                }
+            };
+            let camera_target: Option<[f32; 3]> = match args.get("camera_target") {
+                None | Some(Value::Null) => None,
+                Some(_) => {
+                    let v = parse_vec3_f64(args, "camera_target")?;
+                    if v.iter().any(|x| !x.is_finite()) {
+                        return Err(
+                            "render_preview 'camera_target' must contain finite numbers".into()
+                        );
+                    }
+                    let f = [v[0] as f32, v[1] as f32, v[2] as f32];
+                    if f.iter().any(|x| !x.is_finite()) {
+                        return Err(
+                            "render_preview 'camera_target' exceeds finite f32 range".into()
+                        );
+                    }
+                    Some(f)
+                }
+            };
+            let focus_role: Option<String> = match optional_str(args, "focus_role")? {
+                None => None,
+                Some(raw) => {
+                    let trimmed = raw.trim();
+                    if trimmed.is_empty() {
+                        return Err("render_preview 'focus_role' must be non-empty".into());
+                    }
+                    Some(trimmed.to_owned())
+                }
+            };
+            let show_bones = optional_bool(args, "show_bones", false)?;
+            let show_colliders = optional_bool(args, "show_colliders", false)?;
+            let show_sockets = optional_bool(args, "show_sockets", false)?;
+            let overlay_flags = OverlayFlags {
+                show_bones,
+                show_colliders,
+                show_sockets,
+            };
+            let render_materials = render_materials_from_view(&materials);
 
             let render_for_view = |mesh: &PolyMesh, opts: &RenderOptions<'_>| {
                 if opts.view == CameraView::CharacterTurnaround {
@@ -2848,6 +2935,9 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                             .into(),
                     );
                 }
+                if focus_role.is_some() {
+                    return Err("render_preview 'focus_role' requires source='active'".into());
+                }
                 let opts = RenderOptions {
                     view,
                     size,
@@ -2859,10 +2949,17 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     ao,
                     perspective,
                     section_plane,
-                    materials: &materials,
+                    materials: &render_materials,
                     pbr_materials: &comp.pbr_materials,
                     embedded_textures: &comp.embedded_textures,
                     role_labels: &[],
+                    camera: CameraOverride {
+                        camera_eye,
+                        camera_target,
+                        ..CameraOverride::default()
+                    },
+                    overlays: OverlayFlags::default(),
+                    overlay_data: RenderOverlayData::default(),
                 };
                 (render_for_view(&comp.mesh, &opts)?, source, Vec::new())
             } else {
@@ -2886,6 +2983,53 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 } else {
                     preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?
                 };
+                let mut camera = if let Some(ref role) = focus_role {
+                    resolve_focus_role(session, token.as_deref(), mesh.as_ref(), role)?
+                } else {
+                    CameraOverride::default()
+                };
+                camera.camera_eye = camera_eye;
+                camera.camera_target = camera_target;
+
+                let collider_mesh_refs: Vec<&PolyMesh> =
+                    active_assets.colliders.iter().map(|c| &c.mesh).collect();
+                let ragdoll_capsules = active_assets
+                    .character_ragdoll
+                    .as_ref()
+                    .map(|r| r.capsules.as_slice())
+                    .unwrap_or(&[]);
+                let evaluated_pose = if let Some(skin) = active_assets.character_skin.as_ref()
+                    && (clip_name.is_some() || clip_time.is_some())
+                {
+                    let target_clip = match clip_name.as_deref() {
+                        Some(name) => skin.clips.iter().find(|c| c.name == name),
+                        None => skin.clips.first(),
+                    };
+                    if let Some(clip) = target_clip {
+                        mesh_model::character_skin::evaluate_clip_pose(
+                            &skin.bones,
+                            clip,
+                            clip_time.unwrap_or(0.0),
+                            true,
+                        )
+                        .ok()
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let overlay_data = RenderOverlayData {
+                    skin: active_assets.character_skin.as_ref(),
+                    pose: evaluated_pose.as_ref(),
+                    bone_world_frames: &[],
+                    collider_meshes: &collider_mesh_refs,
+                    indexed_colliders: &[],
+                    ragdoll_capsules,
+                    pack_sockets: &active_assets.character_sockets,
+                    bone_sockets: None,
+                    world_sockets: &[],
+                };
                 let opts = RenderOptions {
                     view,
                     size,
@@ -2897,10 +3041,13 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     ao,
                     perspective,
                     section_plane,
-                    materials: &materials,
+                    materials: &render_materials,
                     pbr_materials: &active_assets.materials,
                     embedded_textures: &active_assets.embedded_textures,
                     role_labels: &role_labels,
+                    camera,
+                    overlays: overlay_flags,
+                    overlay_data,
                 };
                 let out = match view {
                     CameraView::ExpressionSheet => {
@@ -2999,6 +3146,12 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 "ao": ao,
                 "perspective": perspective,
                 "section_plane": section_plane.map(|(o, n)| json!({"origin": o, "normal": n})),
+                "camera_eye": camera_eye,
+                "camera_target": camera_target,
+                "focus_role": focus_role,
+                "show_bones": show_bones,
+                "show_colliders": show_colliders,
+                "show_sockets": show_sockets,
                 "entity_scope": entity_scope,
                 "token": token,
                 "lod_level": lod_level,

@@ -268,7 +268,7 @@ definition when you need to review step arguments or body-local resources.
 
 ## Python client and task baseline
 
-The standard-library [Python client](../sdk/python/mesh_kernel.py) handles lossless
+The standard-library [Python client](../sdk/python/mold/_legacy/mesh_kernel.py) handles lossless
 integer IDs, finite JSON, bounded requests, serialized calls, streamed responses,
 stderr capture, revisions, focused discovery and preview cleanup. GPU is the default;
 reference execution must be explicit. See its [usage guide](../sdk/python/README.md)

@@ -175,7 +175,8 @@ fn assessments_separate_valid_geometry_target_counts_and_explicit_quality_bounds
     let before = source.clone();
     let lod = qem(&source, 7);
     let lod_before = lod.clone();
-    let unspecified = derived::assess_lods(&source, &[lod.clone()], &Default::default()).unwrap();
+    let unspecified =
+        derived::assess_lods(&source, std::slice::from_ref(&lod), &Default::default()).unwrap();
     assert!(unspecified[0].geometry_valid);
     assert!(!unspecified[0].target_reached);
     assert_eq!(unspecified[0].actual_triangles, 8);
@@ -192,7 +193,7 @@ fn assessments_separate_valid_geometry_target_counts_and_explicit_quality_bounds
         maximum_sampled_normal_deviation_degrees: Some(0.),
         ..Default::default()
     };
-    let assessed = derived::assess_lods(&source, &[lod.clone()], &options).unwrap();
+    let assessed = derived::assess_lods(&source, std::slice::from_ref(&lod), &options).unwrap();
     assert_eq!(assessed[0].sampled_quality, SampledQualityStatus::Pass);
     assert!(!assessed[0].target_reached);
     assert_eq!(source, before);
@@ -253,14 +254,14 @@ fn invalid_thresholds_budgets_targets_geometry_and_forged_metadata_reject() {
             maximum_sampled_distance: Some(threshold),
             ..Default::default()
         };
-        assert!(derived::assess_lods(&source, &[lod.clone()], &options).is_err());
+        assert!(derived::assess_lods(&source, std::slice::from_ref(&lod), &options).is_err());
     }
     for threshold in [-1., 181., f64::NAN, f64::INFINITY] {
         let options = LodAssessmentOptions {
             maximum_sampled_normal_deviation_degrees: Some(threshold),
             ..Default::default()
         };
-        assert!(derived::assess_lods(&source, &[lod.clone()], &options).is_err());
+        assert!(derived::assess_lods(&source, std::slice::from_ref(&lod), &options).is_err());
     }
     let budget = LodAssessmentOptions {
         quality: quality::Options {
@@ -269,7 +270,7 @@ fn invalid_thresholds_budgets_targets_geometry_and_forged_metadata_reject() {
         },
         ..Default::default()
     };
-    assert!(derived::assess_lods(&source, &[lod.clone()], &budget).is_err());
+    assert!(derived::assess_lods(&source, std::slice::from_ref(&lod), &budget).is_err());
     let mut forged = lod.clone();
     forged.lod.actual_triangles = 1;
     assert!(derived::assess_lods(&source, &[forged], &Default::default()).is_err());

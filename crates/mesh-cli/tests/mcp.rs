@@ -10007,3 +10007,212 @@ fn mcp_character_split_tools_and_legacy_rig_and_skin_compat() {
         "expected clean exit code 0; stderr={stderr_text}"
     );
 }
+
+#[test]
+fn mcp_render_preview_custom_camera_focus_role_and_debug_overlays() {
+    let png_magic: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+    let decode_rgba = |bytes: &[u8]| -> (u32, u32, Vec<u8>) {
+        assert!(bytes.len() > 64 && bytes.starts_with(&png_magic));
+        let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        let mut reader = decoder.read_info().expect("valid png header");
+        let mut buf = vec![0u8; reader.output_buffer_size().expect("png buffer size")];
+        let info = reader.next_frame(&mut buf).expect("valid png frame");
+        buf.truncate(info.buffer_size());
+        (info.width, info.height, buf)
+    };
+    let diff_pixels = |a: &[u8], b: &[u8]| -> usize {
+        assert_eq!(a.len(), b.len());
+        a.as_chunks::<4>()
+            .0
+            .iter()
+            .zip(b.as_chunks::<4>().0.iter())
+            .filter(|(pa, pb)| {
+                pa[0].abs_diff(pb[0]) > 4 || pa[1].abs_diff(pb[1]) > 4 || pa[2].abs_diff(pb[2]) > 4
+            })
+            .count()
+    };
+
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("mcp-render-camera-overlays");
+
+    // 0. Verify render_preview schema advertises all 6 new parameters.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    let rp = tools
+        .iter()
+        .find(|t| t["name"] == "render_preview")
+        .expect("render_preview tool definition");
+    let props = rp["inputSchema"]["properties"]
+        .as_object()
+        .expect("render_preview properties");
+    for key in [
+        "camera_eye",
+        "camera_target",
+        "focus_role",
+        "show_bones",
+        "show_colliders",
+        "show_sockets",
+    ] {
+        assert!(
+            props.contains_key(key),
+            "render_preview schema missing parameter {key}"
+        );
+    }
+
+    // 1. Author an asymmetric box with an inset+extruded pocket so $top/$cap differs from full bounds.
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [4.0, 2.0, 2.0] }),
+    );
+    client.call_tool_json("inset_faces", json!({ "target": "$top", "distance": 0.55 }));
+    client.call_tool_json(
+        "extrude_faces",
+        json!({ "target": "$cap", "distance": -0.6 }),
+    );
+
+    let base_path = out_dir.join("base.png");
+    let base_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "path": base_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(base_resp["isError"], true, "{base_resp}");
+    let (_, _, base_rgba) = decode_rgba(&std::fs::read(&base_path).unwrap());
+
+    // 2. Custom camera_eye + camera_target (perspective).
+    let custom_cam_path = out_dir.join("custom_cam.png");
+    let custom_cam_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "perspective": true,
+            "camera_eye": [-3.0, 2.5, 3.2],
+            "camera_target": [0.5, 0.0, 0.3],
+            "path": custom_cam_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(custom_cam_resp["isError"], true, "{custom_cam_resp}");
+    let (_, _, custom_cam_rgba) = decode_rgba(&std::fs::read(&custom_cam_path).unwrap());
+    assert!(
+        diff_pixels(&base_rgba, &custom_cam_rgba) > 400,
+        "expected camera_eye+camera_target to visibly change MCP render_preview"
+    );
+
+    // 3. focus_role zooming tightly into "$cap".
+    let focus_path = out_dir.join("focus_cap.png");
+    let focus_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "focus_role": "$cap",
+            "path": focus_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(focus_resp["isError"], true, "{focus_resp}");
+    let (_, _, focus_rgba) = decode_rgba(&std::fs::read(&focus_path).unwrap());
+    assert!(
+        diff_pixels(&base_rgba, &focus_rgba) > 300,
+        "expected focus_role='$cap' to visibly zoom into local feature"
+    );
+
+    // Coincident camera_eye and camera_target must return an MCP tool error.
+    let bad_cam = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "size": 128,
+            "camera_eye": [1.0, 1.0, 1.0],
+            "camera_target": [1.0, 1.0, 1.0]
+        }),
+    );
+    assert_eq!(bad_cam["isError"], true, "{bad_cam}");
+
+    // 4. Build a rigged character with collider + ragdoll + socket and verify 3D debug overlays.
+    let base_char = client.call_tool_json(
+        "character_sculpt",
+        json!({
+            "action": "build_character_base",
+            "archetype": "stylized",
+            "resolution": 16
+        }),
+    );
+    assert_eq!(base_char["status"], json!("ok"), "{base_char}");
+    let rigged = client.call_tool_json(
+        "rig_and_skin",
+        json!({ "action": "auto_rig", "preset": "biped" }),
+    );
+    assert_eq!(rigged["status"], json!("ok"), "{rigged}");
+    let ragdoll = client.call_tool_json("rig_and_skin", json!({ "action": "fit_ragdoll" }));
+    assert_eq!(ragdoll["status"], json!("ok"), "{ragdoll}");
+    let socket = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_socket",
+            "socket_name": "weapon_r",
+            "bone_name": "forearm_r",
+            "world_position": [0.46, 0.02, 0.98]
+        }),
+    );
+    assert_eq!(socket["status"], json!("ok"), "{socket}");
+    let col = client.call_tool_json(
+        "build_collision_hull",
+        json!({ "mode": "convex_hull", "name_prefix": "hero_col" }),
+    );
+    assert_ne!(col["isError"], true, "{col}");
+
+    let char_base_path = out_dir.join("char_base.png");
+    let char_base_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "path": char_base_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(char_base_resp["isError"], true, "{char_base_resp}");
+    let (_, _, char_base_rgba) = decode_rgba(&std::fs::read(&char_base_path).unwrap());
+
+    let char_overlay_path = out_dir.join("char_overlays.png");
+    let char_overlay_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "show_bones": true,
+            "show_colliders": true,
+            "show_sockets": true,
+            "path": char_overlay_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(char_overlay_resp["isError"], true, "{char_overlay_resp}");
+    let (_, _, char_overlay_rgba) = decode_rgba(&std::fs::read(&char_overlay_path).unwrap());
+    let overlay_diff = diff_pixels(&char_base_rgba, &char_overlay_rgba);
+    assert!(
+        overlay_diff > 200,
+        "expected show_bones+show_colliders+show_sockets to visibly draw overlays, diff={overlay_diff}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+}

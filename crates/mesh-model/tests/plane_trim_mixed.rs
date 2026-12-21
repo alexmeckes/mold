@@ -209,9 +209,7 @@ fn protected_holed_cap_contact_crossing_tiny_gap_and_bore_controls() {
         let mut m = base.clone();
         move_gland(&mut m, 0.25, -2., 1.25 + dz);
         validate(&m).unwrap();
-        let error = plan_trim(&m, p.clone())
-            .err()
-            .expect("unselected holed cap contact accepted");
+        let error = plan_trim(&m, p.clone()).expect_err("unselected holed cap contact accepted");
         let msg = error.to_string();
         assert!(
             msg.contains("contact") || msg.contains("intersection"),
@@ -297,17 +295,13 @@ fn mixed_domain_keeps_intended_contact_and_global_relative_precision_guards() {
     )
     .unwrap();
     validate(&contact).unwrap();
-    let error = plan_trim(&contact, params())
-        .err()
-        .expect("mixed-domain exact cap contact accepted");
+    let error = plan_trim(&contact, params()).expect_err("mixed-domain exact cap contact accepted");
     assert!(error.to_string().contains("exact cap contacts"), "{error}");
     let mut tiny = base.clone();
     move_gland(&mut tiny, 2f32.powi(-12), 3., 0.);
     validate(&tiny).unwrap();
     let mut p = params();
     p.max_rounding_error = 1.;
-    let error = plan_trim(&tiny, p)
-        .err()
-        .expect("protected local feature ignored");
+    let error = plan_trim(&tiny, p).expect_err("protected local feature ignored");
     assert!(error.to_string().contains("feature"), "{error}");
 }
