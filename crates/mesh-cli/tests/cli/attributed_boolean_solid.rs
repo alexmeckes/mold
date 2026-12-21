@@ -77,7 +77,14 @@ fn attributed_boolean_solid_discovery_painted_pocket_scalar_replay_and_rollback(
     );
     let i = ok(&mut c, json!({"command":"inspect"}));
     // inspect accumulates per-triangle binary64 volumes.
-    assert!(i["mesh"]["signed_volume"].as_f64().unwrap().to_bits().abs_diff(44f64.to_bits()) <= 1);
+    assert!(
+        i["mesh"]["signed_volume"]
+            .as_f64()
+            .unwrap()
+            .to_bits()
+            .abs_diff(44f64.to_bits())
+            <= 1
+    );
     assert_eq!(i["mesh"]["components"], 1);
     assert_eq!(i["mesh"]["boundary_edges"], 0);
     let before = ok(&mut c, json!({"command":"get_mesh"}));

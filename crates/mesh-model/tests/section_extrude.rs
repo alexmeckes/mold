@@ -139,9 +139,15 @@ fn world_section_extrusion_matches_two_independent_oblique_annular_spacers() {
         );
         assert!(created.iter().all(|v| v.0 >= source.next_id));
         let section = plane_trim::inspect_section(
-            &source, &source.faces.keys().copied().collect::<Vec<_>>(), &params(height).plane,
-        ).unwrap();
-        assert_eq!(planned.output_roles["section_sources"], section.regions[0].source_faces);
+            &source,
+            &source.faces.keys().copied().collect::<Vec<_>>(),
+            &params(height).plane,
+        )
+        .unwrap();
+        assert_eq!(
+            planned.output_roles["section_sources"],
+            section.regions[0].source_faces
+        );
         assert_eq!(planned.output_roles["section_sources"].len(), 8);
         for id in &planned.output_roles["walls"] {
             assert_eq!(out.faces[id].vertices.len(), 4);
