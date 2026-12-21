@@ -24,6 +24,10 @@ pub mod sdf_blend;
 pub use sdf_blend::{
     SdfBlendOptions, SdfBlendResult, SdfBoolOp, SdfNode, SdfPrimitiveKind, build_sdf_blend_mesh,
 };
+pub mod voxel_remesh;
+pub use voxel_remesh::{
+    VoxelRemeshOptions, VoxelRemeshResult, shell_closed_solid, voxel_remesh_mesh, voxel_remesh_soup,
+};
 pub mod character_base;
 pub use character_base::{
     CharacterArchetype, CharacterBaseOptions, CharacterBaseResult, CharacterPose, CharacterSocket,
