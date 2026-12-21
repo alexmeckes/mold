@@ -528,6 +528,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mesh-render"
+version = "0.1.0"
+dependencies = [
+ "mesh-core",
+ "mesh-model",
+ "png",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "mikktspace"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,14 @@
+[package]
+name = "mesh-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure-Rust safe orthographic & perspective PBR software rasterizer with custom camera framing and 3D debug overlays."
+
+[dependencies]
+mesh-core.workspace = true
+mesh-model.workspace = true
+png = "0.18.1"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
