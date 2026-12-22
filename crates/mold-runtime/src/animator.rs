@@ -1,6 +1,7 @@
-//! Zero-allocation runtime skeletal animation, smooth crossfade blending,
-//! socket tracking, ragdoll world-capsule synchronization, and analytic two-bone IK
-//! controller consuming [`PackSkin`] straight from `MOLDPAK1`.
+//! Zero-allocation runtime skeletal animation, 2D locomotion blendspaces, masked
+//! upper-body overlays, smooth crossfade blending, socket tracking, ragdoll
+//! world-capsule synchronization, analytic two-bone IK, secondary spring-bone
+//! chains, and head/eye look-at solver consuming [`PackSkin`] straight from `MOLDPAK1`.
 use crate::error::{Result as RuntimeResult, RuntimeError, invalid};
 use crate::ik::{TwoBoneIkResult, solve_two_bone_ik};
 use crate::moldpack::{MoldPack, PackBone, PackSkin};
@@ -44,11 +45,122 @@ pub struct CrossfadeState {
     pub duration_sec: f32,
 }
 
+/// A single animation clip sample placed at 2D coordinates inside a locomotion blendspace.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct BlendSpace2DSample {
+    pub clip_name: String,
+    pub coords: [f32; 2],
+}
+
+/// Configuration for the zero-allocation runtime head & eye look-at solver.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct LookAtConfig {
+    /// Overall look-at blend weight in `0.0..=1.0` (default `1.0`).
+    pub weight: f32,
+    /// Fraction of yaw/pitch distributed to `neck` in `0.0..=1.0` (default `0.30`).
+    pub neck_share: f32,
+    /// Fraction of yaw/pitch distributed to `head` in `0.0..=1.0` (default `0.70`).
+    pub head_share: f32,
+    /// Fraction of residual gaze angle distributed to `eye_l`/`eye_r` in `0.0..=1.0` (default `1.0`).
+    pub eye_share: f32,
+    /// Maximum horizontal yaw deflection in radians (`> 0.0`, default `1.15`).
+    pub max_yaw_rad: f32,
+    /// Maximum vertical pitch deflection in radians (`> 0.0`, default `0.65`).
+    pub max_pitch_rad: f32,
+    /// Maximum per-eye gaze deflection in radians (`> 0.0`, default `0.45`).
+    pub max_eye_angle_rad: f32,
+    /// Character local forward axis (default `[0.0, 1.0, 0.0]` — Mold `+Y` character front).
+    pub forward_axis: [f32; 3],
+}
+
+impl Default for LookAtConfig {
+    fn default() -> Self {
+        Self {
+            weight: 1.0,
+            neck_share: 0.30,
+            head_share: 0.70,
+            eye_share: 1.0,
+            max_yaw_rad: 1.15,
+            max_pitch_rad: 0.65,
+            max_eye_angle_rad: 0.45,
+            forward_axis: [0.0, 1.0, 0.0],
+        }
+    }
+}
+
+/// Result summary returned by [`CharacterAnimator::apply_look_at`].
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct LookAtResult {
+    pub applied_yaw_rad: f32,
+    pub applied_pitch_rad: f32,
+    pub clamped: bool,
+    pub bones_affected: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct BlendSpace2DResolvedSample {
+    clip_index: usize,
+    coords: [f64; 2],
+    first_time: f64,
+    duration: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct BlendSpace2DRuntime {
+    name: String,
+    samples: Vec<BlendSpace2DResolvedSample>,
+    weights: Vec<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct BlendSpace2DPlayback {
+    space_index: usize,
+    coords: [f32; 2],
+    phase: f64,
+    looping: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct OverlayState {
+    clip_index: usize,
+    time_sec: f32,
+    speed: f32,
+    weight: f32,
+    looping: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum ActivePlayback {
     Rest,
-    Playing(PlaybackState),
-    Crossfading(CrossfadeState),
+    Playing {
+        state: PlaybackState,
+        clip_index: usize,
+    },
+    Crossfading {
+        state: CrossfadeState,
+        from_clip_index: Option<usize>,
+        to_clip_index: Option<usize>,
+    },
+    BlendSpace2D(BlendSpace2DPlayback),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct PrebakedKeyFrame {
+    time: f64,
+    translations: Vec<[f64; 3]>,
+    rotations: Vec<[f64; 4]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct PrebakedClip {
+    first_time: f64,
+    last_time: f64,
+    duration: f64,
+    keys: Vec<PrebakedKeyFrame>,
 }
 
 /// Configuration for a zero-allocation secondary-motion spring bone chain.
@@ -114,10 +226,20 @@ struct SpringChainRuntime {
 pub struct CharacterAnimator {
     skin: PackSkin,
     rest_local_frames: Vec<Frame>,
+    #[serde(default)]
+    rest_local_translations: Vec<[f64; 3]>,
+    #[serde(default)]
+    rest_local_quats: Vec<[f64; 4]>,
     local_frames: Vec<Frame>,
     world_frames: Vec<Frame>,
-    blend_frames_a: Vec<Frame>,
-    blend_frames_b: Vec<Frame>,
+    #[serde(default)]
+    blend_trans_a: Vec<[f64; 3]>,
+    #[serde(default)]
+    blend_quats_a: Vec<[f64; 4]>,
+    #[serde(default)]
+    blend_trans_b: Vec<[f64; 3]>,
+    #[serde(default)]
+    blend_quats_b: Vec<[f64; 4]>,
     #[serde(default)]
     spring_base_local_frames: Vec<Frame>,
     skin_matrices: Vec<[f32; 16]>,
@@ -127,11 +249,39 @@ pub struct CharacterAnimator {
     morph_overrides: Vec<Option<f32>>,
     /// Per-clip, per-keyframe pre-resolved `(morph_index, weight)` pairs for zero-alloc evaluation.
     clip_key_morphs: Vec<Vec<Vec<(usize, f32)>>>,
+    /// Per-clip, per-keyframe pre-baked translations and unit quaternions for zero-alloc evaluation.
+    #[serde(default)]
+    prebaked_clips: Vec<PrebakedClip>,
     /// Pre-converted local socket frames aligned 1:1 with `skin.sockets`.
     socket_local_frames: Vec<Frame>,
     ragdoll_world: Vec<WorldCapsule>,
+    /// Per-bone indices into `skin.ragdoll_capsules` / `ragdoll_world` for subtree-only refresh.
+    #[serde(default)]
+    bone_ragdoll_capsules: Vec<Vec<usize>>,
+    /// Per-bone topological subtree indices `[bone, ...descendants]` in ascending order.
+    #[serde(default)]
+    bone_subtree: Vec<Vec<usize>>,
+    /// Per-bone strict descendant indices in ascending order.
+    #[serde(default)]
+    bone_descendants: Vec<Vec<usize>>,
+    /// Whether each bone's inverse bind matrix has affine bottom row `[0, 0, 0, 1]`.
+    #[serde(default)]
+    ibm_is_affine: Vec<bool>,
+    /// Pre-resolved indices for `["neck", "head", "eye_l", "eye_r"]` in `apply_look_at`.
+    #[serde(default)]
+    look_at_bones: [Option<usize>; 4],
     #[serde(default)]
     spring_chains: Vec<SpringChainRuntime>,
+    #[serde(default)]
+    blend_spaces: Vec<BlendSpace2DRuntime>,
+    #[serde(default)]
+    blend_space_index_by_name: BTreeMap<String, usize>,
+    #[serde(default)]
+    overlay_mask: Vec<bool>,
+    #[serde(default)]
+    overlay_bone_indices: Vec<usize>,
+    #[serde(default)]
+    overlay: Option<OverlayState>,
     bone_index_by_name: BTreeMap<String, usize>,
     clip_index_by_name: BTreeMap<String, usize>,
     socket_index_by_name: BTreeMap<String, usize>,
@@ -193,37 +343,39 @@ fn quat_from_mat3_f64(r: [[f64; 3]; 3]) -> [f64; 4] {
 }
 
 #[inline]
-fn mat3_from_quat_f64(q: [f64; 4]) -> [[f64; 3]; 3] {
-    let [x, y, z, w] = quat_normalize_f64(q);
+fn mat3_from_unit_quat_f64(q: [f64; 4]) -> [[f64; 3]; 3] {
+    let [x, y, z, w] = q;
+    let xx = x * x;
+    let yy = y * y;
+    let zz = z * z;
+    let xy = x * y;
+    let xz = x * z;
+    let yz = y * z;
+    let wx = w * x;
+    let wy = w * y;
+    let wz = w * z;
     [
-        [
-            1.0 - 2.0 * (y * y + z * z),
-            2.0 * (x * y - z * w),
-            2.0 * (x * z + y * w),
-        ],
-        [
-            2.0 * (x * y + z * w),
-            1.0 - 2.0 * (x * x + z * z),
-            2.0 * (y * z - x * w),
-        ],
-        [
-            2.0 * (x * z - y * w),
-            2.0 * (y * z + x * w),
-            1.0 - 2.0 * (x * x + y * y),
-        ],
+        [1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy)],
+        [2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx)],
+        [2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy)],
     ]
 }
 
 #[inline]
-fn quat_slerp_f64(q0: [f64; 4], q1: [f64; 4], t: f64) -> [f64; 4] {
-    let a = quat_normalize_f64(q0);
-    let mut b = quat_normalize_f64(q1);
+fn mat3_from_quat_f64(q: [f64; 4]) -> [[f64; 3]; 3] {
+    mat3_from_unit_quat_f64(quat_normalize_f64(q))
+}
+
+#[inline]
+fn quat_slerp_unit_f64(a: [f64; 4], mut b: [f64; 4], t: f64) -> [f64; 4] {
     let mut d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
     if d < 0.0 {
         b = [-b[0], -b[1], -b[2], -b[3]];
         d = -d;
     }
-    let d = d.min(1.0);
+    if d >= 1.0 - 1e-12 {
+        return a;
+    }
     if d > 0.999_999_5 {
         return quat_normalize_f64([
             a[0] + t * (b[0] - a[0]),
@@ -233,37 +385,22 @@ fn quat_slerp_f64(q0: [f64; 4], q1: [f64; 4], t: f64) -> [f64; 4] {
         ]);
     }
     let theta_0 = d.acos();
-    let sin_theta_0 = theta_0.sin();
-    let theta = theta_0 * t;
-    let s0 = (theta_0 - theta).sin() / sin_theta_0;
-    let s1 = theta.sin() / sin_theta_0;
-    quat_normalize_f64([
+    let sin_theta_0 = (1.0 - d * d).sqrt();
+    let inv_sin_0 = 1.0 / sin_theta_0;
+    let (sin_t, cos_t) = (theta_0 * t).sin_cos();
+    let s0 = cos_t - d * sin_t * inv_sin_0;
+    let s1 = sin_t * inv_sin_0;
+    [
         s0 * a[0] + s1 * b[0],
         s0 * a[1] + s1 * b[1],
         s0 * a[2] + s1 * b[2],
         s0 * a[3] + s1 * b[3],
-    ])
+    ]
 }
 
 #[inline]
-fn blend_frame_fast(fa: &Frame, fb: &Frame, alpha: f64) -> Frame {
-    if alpha <= 0.0 {
-        return fa.clone();
-    }
-    if alpha >= 1.0 {
-        return fb.clone();
-    }
-    let translation = std::array::from_fn(|i| {
-        ((1.0 - alpha) * f64::from(fa.translation[i]) + alpha * f64::from(fb.translation[i])) as f32
-    });
-    let qa = quat_from_mat3_f64(fa.rotation.map(|row| row.map(f64::from)));
-    let qb = quat_from_mat3_f64(fb.rotation.map(|row| row.map(f64::from)));
-    let q = quat_slerp_f64(qa, qb, alpha);
-    let rotation = mat3_from_quat_f64(q).map(|row| row.map(|v| v as f32));
-    Frame {
-        translation,
-        rotation,
-    }
+fn quat_slerp_f64(q0: [f64; 4], q1: [f64; 4], t: f64) -> [f64; 4] {
+    quat_slerp_unit_f64(quat_normalize_f64(q0), quat_normalize_f64(q1), t)
 }
 
 #[inline]
@@ -339,6 +476,112 @@ fn quat_mul_f64(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
         a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
         a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
     ])
+}
+
+#[inline]
+fn quat_from_axis_angle_f64(axis: [f64; 3], angle_rad: f64) -> [f64; 4] {
+    let half = 0.5 * angle_rad;
+    let (s, c) = half.sin_cos();
+    quat_normalize_f64([axis[0] * s, axis[1] * s, axis[2] * s, c])
+}
+
+fn compute_blend_space_weights(
+    samples: &[BlendSpace2DResolvedSample],
+    coords: [f32; 2],
+    weights_out: &mut [f64],
+) {
+    debug_assert_eq!(samples.len(), weights_out.len());
+    const EXACT_DIST_EPS: f64 = 1e-6;
+    const IDW_EPS: f64 = 1e-12;
+
+    let cx = f64::from(coords[0]);
+    let cy = f64::from(coords[1]);
+
+    let mut exact_hit: Option<(usize, f64)> = None;
+    for (i, sample) in samples.iter().enumerate() {
+        let dx = cx - sample.coords[0];
+        let dy = cy - sample.coords[1];
+        let dist = (dx * dx + dy * dy).sqrt();
+        if dist < EXACT_DIST_EPS && exact_hit.is_none_or(|(_, best_d)| dist < best_d) {
+            exact_hit = Some((i, dist));
+        }
+    }
+
+    if let Some((hit_idx, _)) = exact_hit {
+        weights_out.fill(0.0);
+        weights_out[hit_idx] = 1.0;
+        return;
+    }
+
+    let mut sum = 0.0_f64;
+    for (i, sample) in samples.iter().enumerate() {
+        let dx = cx - sample.coords[0];
+        let dy = cy - sample.coords[1];
+        let dist_sq = dx * dx + dy * dy;
+        let w = 1.0 / (dist_sq + IDW_EPS);
+        weights_out[i] = w;
+        sum += w;
+    }
+
+    if sum > 0.0 && sum.is_finite() {
+        let inv_sum = 1.0 / sum;
+        for w in weights_out.iter_mut() {
+            *w *= inv_sum;
+        }
+    } else if !weights_out.is_empty() {
+        weights_out.fill(0.0);
+        weights_out[0] = 1.0;
+    }
+}
+
+fn validate_look_at_config(config: &LookAtConfig) -> Result<[f64; 3], RuntimeError> {
+    if !config.weight.is_finite() || !(0.0..=1.0).contains(&config.weight) {
+        return Err(invalid(format!(
+            "LookAtConfig weight must be finite in 0.0..=1.0 (got {})",
+            config.weight
+        )));
+    }
+    if !config.neck_share.is_finite() || !(0.0..=1.0).contains(&config.neck_share) {
+        return Err(invalid(format!(
+            "LookAtConfig neck_share must be finite in 0.0..=1.0 (got {})",
+            config.neck_share
+        )));
+    }
+    if !config.head_share.is_finite() || !(0.0..=1.0).contains(&config.head_share) {
+        return Err(invalid(format!(
+            "LookAtConfig head_share must be finite in 0.0..=1.0 (got {})",
+            config.head_share
+        )));
+    }
+    if !config.eye_share.is_finite() || !(0.0..=1.0).contains(&config.eye_share) {
+        return Err(invalid(format!(
+            "LookAtConfig eye_share must be finite in 0.0..=1.0 (got {})",
+            config.eye_share
+        )));
+    }
+    if !config.max_yaw_rad.is_finite() || config.max_yaw_rad <= 0.0 {
+        return Err(invalid(format!(
+            "LookAtConfig max_yaw_rad must be finite and > 0.0 (got {})",
+            config.max_yaw_rad
+        )));
+    }
+    if !config.max_pitch_rad.is_finite() || config.max_pitch_rad <= 0.0 {
+        return Err(invalid(format!(
+            "LookAtConfig max_pitch_rad must be finite and > 0.0 (got {})",
+            config.max_pitch_rad
+        )));
+    }
+    if !config.max_eye_angle_rad.is_finite() || config.max_eye_angle_rad <= 0.0 {
+        return Err(invalid(format!(
+            "LookAtConfig max_eye_angle_rad must be finite and > 0.0 (got {})",
+            config.max_eye_angle_rad
+        )));
+    }
+    if config.forward_axis.iter().any(|v| !v.is_finite()) {
+        return Err(invalid("LookAtConfig forward_axis must be finite"));
+    }
+    vec3_normalize_f64(config.forward_axis.map(f64::from))
+        .ok_or_else(|| invalid("LookAtConfig forward_axis must be non-zero"))
 }
 
 #[inline]
@@ -437,6 +680,58 @@ fn mul_col_major_mat4_f64(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
 }
 
 #[inline]
+fn mul_frame_ibm(world: &Frame, ibm: &[f32; 16], is_affine: bool) -> [f32; 16] {
+    if !is_affine {
+        let world_mat = frame_to_col_major_mat4(world);
+        return mul_col_major_mat4_f64(&world_mat, ibm);
+    }
+    let r00 = f64::from(world.rotation[0][0]);
+    let r01 = f64::from(world.rotation[0][1]);
+    let r02 = f64::from(world.rotation[0][2]);
+    let r10 = f64::from(world.rotation[1][0]);
+    let r11 = f64::from(world.rotation[1][1]);
+    let r12 = f64::from(world.rotation[1][2]);
+    let r20 = f64::from(world.rotation[2][0]);
+    let r21 = f64::from(world.rotation[2][1]);
+    let r22 = f64::from(world.rotation[2][2]);
+    let tx = f64::from(world.translation[0]);
+    let ty = f64::from(world.translation[1]);
+    let tz = f64::from(world.translation[2]);
+
+    let b00 = f64::from(ibm[0]);
+    let b10 = f64::from(ibm[1]);
+    let b20 = f64::from(ibm[2]);
+    let b01 = f64::from(ibm[4]);
+    let b11 = f64::from(ibm[5]);
+    let b21 = f64::from(ibm[6]);
+    let b02 = f64::from(ibm[8]);
+    let b12 = f64::from(ibm[9]);
+    let b22 = f64::from(ibm[10]);
+    let b03 = f64::from(ibm[12]);
+    let b13 = f64::from(ibm[13]);
+    let b23 = f64::from(ibm[14]);
+
+    [
+        (r00 * b00 + r01 * b10 + r02 * b20) as f32,
+        (r10 * b00 + r11 * b10 + r12 * b20) as f32,
+        (r20 * b00 + r21 * b10 + r22 * b20) as f32,
+        0.0,
+        (r00 * b01 + r01 * b11 + r02 * b21) as f32,
+        (r10 * b01 + r11 * b11 + r12 * b21) as f32,
+        (r20 * b01 + r21 * b11 + r22 * b21) as f32,
+        0.0,
+        (r00 * b02 + r01 * b12 + r02 * b22) as f32,
+        (r10 * b02 + r11 * b12 + r12 * b22) as f32,
+        (r20 * b02 + r21 * b12 + r22 * b22) as f32,
+        0.0,
+        (r00 * b03 + r01 * b13 + r02 * b23 + tx) as f32,
+        (r10 * b03 + r11 * b13 + r12 * b23 + ty) as f32,
+        (r20 * b03 + r21 * b13 + r22 * b23 + tz) as f32,
+        1.0,
+    ]
+}
+
+#[inline]
 fn transform_point_mat4(m: &[f32; 16], p: [f32; 3]) -> [f32; 3] {
     let px = f64::from(p[0]);
     let py = f64::from(p[1]);
@@ -447,66 +742,55 @@ fn transform_point_mat4(m: &[f32; 16], p: [f32; 3]) -> [f32; 3] {
     [x as f32, y as f32, z as f32]
 }
 
-fn advance_playback(state: &mut PlaybackState, clip: &Clip, dt_sec: f32) {
-    let first_t = f64::from(clip.keys[0].time);
-    let last_t = f64::from(clip.keys[clip.keys.len() - 1].time);
-    let duration = last_t - first_t;
-    let next_t = f64::from(state.time_sec) + f64::from(dt_sec) * f64::from(state.speed);
-    if state.looping && duration > 0.0 {
-        state.time_sec = (first_t + (next_t - first_t).rem_euclid(duration)) as f32;
+#[inline]
+fn advance_clip_time(
+    time_sec: &mut f32,
+    speed: f32,
+    looping: bool,
+    clip: &PrebakedClip,
+    dt_sec: f32,
+) {
+    let next_t = f64::from(*time_sec) + f64::from(dt_sec) * f64::from(speed);
+    if looping && clip.duration > 0.0 {
+        *time_sec = (clip.first_time + (next_t - clip.first_time).rem_euclid(clip.duration)) as f32;
     } else {
-        state.time_sec = next_t.clamp(first_t, last_t) as f32;
+        *time_sec = next_t.clamp(clip.first_time, clip.last_time) as f32;
     }
 }
 
-fn sample_clip_into(
-    rest_local_frames: &[Frame],
-    clip: &Clip,
-    clip_morphs: &[Vec<(usize, f32)>],
-    time_sec: f32,
-    looping: bool,
-    dst_frames: &mut [Frame],
-    dst_morphs: &mut [f32],
-) {
-    let bone_count = rest_local_frames.len();
-    dst_morphs.fill(0.0);
+#[inline]
+fn advance_playback(state: &mut PlaybackState, clip: &PrebakedClip, dt_sec: f32) {
+    advance_clip_time(
+        &mut state.time_sec,
+        state.speed,
+        state.looping,
+        clip,
+        dt_sec,
+    );
+}
 
+#[inline]
+fn clip_time_bracket(clip: &PrebakedClip, time_sec: f32, looping: bool) -> (usize, usize, f64) {
     if clip.keys.len() == 1 {
-        let key_pose = &clip.keys[0].pose;
-        for i in 0..bone_count {
-            dst_frames[i] = key_pose
-                .local_transforms
-                .get(i)
-                .unwrap_or(&rest_local_frames[i])
-                .clone();
-        }
-        for &(mi, w) in &clip_morphs[0] {
-            dst_morphs[mi] = w;
-        }
-        return;
+        return (0, 0, 0.0);
     }
-
-    let first_t = f64::from(clip.keys[0].time);
     let last_idx = clip.keys.len() - 1;
-    let last_t = f64::from(clip.keys[last_idx].time);
-    let duration = last_t - first_t;
-    let eval_t = if looping && duration > 0.0 {
-        first_t + (f64::from(time_sec) - first_t).rem_euclid(duration)
+    let eval_t = if looping && clip.duration > 0.0 {
+        clip.first_time + (f64::from(time_sec) - clip.first_time).rem_euclid(clip.duration)
     } else {
-        f64::from(time_sec).clamp(first_t, last_t)
+        f64::from(time_sec).clamp(clip.first_time, clip.last_time)
     };
-
-    let (idx0, idx1, alpha) = if eval_t <= first_t {
+    if eval_t <= clip.first_time {
         (0, 0, 0.0)
-    } else if eval_t >= last_t {
+    } else if eval_t >= clip.last_time {
         (last_idx, last_idx, 0.0)
     } else {
         let idx = clip
             .keys
-            .partition_point(|k| f64::from(k.time) <= eval_t)
+            .partition_point(|k| k.time <= eval_t)
             .clamp(1, last_idx);
-        let t0 = f64::from(clip.keys[idx - 1].time);
-        let t1 = f64::from(clip.keys[idx].time);
+        let t0 = clip.keys[idx - 1].time;
+        let t1 = clip.keys[idx].time;
         let span = t1 - t0;
         let t = if span > 0.0 {
             ((eval_t - t0) / span).clamp(0.0, 1.0)
@@ -514,33 +798,94 @@ fn sample_clip_into(
             0.0
         };
         (idx - 1, idx, t)
-    };
+    }
+}
 
-    let p0 = &clip.keys[idx0].pose;
-    let p1 = &clip.keys[idx1].pose;
+fn sample_clip_quat_into(
+    clip: &PrebakedClip,
+    clip_morphs: &[Vec<(usize, f32)>],
+    time_sec: f32,
+    looping: bool,
+    dst_trans: &mut [[f64; 3]],
+    dst_quats: &mut [[f64; 4]],
+    dst_morphs: &mut [f32],
+) {
+    let bone_count = dst_trans.len();
+    dst_morphs.fill(0.0);
+
+    let (idx0, idx1, alpha) = clip_time_bracket(clip, time_sec, looping);
+    let k0 = &clip.keys[idx0];
     if idx0 == idx1 || alpha == 0.0 {
-        for i in 0..bone_count {
-            dst_frames[i] = p0
-                .local_transforms
-                .get(i)
-                .unwrap_or(&rest_local_frames[i])
-                .clone();
-        }
+        dst_trans.copy_from_slice(&k0.translations);
+        dst_quats.copy_from_slice(&k0.rotations);
         for &(mi, w) in &clip_morphs[idx0] {
             dst_morphs[mi] = w;
         }
     } else {
-        for i in 0..bone_count {
-            let fa = p0.local_transforms.get(i).unwrap_or(&rest_local_frames[i]);
-            let fb = p1.local_transforms.get(i).unwrap_or(&rest_local_frames[i]);
-            dst_frames[i] = blend_frame_fast(fa, fb, alpha);
-        }
+        let k1 = &clip.keys[idx1];
         let one_minus = 1.0 - alpha;
+        for i in 0..bone_count {
+            let ta = k0.translations[i];
+            let tb = k1.translations[i];
+            dst_trans[i] = [
+                one_minus * ta[0] + alpha * tb[0],
+                one_minus * ta[1] + alpha * tb[1],
+                one_minus * ta[2] + alpha * tb[2],
+            ];
+            dst_quats[i] = quat_slerp_unit_f64(k0.rotations[i], k1.rotations[i], alpha);
+        }
         for &(mi, w) in &clip_morphs[idx0] {
             dst_morphs[mi] = (one_minus * f64::from(w)) as f32;
         }
         for &(mi, w) in &clip_morphs[idx1] {
             dst_morphs[mi] = (f64::from(dst_morphs[mi]) + alpha * f64::from(w)) as f32;
+        }
+    }
+}
+
+fn apply_overlay_clip_quat(
+    clip: &PrebakedClip,
+    time_sec: f32,
+    looping: bool,
+    weight: f64,
+    bone_indices: &[usize],
+    dst_trans: &mut [[f64; 3]],
+    dst_quats: &mut [[f64; 4]],
+) {
+    let (idx0, idx1, alpha) = clip_time_bracket(clip, time_sec, looping);
+    let k0 = &clip.keys[idx0];
+    let exact_key = idx0 == idx1 || alpha == 0.0;
+    let k1 = &clip.keys[idx1];
+    let one_minus_a = 1.0 - alpha;
+    let full_weight = weight >= 1.0;
+    let one_minus_w = 1.0 - weight;
+
+    for &i in bone_indices {
+        let (ov_t, ov_q) = if exact_key {
+            (k0.translations[i], k0.rotations[i])
+        } else {
+            let ta = k0.translations[i];
+            let tb = k1.translations[i];
+            (
+                [
+                    one_minus_a * ta[0] + alpha * tb[0],
+                    one_minus_a * ta[1] + alpha * tb[1],
+                    one_minus_a * ta[2] + alpha * tb[2],
+                ],
+                quat_slerp_unit_f64(k0.rotations[i], k1.rotations[i], alpha),
+            )
+        };
+        if full_weight {
+            dst_trans[i] = ov_t;
+            dst_quats[i] = ov_q;
+        } else {
+            let bt = dst_trans[i];
+            dst_trans[i] = [
+                one_minus_w * bt[0] + weight * ov_t[0],
+                one_minus_w * bt[1] + weight * ov_t[1],
+                one_minus_w * bt[2] + weight * ov_t[2],
+            ];
+            dst_quats[i] = quat_slerp_unit_f64(dst_quats[i], ov_q, weight);
         }
     }
 }
@@ -558,6 +903,9 @@ impl CharacterAnimator {
 
         let mut bone_index_by_name = BTreeMap::new();
         let mut rest_local_frames = Vec::with_capacity(bone_count);
+        let mut rest_local_translations = Vec::with_capacity(bone_count);
+        let mut rest_local_quats = Vec::with_capacity(bone_count);
+        let mut ibm_is_affine = Vec::with_capacity(bone_count);
         for (i, bone) in skin.bones.iter().enumerate() {
             if bone.name.is_empty() {
                 return Err(invalid("PackBone name must be non-empty"));
@@ -580,13 +928,48 @@ impl CharacterAnimator {
                     bone.name
                 )));
             }
+            let ibm = &bone.inverse_bind_matrix;
+            ibm_is_affine.push(ibm[3] == 0.0 && ibm[7] == 0.0 && ibm[11] == 0.0 && ibm[15] == 1.0);
             let frame = Frame {
                 translation: bone.rest_translation,
                 rotation: bone.rest_rotation,
             };
             validate_frame(&frame)?;
+            rest_local_translations.push(frame.translation.map(f64::from));
+            rest_local_quats.push(quat_from_mat3_f64(
+                frame.rotation.map(|row| row.map(f64::from)),
+            ));
             rest_local_frames.push(frame);
         }
+
+        // Precompute topological subtree and strict descendant lists for O(subtree) IK/look-at/spring refreshes.
+        let mut bone_subtree = Vec::with_capacity(bone_count);
+        let mut bone_descendants = Vec::with_capacity(bone_count);
+        for root in 0..bone_count {
+            let mut sub = Vec::new();
+            let mut desc = Vec::new();
+            let mut in_sub = vec![false; bone_count];
+            in_sub[root] = true;
+            sub.push(root);
+            for j in (root + 1)..bone_count {
+                if let Some(p) = skin.bones[j].parent
+                    && in_sub[p as usize]
+                {
+                    in_sub[j] = true;
+                    sub.push(j);
+                    desc.push(j);
+                }
+            }
+            bone_subtree.push(sub);
+            bone_descendants.push(desc);
+        }
+
+        let look_at_bones = [
+            bone_index_by_name.get("neck").copied(),
+            bone_index_by_name.get("head").copied(),
+            bone_index_by_name.get("eye_l").copied(),
+            bone_index_by_name.get("eye_r").copied(),
+        ];
 
         let morph_count = skin.morph_targets.len();
         let mut morph_index_by_name = BTreeMap::new();
@@ -607,6 +990,7 @@ impl CharacterAnimator {
 
         let mut clip_index_by_name = BTreeMap::new();
         let mut clip_key_morphs = Vec::with_capacity(skin.clips.len());
+        let mut prebaked_clips = Vec::with_capacity(skin.clips.len());
         for (ci, clip) in skin.clips.iter().enumerate() {
             if clip.name.is_empty() {
                 return Err(invalid("PackSkin clip name must be non-empty"));
@@ -624,6 +1008,7 @@ impl CharacterAnimator {
                 )));
             }
             let mut per_key_morphs = Vec::with_capacity(clip.keys.len());
+            let mut prebaked_keys = Vec::with_capacity(clip.keys.len());
             for key in &clip.keys {
                 if !key.time.is_finite() || key.time < 0.0 {
                     return Err(invalid(format!(
@@ -643,6 +1028,24 @@ impl CharacterAnimator {
                 for frame in &key.pose.local_transforms {
                     validate_frame(frame)?;
                 }
+                let (translations, rotations) = if key.pose.local_transforms.is_empty() {
+                    (rest_local_translations.clone(), rest_local_quats.clone())
+                } else {
+                    let mut ts = Vec::with_capacity(bone_count);
+                    let mut qs = Vec::with_capacity(bone_count);
+                    for frame in &key.pose.local_transforms {
+                        ts.push(frame.translation.map(f64::from));
+                        qs.push(quat_from_mat3_f64(
+                            frame.rotation.map(|row| row.map(f64::from)),
+                        ));
+                    }
+                    (ts, qs)
+                };
+                prebaked_keys.push(PrebakedKeyFrame {
+                    time: f64::from(key.time),
+                    translations,
+                    rotations,
+                });
                 let mut resolved = Vec::new();
                 for (m_name, &w) in &key.pose.morph_weights {
                     if !w.is_finite() {
@@ -663,6 +1066,14 @@ impl CharacterAnimator {
                     clip.name
                 )));
             }
+            let first_time = prebaked_keys[0].time;
+            let last_time = prebaked_keys[prebaked_keys.len() - 1].time;
+            prebaked_clips.push(PrebakedClip {
+                first_time,
+                last_time,
+                duration: (last_time - first_time).max(0.0),
+                keys: prebaked_keys,
+            });
             clip_key_morphs.push(per_key_morphs);
         }
 
@@ -713,7 +1124,8 @@ impl CharacterAnimator {
         }
 
         let mut ragdoll_world = Vec::with_capacity(skin.ragdoll_capsules.len());
-        for cap in &skin.ragdoll_capsules {
+        let mut bone_ragdoll_capsules = vec![Vec::new(); bone_count];
+        for (ci, cap) in skin.ragdoll_capsules.iter().enumerate() {
             if cap.bone_index as usize >= bone_count {
                 return Err(invalid(format!(
                     "PackRagdollCapsule '{}' bone_index {} out of bounds (bone_count={bone_count})",
@@ -732,6 +1144,7 @@ impl CharacterAnimator {
                     cap.bone_name
                 )));
             }
+            bone_ragdoll_capsules[cap.bone_index as usize].push(ci);
             ragdoll_world.push(WorldCapsule {
                 bone_index: cap.bone_index,
                 bone_name: cap.bone_name.clone(),
@@ -744,17 +1157,23 @@ impl CharacterAnimator {
 
         let local_frames = rest_local_frames.clone();
         let world_frames = rest_local_frames.clone();
-        let blend_frames_a = rest_local_frames.clone();
-        let blend_frames_b = rest_local_frames.clone();
+        let blend_trans_a = rest_local_translations.clone();
+        let blend_quats_a = rest_local_quats.clone();
+        let blend_trans_b = rest_local_translations.clone();
+        let blend_quats_b = rest_local_quats.clone();
         let spring_base_local_frames = rest_local_frames.clone();
 
         let mut animator = Self {
             skin,
             rest_local_frames,
+            rest_local_translations,
+            rest_local_quats,
             local_frames,
             world_frames,
-            blend_frames_a,
-            blend_frames_b,
+            blend_trans_a,
+            blend_quats_a,
+            blend_trans_b,
+            blend_quats_b,
             spring_base_local_frames,
             skin_matrices: vec![IDENTITY_MAT4; bone_count],
             morph_weights: vec![0.0_f32; morph_count],
@@ -762,9 +1181,20 @@ impl CharacterAnimator {
             morph_weights_b: vec![0.0_f32; morph_count],
             morph_overrides: vec![None; morph_count],
             clip_key_morphs,
+            prebaked_clips,
             socket_local_frames,
             ragdoll_world,
+            bone_ragdoll_capsules,
+            bone_subtree,
+            bone_descendants,
+            ibm_is_affine,
+            look_at_bones,
             spring_chains: Vec::new(),
+            blend_spaces: Vec::new(),
+            blend_space_index_by_name: BTreeMap::new(),
+            overlay_mask: vec![false; bone_count],
+            overlay_bone_indices: Vec::new(),
+            overlay: None,
             bone_index_by_name,
             clip_index_by_name,
             socket_index_by_name,
@@ -970,15 +1400,19 @@ impl CharacterAnimator {
 
     /// Starts playing `clip_name` from `t = 0.0` at `speed = 1.0` and evaluates immediately.
     pub fn play_clip(&mut self, clip_name: &str, looping: bool) -> Result<(), RuntimeError> {
-        if !self.clip_index_by_name.contains_key(clip_name) {
-            return Err(invalid(format!("unknown animation clip '{clip_name}'")));
-        }
-        self.playback = ActivePlayback::Playing(PlaybackState {
-            clip_name: clip_name.to_owned(),
-            time_sec: 0.0,
-            speed: 1.0,
-            looping,
-        });
+        let &clip_index = self
+            .clip_index_by_name
+            .get(clip_name)
+            .ok_or_else(|| invalid(format!("unknown animation clip '{clip_name}'")))?;
+        self.playback = ActivePlayback::Playing {
+            state: PlaybackState {
+                clip_name: clip_name.to_owned(),
+                time_sec: 0.0,
+                speed: 1.0,
+                looping,
+            },
+            clip_index,
+        };
         self.evaluate();
         Ok(())
     }
@@ -991,9 +1425,10 @@ impl CharacterAnimator {
         duration_sec: f32,
         looping: bool,
     ) -> Result<(), RuntimeError> {
-        if !self.clip_index_by_name.contains_key(clip_name) {
-            return Err(invalid(format!("unknown animation clip '{clip_name}'")));
-        }
+        let &to_clip_index = self
+            .clip_index_by_name
+            .get(clip_name)
+            .ok_or_else(|| invalid(format!("unknown animation clip '{clip_name}'")))?;
         if !duration_sec.is_finite() || duration_sec < 0.0 {
             return Err(invalid(
                 "crossfade_to duration_sec must be finite and nonnegative",
@@ -1009,24 +1444,256 @@ impl CharacterAnimator {
             speed: 1.0,
             looping,
         };
-        let from = match std::mem::replace(&mut self.playback, ActivePlayback::Rest) {
-            ActivePlayback::Playing(p) => p,
-            ActivePlayback::Crossfading(cf) => cf.to,
-            ActivePlayback::Rest => PlaybackState {
-                clip_name: String::new(),
-                time_sec: 0.0,
-                speed: 1.0,
-                looping: false,
+        let (from, from_clip_index) =
+            match std::mem::replace(&mut self.playback, ActivePlayback::Rest) {
+                ActivePlayback::Playing { state, clip_index } => (state, Some(clip_index)),
+                ActivePlayback::Crossfading {
+                    state,
+                    to_clip_index: prev_to,
+                    ..
+                } => (state.to, prev_to),
+                ActivePlayback::BlendSpace2D(bs) => {
+                    let space = &mut self.blend_spaces[bs.space_index];
+                    compute_blend_space_weights(&space.samples, bs.coords, &mut space.weights);
+                    let best_idx = space
+                        .weights
+                        .iter()
+                        .enumerate()
+                        .max_by(|a, b| a.1.total_cmp(b.1))
+                        .map(|(i, _)| i)
+                        .unwrap_or(0);
+                    let sample = &space.samples[best_idx];
+                    (
+                        PlaybackState {
+                            clip_name: self.skin.clips[sample.clip_index].name.clone(),
+                            time_sec: (sample.first_time + bs.phase * sample.duration) as f32,
+                            speed: 1.0,
+                            looping: bs.looping,
+                        },
+                        Some(sample.clip_index),
+                    )
+                }
+                ActivePlayback::Rest => (
+                    PlaybackState {
+                        clip_name: String::new(),
+                        time_sec: 0.0,
+                        speed: 1.0,
+                        looping: false,
+                    },
+                    None,
+                ),
+            };
+        self.playback = ActivePlayback::Crossfading {
+            state: CrossfadeState {
+                from,
+                to,
+                elapsed_sec: 0.0,
+                duration_sec,
             },
+            from_clip_index,
+            to_clip_index: Some(to_clip_index),
         };
-        self.playback = ActivePlayback::Crossfading(CrossfadeState {
-            from,
-            to,
-            elapsed_sec: 0.0,
-            duration_sec,
+        self.evaluate();
+        Ok(())
+    }
+
+    /// Registers a validated 2D locomotion blendspace, pre-resolving clip indices and durations
+    /// and pre-allocating weight buffers once so [`CharacterAnimator::tick`],
+    /// [`CharacterAnimator::evaluate`], and [`CharacterAnimator::set_blend_space_coords`]
+    /// perform zero heap allocations.
+    pub fn add_blend_space_2d(
+        &mut self,
+        name: &str,
+        samples: Vec<BlendSpace2DSample>,
+    ) -> Result<(), RuntimeError> {
+        valid_name(name)?;
+        if self.blend_space_index_by_name.contains_key(name) {
+            return Err(invalid(format!("duplicate blendspace name '{name}'")));
+        }
+        if samples.len() < 2 {
+            return Err(invalid(format!(
+                "BlendSpace2D '{name}' requires at least 2 samples, got {}",
+                samples.len()
+            )));
+        }
+
+        let mut resolved = Vec::with_capacity(samples.len());
+        for sample in &samples {
+            if !sample.coords[0].is_finite() || !sample.coords[1].is_finite() {
+                return Err(invalid(format!(
+                    "BlendSpace2D '{name}' sample '{}' coordinates must be finite",
+                    sample.clip_name
+                )));
+            }
+            let &clip_index = self
+                .clip_index_by_name
+                .get(&sample.clip_name)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "BlendSpace2D '{name}' references unknown clip '{}'",
+                        sample.clip_name
+                    ))
+                })?;
+            let clip = &self.skin.clips[clip_index];
+            let first_time = f64::from(clip.keys[0].time);
+            let last_time = f64::from(clip.keys[clip.keys.len() - 1].time);
+            let duration = (last_time - first_time).max(0.0);
+            resolved.push(BlendSpace2DResolvedSample {
+                clip_index,
+                coords: [f64::from(sample.coords[0]), f64::from(sample.coords[1])],
+                first_time,
+                duration,
+            });
+        }
+
+        let weights = vec![0.0_f64; resolved.len()];
+        let idx = self.blend_spaces.len();
+        self.blend_spaces.push(BlendSpace2DRuntime {
+            name: name.to_owned(),
+            samples: resolved,
+            weights,
+        });
+        self.blend_space_index_by_name.insert(name.to_owned(), idx);
+        Ok(())
+    }
+
+    /// Activates the named 2D blendspace at normalized phase `0.0` with `coords` and evaluates
+    /// immediately with zero heap allocations.
+    pub fn play_blend_space_2d(
+        &mut self,
+        name: &str,
+        coords: [f32; 2],
+        looping: bool,
+    ) -> Result<(), RuntimeError> {
+        if !coords[0].is_finite() || !coords[1].is_finite() {
+            return Err(invalid(format!(
+                "play_blend_space_2d '{name}' coordinates must be finite"
+            )));
+        }
+        let &space_index = self
+            .blend_space_index_by_name
+            .get(name)
+            .ok_or_else(|| invalid(format!("unknown blendspace '{name}'")))?;
+        self.playback = ActivePlayback::BlendSpace2D(BlendSpace2DPlayback {
+            space_index,
+            coords,
+            phase: 0.0,
+            looping,
         });
         self.evaluate();
         Ok(())
+    }
+
+    /// Updates the active 2D blendspace coordinates in-place with zero heap allocations.
+    /// Non-finite coordinate inputs are safely ignored.
+    pub fn set_blend_space_coords(&mut self, coords: [f32; 2]) {
+        if !coords[0].is_finite() || !coords[1].is_finite() {
+            return;
+        }
+        if let ActivePlayback::BlendSpace2D(ref mut state) = self.playback {
+            state.coords = coords;
+            self.evaluate();
+        }
+    }
+
+    /// Name of the currently active 2D blendspace, if any.
+    pub fn active_blend_space(&self) -> Option<&str> {
+        match &self.playback {
+            ActivePlayback::BlendSpace2D(bs) => self
+                .blend_spaces
+                .get(bs.space_index)
+                .map(|s| s.name.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Starts a masked upper-body / partial-skeleton overlay clip blended over the active base
+    /// locomotion pose. Resolves `bone_names` into the pre-allocated `overlay_mask` so per-frame
+    /// [`CharacterAnimator::tick`] and [`CharacterAnimator::evaluate`] perform zero allocations.
+    pub fn play_overlay_clip(
+        &mut self,
+        clip_name: &str,
+        bone_names: &[&str],
+        weight: f32,
+        looping: bool,
+    ) -> Result<(), RuntimeError> {
+        let &clip_index = self
+            .clip_index_by_name
+            .get(clip_name)
+            .ok_or_else(|| invalid(format!("unknown overlay animation clip '{clip_name}'")))?;
+        if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
+            return Err(invalid(format!(
+                "play_overlay_clip weight must be finite in 0.0..=1.0 (got {weight})"
+            )));
+        }
+        if bone_names.is_empty() {
+            return Err(invalid(format!(
+                "play_overlay_clip '{clip_name}' requires at least one masked bone"
+            )));
+        }
+        for &bone_name in bone_names {
+            if !self.bone_index_by_name.contains_key(bone_name) {
+                return Err(invalid(format!(
+                    "play_overlay_clip '{clip_name}' references unknown bone '{bone_name}'"
+                )));
+            }
+        }
+
+        let bone_count = self.rest_local_frames.len();
+        if self.overlay_mask.len() != bone_count {
+            self.overlay_mask.resize(bone_count, false);
+        }
+
+        self.overlay_mask.fill(false);
+        for &bone_name in bone_names {
+            if let Some(&bi) = self.bone_index_by_name.get(bone_name) {
+                self.overlay_mask[bi] = true;
+            }
+        }
+        self.overlay_bone_indices.clear();
+        for (bi, &masked) in self.overlay_mask.iter().enumerate() {
+            if masked {
+                self.overlay_bone_indices.push(bi);
+            }
+        }
+        self.overlay = Some(OverlayState {
+            clip_index,
+            time_sec: 0.0,
+            speed: 1.0,
+            weight,
+            looping,
+        });
+        self.evaluate();
+        Ok(())
+    }
+
+    /// Updates the active overlay clip blend weight (clamped to `0.0..=1.0`) with zero heap
+    /// allocations. Non-finite inputs are safely ignored.
+    pub fn set_overlay_weight(&mut self, weight: f32) {
+        if !weight.is_finite() {
+            return;
+        }
+        if let Some(ref mut ov) = self.overlay {
+            ov.weight = weight.clamp(0.0, 1.0);
+            self.evaluate();
+        }
+    }
+
+    /// Clears the active masked overlay clip and restores the pure base pose with zero heap
+    /// allocations.
+    pub fn clear_overlay(&mut self) {
+        self.overlay = None;
+        self.overlay_mask.fill(false);
+        self.overlay_bone_indices.clear();
+        self.evaluate();
+    }
+
+    /// Name of the currently active masked overlay clip, if any.
+    pub fn active_overlay_clip(&self) -> Option<&str> {
+        self.overlay
+            .as_ref()
+            .and_then(|ov| self.skin.clips.get(ov.clip_index))
+            .map(|c| c.name.as_str())
     }
 
     /// Sets an explicit runtime morph-target weight override (validated finite, unknown names rejected).
@@ -1056,35 +1723,74 @@ impl CharacterAnimator {
         let mut completed_crossfade = false;
         match &mut self.playback {
             ActivePlayback::Rest => {}
-            ActivePlayback::Playing(state) => {
-                if let Some(&ci) = self.clip_index_by_name.get(&state.clip_name) {
-                    advance_playback(state, &self.skin.clips[ci], dt_sec);
+            ActivePlayback::Playing { state, clip_index } => {
+                if let Some(clip) = self.prebaked_clips.get(*clip_index) {
+                    advance_playback(state, clip, dt_sec);
                 }
             }
-            ActivePlayback::Crossfading(cf) => {
-                if let Some(&from_ci) = self.clip_index_by_name.get(&cf.from.clip_name) {
-                    advance_playback(&mut cf.from, &self.skin.clips[from_ci], dt_sec);
+            ActivePlayback::Crossfading {
+                state: cf,
+                from_clip_index,
+                to_clip_index,
+            } => {
+                if let Some(from_ci) = *from_clip_index
+                    && let Some(clip) = self.prebaked_clips.get(from_ci)
+                {
+                    advance_playback(&mut cf.from, clip, dt_sec);
                 }
-                if let Some(&to_ci) = self.clip_index_by_name.get(&cf.to.clip_name) {
-                    advance_playback(&mut cf.to, &self.skin.clips[to_ci], dt_sec);
+                if let Some(to_ci) = *to_clip_index
+                    && let Some(clip) = self.prebaked_clips.get(to_ci)
+                {
+                    advance_playback(&mut cf.to, clip, dt_sec);
                 }
                 cf.elapsed_sec += dt_sec;
                 if cf.elapsed_sec >= cf.duration_sec {
                     completed_crossfade = true;
                 }
             }
+            ActivePlayback::BlendSpace2D(bs) => {
+                if let Some(space) = self.blend_spaces.get_mut(bs.space_index) {
+                    compute_blend_space_weights(&space.samples, bs.coords, &mut space.weights);
+                    let mut eff_dur = 0.0_f64;
+                    for (sample, &w) in space.samples.iter().zip(&space.weights) {
+                        eff_dur += w * sample.duration;
+                    }
+                    if eff_dur > 1e-6 && dt_sec > 0.0 {
+                        let next_phase = bs.phase + f64::from(dt_sec) / eff_dur;
+                        if bs.looping {
+                            bs.phase = next_phase.rem_euclid(1.0);
+                        } else {
+                            bs.phase = next_phase.clamp(0.0, 1.0);
+                        }
+                    }
+                }
+            }
         }
         if completed_crossfade
-            && let ActivePlayback::Crossfading(cf) =
-                std::mem::replace(&mut self.playback, ActivePlayback::Rest)
+            && let ActivePlayback::Crossfading {
+                state: cf,
+                to_clip_index: Some(clip_index),
+                ..
+            } = std::mem::replace(&mut self.playback, ActivePlayback::Rest)
         {
-            self.playback = ActivePlayback::Playing(cf.to);
+            self.playback = ActivePlayback::Playing {
+                state: cf.to,
+                clip_index,
+            };
+        }
+        if let Some(ref mut ov) = self.overlay
+            && let Some(clip) = self.prebaked_clips.get(ov.clip_index)
+        {
+            advance_clip_time(&mut ov.time_sec, ov.speed, ov.looping, clip, dt_sec);
         }
         self.evaluate_animation_local();
         if !self.spring_chains.is_empty() && dt_sec > 0.0 {
             self.step_spring_chains(dt_sec);
+            // `step_spring_chains` leaves `self.world_frames` up to date for all bones.
+            self.recompute_outputs_from_world();
+        } else {
+            self.recompute_world_and_outputs();
         }
-        self.recompute_world_and_outputs();
     }
 
     /// Evaluates the current animation/crossfade pose into pre-allocated `local_frames`,
@@ -1095,26 +1801,54 @@ impl CharacterAnimator {
         self.recompute_world_and_outputs();
     }
 
+    fn write_local_frames_from_blend_a(&mut self) {
+        let bone_count = self.local_frames.len();
+        for i in 0..bone_count {
+            let t = self.blend_trans_a[i];
+            let r = mat3_from_unit_quat_f64(self.blend_quats_a[i]);
+            self.local_frames[i] = Frame {
+                translation: [t[0] as f32, t[1] as f32, t[2] as f32],
+                rotation: [
+                    [r[0][0] as f32, r[0][1] as f32, r[0][2] as f32],
+                    [r[1][0] as f32, r[1][1] as f32, r[1][2] as f32],
+                    [r[2][0] as f32, r[2][1] as f32, r[2][2] as f32],
+                ],
+            };
+        }
+    }
+
     fn evaluate_animation_local(&mut self) {
         let bone_count = self.rest_local_frames.len();
         let morph_count = self.morph_weights.len();
+        let has_active_overlay = self.overlay.as_ref().is_some_and(|ov| {
+            ov.weight > 0.0
+                && !self.overlay_bone_indices.is_empty()
+                && ov.clip_index < self.prebaked_clips.len()
+        });
 
         match &self.playback {
             ActivePlayback::Rest => {
-                self.local_frames.clone_from_slice(&self.rest_local_frames);
                 for mi in 0..morph_count {
                     self.morph_weights[mi] = self.morph_overrides[mi].unwrap_or(0.0);
                 }
+                if !has_active_overlay {
+                    self.local_frames.clone_from_slice(&self.rest_local_frames);
+                    return;
+                }
+                self.blend_trans_a
+                    .copy_from_slice(&self.rest_local_translations);
+                self.blend_quats_a.copy_from_slice(&self.rest_local_quats);
             }
-            ActivePlayback::Playing(state) => {
-                if let Some(&ci) = self.clip_index_by_name.get(&state.clip_name) {
-                    sample_clip_into(
-                        &self.rest_local_frames,
-                        &self.skin.clips[ci],
+            ActivePlayback::Playing { state, clip_index } => {
+                let ci = *clip_index;
+                if let Some(clip) = self.prebaked_clips.get(ci) {
+                    sample_clip_quat_into(
+                        clip,
                         &self.clip_key_morphs[ci],
                         state.time_sec,
                         state.looping,
-                        &mut self.local_frames,
+                        &mut self.blend_trans_a,
+                        &mut self.blend_quats_a,
                         &mut self.morph_weights_a,
                     );
                     for mi in 0..morph_count {
@@ -1122,13 +1856,19 @@ impl CharacterAnimator {
                             self.morph_overrides[mi].unwrap_or(self.morph_weights_a[mi]);
                     }
                 } else {
-                    self.local_frames.clone_from_slice(&self.rest_local_frames);
+                    self.blend_trans_a
+                        .copy_from_slice(&self.rest_local_translations);
+                    self.blend_quats_a.copy_from_slice(&self.rest_local_quats);
                     for mi in 0..morph_count {
                         self.morph_weights[mi] = self.morph_overrides[mi].unwrap_or(0.0);
                     }
                 }
             }
-            ActivePlayback::Crossfading(cf) => {
+            ActivePlayback::Crossfading {
+                state: cf,
+                from_clip_index,
+                to_clip_index,
+            } => {
                 let u = if cf.duration_sec > 0.0 {
                     (f64::from(cf.elapsed_sec) / f64::from(cf.duration_sec)).clamp(0.0, 1.0)
                 } else {
@@ -1137,41 +1877,63 @@ impl CharacterAnimator {
                 // Smooth C¹ cosine blend curve.
                 let alpha = 0.5 - 0.5 * (PI * u).cos();
 
-                if let Some(&from_ci) = self.clip_index_by_name.get(&cf.from.clip_name) {
-                    sample_clip_into(
-                        &self.rest_local_frames,
-                        &self.skin.clips[from_ci],
+                if let Some(from_ci) = *from_clip_index
+                    && let Some(clip) = self.prebaked_clips.get(from_ci)
+                {
+                    sample_clip_quat_into(
+                        clip,
                         &self.clip_key_morphs[from_ci],
                         cf.from.time_sec,
                         cf.from.looping,
-                        &mut self.blend_frames_a,
+                        &mut self.blend_trans_a,
+                        &mut self.blend_quats_a,
                         &mut self.morph_weights_a,
                     );
                 } else {
-                    self.blend_frames_a
-                        .clone_from_slice(&self.rest_local_frames);
+                    self.blend_trans_a
+                        .copy_from_slice(&self.rest_local_translations);
+                    self.blend_quats_a.copy_from_slice(&self.rest_local_quats);
                     self.morph_weights_a.fill(0.0);
                 }
 
-                if let Some(&to_ci) = self.clip_index_by_name.get(&cf.to.clip_name) {
-                    sample_clip_into(
-                        &self.rest_local_frames,
-                        &self.skin.clips[to_ci],
+                if let Some(to_ci) = *to_clip_index
+                    && let Some(clip) = self.prebaked_clips.get(to_ci)
+                {
+                    sample_clip_quat_into(
+                        clip,
                         &self.clip_key_morphs[to_ci],
                         cf.to.time_sec,
                         cf.to.looping,
-                        &mut self.blend_frames_b,
+                        &mut self.blend_trans_b,
+                        &mut self.blend_quats_b,
                         &mut self.morph_weights_b,
                     );
                 } else {
-                    self.blend_frames_b
-                        .clone_from_slice(&self.rest_local_frames);
+                    self.blend_trans_b
+                        .copy_from_slice(&self.rest_local_translations);
+                    self.blend_quats_b.copy_from_slice(&self.rest_local_quats);
                     self.morph_weights_b.fill(0.0);
                 }
 
-                for i in 0..bone_count {
-                    self.local_frames[i] =
-                        blend_frame_fast(&self.blend_frames_a[i], &self.blend_frames_b[i], alpha);
+                if alpha >= 1.0 {
+                    self.blend_trans_a.copy_from_slice(&self.blend_trans_b);
+                    self.blend_quats_a.copy_from_slice(&self.blend_quats_b);
+                } else if alpha > 0.0 {
+                    let one_minus = 1.0 - alpha;
+                    for i in 0..bone_count {
+                        let ta = self.blend_trans_a[i];
+                        let tb = self.blend_trans_b[i];
+                        self.blend_trans_a[i] = [
+                            one_minus * ta[0] + alpha * tb[0],
+                            one_minus * ta[1] + alpha * tb[1],
+                            one_minus * ta[2] + alpha * tb[2],
+                        ];
+                        self.blend_quats_a[i] = quat_slerp_unit_f64(
+                            self.blend_quats_a[i],
+                            self.blend_quats_b[i],
+                            alpha,
+                        );
+                    }
                 }
                 let one_minus = 1.0 - alpha;
                 for mi in 0..morph_count {
@@ -1181,7 +1943,120 @@ impl CharacterAnimator {
                     self.morph_weights[mi] = self.morph_overrides[mi].unwrap_or(blended);
                 }
             }
+            ActivePlayback::BlendSpace2D(bs) => {
+                let space_index = bs.space_index;
+                let coords = bs.coords;
+                let phase = bs.phase;
+                let looping = bs.looping;
+
+                if let Some(space) = self.blend_spaces.get_mut(space_index) {
+                    compute_blend_space_weights(&space.samples, coords, &mut space.weights);
+                    let sample_count = space.samples.len();
+                    let mut acc_weight = 0.0_f64;
+                    self.morph_weights_b.fill(0.0);
+
+                    for s_idx in 0..sample_count {
+                        let (clip_index, first_time, duration, w) = {
+                            let s = &self.blend_spaces[space_index].samples[s_idx];
+                            let w = self.blend_spaces[space_index].weights[s_idx];
+                            (s.clip_index, s.first_time, s.duration, w)
+                        };
+                        if w <= 1e-5 {
+                            continue;
+                        }
+                        let sample_t = (first_time + phase * duration) as f32;
+
+                        if acc_weight == 0.0 {
+                            sample_clip_quat_into(
+                                &self.prebaked_clips[clip_index],
+                                &self.clip_key_morphs[clip_index],
+                                sample_t,
+                                looping,
+                                &mut self.blend_trans_a,
+                                &mut self.blend_quats_a,
+                                &mut self.morph_weights_b,
+                            );
+                            acc_weight = w;
+                        } else {
+                            sample_clip_quat_into(
+                                &self.prebaked_clips[clip_index],
+                                &self.clip_key_morphs[clip_index],
+                                sample_t,
+                                looping,
+                                &mut self.blend_trans_b,
+                                &mut self.blend_quats_b,
+                                &mut self.morph_weights_a,
+                            );
+                            let next_weight = acc_weight + w;
+                            let alpha = (w / next_weight).clamp(0.0, 1.0);
+                            if alpha >= 1.0 {
+                                self.blend_trans_a.copy_from_slice(&self.blend_trans_b);
+                                self.blend_quats_a.copy_from_slice(&self.blend_quats_b);
+                            } else if alpha > 0.0 {
+                                let one_minus = 1.0 - alpha;
+                                for i in 0..bone_count {
+                                    let ta = self.blend_trans_a[i];
+                                    let tb = self.blend_trans_b[i];
+                                    self.blend_trans_a[i] = [
+                                        one_minus * ta[0] + alpha * tb[0],
+                                        one_minus * ta[1] + alpha * tb[1],
+                                        one_minus * ta[2] + alpha * tb[2],
+                                    ];
+                                    self.blend_quats_a[i] = quat_slerp_unit_f64(
+                                        self.blend_quats_a[i],
+                                        self.blend_quats_b[i],
+                                        alpha,
+                                    );
+                                }
+                            }
+                            let one_minus = 1.0 - alpha;
+                            for mi in 0..morph_count {
+                                self.morph_weights_b[mi] = (one_minus
+                                    * f64::from(self.morph_weights_b[mi])
+                                    + alpha * f64::from(self.morph_weights_a[mi]))
+                                    as f32;
+                            }
+                            acc_weight = next_weight;
+                        }
+                    }
+
+                    if acc_weight == 0.0 {
+                        self.blend_trans_a
+                            .copy_from_slice(&self.rest_local_translations);
+                        self.blend_quats_a.copy_from_slice(&self.rest_local_quats);
+                        self.morph_weights_b.fill(0.0);
+                    }
+                    for mi in 0..morph_count {
+                        self.morph_weights[mi] =
+                            self.morph_overrides[mi].unwrap_or(self.morph_weights_b[mi]);
+                    }
+                } else {
+                    self.blend_trans_a
+                        .copy_from_slice(&self.rest_local_translations);
+                    self.blend_quats_a.copy_from_slice(&self.rest_local_quats);
+                    for mi in 0..morph_count {
+                        self.morph_weights[mi] = self.morph_overrides[mi].unwrap_or(0.0);
+                    }
+                }
+            }
         }
+
+        // Apply optional masked upper-body / partial-skeleton overlay directly in quaternion space,
+        // touching only the masked bone indices with zero heap allocations.
+        if has_active_overlay && let Some(ov) = &self.overlay {
+            let weight = f64::from(ov.weight.clamp(0.0, 1.0));
+            apply_overlay_clip_quat(
+                &self.prebaked_clips[ov.clip_index],
+                ov.time_sec,
+                ov.looping,
+                weight,
+                &self.overlay_bone_indices,
+                &mut self.blend_trans_a,
+                &mut self.blend_quats_a,
+            );
+        }
+
+        self.write_local_frames_from_blend_a();
     }
 
     fn step_spring_chains(&mut self, dt_sec: f32) {
@@ -1195,17 +2070,21 @@ impl CharacterAnimator {
         let steps = (total_dt / MAX_SUBSTEP).ceil().clamp(1.0, 240.0) as usize;
         let h = (total_dt / steps as f64).min(0.05);
 
-        // Preserve un-sprung animated local transforms in a pre-allocated buffer (zero alloc).
-        if self.spring_base_local_frames.len() != bone_count {
-            self.spring_base_local_frames = self.local_frames.clone();
-        } else {
-            self.spring_base_local_frames
-                .clone_from_slice(&self.local_frames);
+        // Preserve un-sprung animated local transforms only when multiple substeps are needed.
+        if steps > 1 {
+            if self.spring_base_local_frames.len() != bone_count {
+                self.spring_base_local_frames = self.local_frames.clone();
+            } else {
+                self.spring_base_local_frames
+                    .clone_from_slice(&self.local_frames);
+            }
         }
 
-        for _ in 0..steps {
-            self.local_frames
-                .clone_from_slice(&self.spring_base_local_frames);
+        for step in 0..steps {
+            if step > 0 {
+                self.local_frames
+                    .clone_from_slice(&self.spring_base_local_frames);
+            }
             for i in 0..bone_count {
                 self.world_frames[i] = match self.skin.bones[i].parent {
                     Some(p) => {
@@ -1316,18 +2195,14 @@ impl CharacterAnimator {
                     };
 
                     let q_swing = quat_from_unit_vectors_f64(target_dir, dir);
-                    let r_swing = mat3_from_quat_f64(q_swing);
-                    let new_world_rot =
-                        mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(r_swing, target_rot)));
+                    let r_swing = mat3_from_unit_quat_f64(q_swing);
+                    let new_world_rot = mul_mat3_f64(r_swing, target_rot);
                     let new_local_rot = match self.skin.bones[bone_idx].parent {
                         Some(p) => {
                             let r_parent = self.world_frames[p as usize]
                                 .rotation
                                 .map(|row| row.map(f64::from));
-                            mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
-                                transpose_mat3_f64(r_parent),
-                                new_world_rot,
-                            )))
+                            mul_mat3_f64(transpose_mat3_f64(r_parent), new_world_rot)
                         }
                         None => new_world_rot,
                     };
@@ -1336,18 +2211,56 @@ impl CharacterAnimator {
                     self.world_frames[bone_idx].rotation =
                         new_world_rot.map(|row| row.map(|v| v as f32));
 
-                    // Propagate cleanly to child/descendant bones so the next chain bone sees the
-                    // parent's swung position and orientation immediately.
-                    for j in (bone_idx + 1)..bone_count {
-                        if let Some(p) = self.skin.bones[j].parent {
-                            self.world_frames[j] = compose_frame_f64(
-                                &self.world_frames[p as usize],
-                                &self.local_frames[j],
-                            );
-                        }
-                    }
+                    // Propagate cleanly only to strict descendants of `bone_idx`.
+                    self.propagate_descendants_world_frames(bone_idx);
                 }
             }
+        }
+    }
+
+    #[inline]
+    fn propagate_subtree_world_frames(&mut self, root_idx: usize) {
+        let len = self.bone_subtree[root_idx].len();
+        for pos in 0..len {
+            let j = self.bone_subtree[root_idx][pos];
+            self.world_frames[j] = match self.skin.bones[j].parent {
+                Some(p) => compose_frame_f64(&self.world_frames[p as usize], &self.local_frames[j]),
+                None => self.local_frames[j].clone(),
+            };
+        }
+    }
+
+    #[inline]
+    fn propagate_descendants_world_frames(&mut self, root_idx: usize) {
+        let len = self.bone_descendants[root_idx].len();
+        for pos in 0..len {
+            let j = self.bone_descendants[root_idx][pos];
+            if let Some(p) = self.skin.bones[j].parent {
+                self.world_frames[j] =
+                    compose_frame_f64(&self.world_frames[p as usize], &self.local_frames[j]);
+            }
+        }
+    }
+
+    #[inline]
+    fn recompute_outputs_from_world(&mut self) {
+        let bone_count = self.skin.bones.len();
+        for i in 0..bone_count {
+            self.skin_matrices[i] = mul_frame_ibm(
+                &self.world_frames[i],
+                &self.skin.bones[i].inverse_bind_matrix,
+                self.ibm_is_affine[i],
+            );
+        }
+
+        for (dst, cap) in self
+            .ragdoll_world
+            .iter_mut()
+            .zip(&self.skin.ragdoll_capsules)
+        {
+            let m = &self.skin_matrices[cap.bone_index as usize];
+            dst.start = transform_point_mat4(m, cap.start);
+            dst.end = transform_point_mat4(m, cap.end);
         }
     }
 
@@ -1358,9 +2271,11 @@ impl CharacterAnimator {
                 Some(p) => compose_frame_f64(&self.world_frames[p as usize], &self.local_frames[i]),
                 None => self.local_frames[i].clone(),
             };
-            let world_mat = frame_to_col_major_mat4(&world);
-            self.skin_matrices[i] =
-                mul_col_major_mat4_f64(&world_mat, &self.skin.bones[i].inverse_bind_matrix);
+            self.skin_matrices[i] = mul_frame_ibm(
+                &world,
+                &self.skin.bones[i].inverse_bind_matrix,
+                self.ibm_is_affine[i],
+            );
             self.world_frames[i] = world;
         }
 
@@ -1372,6 +2287,68 @@ impl CharacterAnimator {
             let m = &self.skin_matrices[cap.bone_index as usize];
             dst.start = transform_point_mat4(m, cap.start);
             dst.end = transform_point_mat4(m, cap.end);
+        }
+    }
+
+    fn refresh_subtree_and_outputs(&mut self, root_idx: usize) {
+        let len = self.bone_subtree[root_idx].len();
+        for pos in 0..len {
+            let i = self.bone_subtree[root_idx][pos];
+            let world = match self.skin.bones[i].parent {
+                Some(p) => compose_frame_f64(&self.world_frames[p as usize], &self.local_frames[i]),
+                None => self.local_frames[i].clone(),
+            };
+            self.skin_matrices[i] = mul_frame_ibm(
+                &world,
+                &self.skin.bones[i].inverse_bind_matrix,
+                self.ibm_is_affine[i],
+            );
+            self.world_frames[i] = world;
+
+            let cap_len = self.bone_ragdoll_capsules[i].len();
+            for cap_pos in 0..cap_len {
+                let ci = self.bone_ragdoll_capsules[i][cap_pos];
+                let cap = &self.skin.ragdoll_capsules[ci];
+                let m = &self.skin_matrices[i];
+                self.ragdoll_world[ci].start = transform_point_mat4(m, cap.start);
+                self.ragdoll_world[ci].end = transform_point_mat4(m, cap.end);
+            }
+        }
+    }
+
+    fn refresh_dirty_roots_and_outputs(&mut self, roots: &mut [usize]) {
+        roots.sort_unstable();
+        let mut done = [0u64; 4];
+        for &r in roots.iter() {
+            if (done[r >> 6] & (1u64 << (r & 63))) != 0 {
+                continue;
+            }
+            let len = self.bone_subtree[r].len();
+            for pos in 0..len {
+                let i = self.bone_subtree[r][pos];
+                done[i >> 6] |= 1u64 << (i & 63);
+                let world = match self.skin.bones[i].parent {
+                    Some(p) => {
+                        compose_frame_f64(&self.world_frames[p as usize], &self.local_frames[i])
+                    }
+                    None => self.local_frames[i].clone(),
+                };
+                self.skin_matrices[i] = mul_frame_ibm(
+                    &world,
+                    &self.skin.bones[i].inverse_bind_matrix,
+                    self.ibm_is_affine[i],
+                );
+                self.world_frames[i] = world;
+
+                let cap_len = self.bone_ragdoll_capsules[i].len();
+                for cap_pos in 0..cap_len {
+                    let ci = self.bone_ragdoll_capsules[i][cap_pos];
+                    let cap = &self.skin.ragdoll_capsules[ci];
+                    let m = &self.skin_matrices[i];
+                    self.ragdoll_world[ci].start = transform_point_mat4(m, cap.start);
+                    self.ragdoll_world[ci].end = transform_point_mat4(m, cap.end);
+                }
+            }
         }
     }
 
@@ -1423,25 +2400,19 @@ impl CharacterAnimator {
         let r_du = mat3_from_quat_f64(solved.upper_rotation.map(f64::from));
         let r_dl = mat3_from_quat_f64(solved.lower_rotation.map(f64::from));
 
-        let r_root_new = mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(r_du, r_root_old)));
-        let r_mid_new = mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(r_dl, r_mid_old)));
+        let r_root_new = mul_mat3_f64(r_du, r_root_old);
+        let r_mid_new = mul_mat3_f64(r_dl, r_mid_old);
 
         let l_root_rot = match self.skin.bones[root_idx].parent {
             Some(p) => {
                 let r_parent = self.world_frames[p as usize]
                     .rotation
                     .map(|row| row.map(f64::from));
-                mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
-                    transpose_mat3_f64(r_parent),
-                    r_root_new,
-                )))
+                mul_mat3_f64(transpose_mat3_f64(r_parent), r_root_new)
             }
             None => r_root_new,
         };
-        let l_mid_rot = mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
-            transpose_mat3_f64(r_root_new),
-            r_mid_new,
-        )));
+        let l_mid_rot = mul_mat3_f64(transpose_mat3_f64(r_root_new), r_mid_new);
 
         // Sanity-check right-handed orthonormality before committing.
         if dot(l_root_rot[0], cross(l_root_rot[1], l_root_rot[2])) < 0.999
@@ -1453,9 +2424,242 @@ impl CharacterAnimator {
         self.local_frames[root_idx].rotation = l_root_rot.map(|row| row.map(|v| v as f32));
         self.local_frames[mid_idx].rotation = l_mid_rot.map(|row| row.map(|v| v as f32));
 
-        // Propagate cleanly to end_bone and all descendants, and refresh skin_matrices + ragdoll_world.
-        self.recompute_world_and_outputs();
+        // Propagate cleanly only to `root_idx`'s subtree (e.g. leg_l -> shin_l -> foot_l).
+        self.refresh_subtree_and_outputs(root_idx);
         Ok(solved)
+    }
+
+    /// Aims the character's `neck`, `head`, and optional `eye_l`/`eye_r` bones toward
+    /// `target_world` within anatomical yaw/pitch/eye limits, refreshing `world_frames`,
+    /// `skin_matrices`, and `ragdoll_world` capsules in-place with zero heap allocations.
+    pub fn apply_look_at(
+        &mut self,
+        target_world: [f32; 3],
+        config: &LookAtConfig,
+    ) -> Result<LookAtResult, RuntimeError> {
+        if target_world.iter().any(|v| !v.is_finite()) {
+            return Err(invalid("apply_look_at target_world must be finite"));
+        }
+        let fwd_local = validate_look_at_config(config)?;
+
+        let [neck_idx, head_idx, eye_l_idx, eye_r_idx] = self.look_at_bones;
+
+        let anchor_idx = head_idx.or(neck_idx).ok_or_else(|| {
+            invalid("apply_look_at requires at least a 'head' or 'neck' bone in skeleton")
+        })?;
+
+        let weight = f64::from(config.weight);
+        if weight <= 0.0 {
+            return Ok(LookAtResult {
+                applied_yaw_rad: 0.0,
+                applied_pitch_rad: 0.0,
+                clamped: false,
+                bones_affected: 0,
+            });
+        }
+
+        let target_w = target_world.map(f64::from);
+        let anchor_pos = self.world_frames[anchor_idx].translation.map(f64::from);
+        let to_target_w = [
+            target_w[0] - anchor_pos[0],
+            target_w[1] - anchor_pos[1],
+            target_w[2] - anchor_pos[2],
+        ];
+        let Some(target_dir_w) = vec3_normalize_f64(to_target_w) else {
+            return Ok(LookAtResult {
+                applied_yaw_rad: 0.0,
+                applied_pitch_rad: 0.0,
+                clamped: false,
+                bones_affected: 0,
+            });
+        };
+
+        // Construct an exact right-handed local heading basis (right, fwd, up) with world Z-up.
+        let up_hint = if fwd_local[2].abs() < 0.95 {
+            [0.0, 0.0, 1.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let right_local = vec3_normalize_f64(cross(fwd_local, up_hint)).unwrap_or([1.0, 0.0, 0.0]);
+        let up_local = vec3_normalize_f64(cross(right_local, fwd_local)).unwrap_or([0.0, 0.0, 1.0]);
+
+        let r_ref = self.world_frames[anchor_idx]
+            .rotation
+            .map(|row| row.map(f64::from));
+        let dir_ref = mat3_vec_f64(transpose_mat3_f64(r_ref), target_dir_w);
+
+        let x = dot(dir_ref, right_local);
+        let y = dot(dir_ref, fwd_local);
+        let z = dot(dir_ref, up_local);
+        let horiz = (x * x + y * y).sqrt();
+
+        let raw_yaw = x.atan2(y);
+        let raw_pitch = z.atan2(horiz);
+
+        let max_yaw = f64::from(config.max_yaw_rad);
+        let max_pitch = f64::from(config.max_pitch_rad);
+        let clamped_yaw = raw_yaw.clamp(-max_yaw, max_yaw);
+        let clamped_pitch = raw_pitch.clamp(-max_pitch, max_pitch);
+        let mut clamped =
+            (raw_yaw - clamped_yaw).abs() > 1e-9 || (raw_pitch - clamped_pitch).abs() > 1e-9;
+
+        let (eff_neck_share, eff_head_share) = match (neck_idx, head_idx) {
+            (Some(_), Some(_)) => {
+                let sum = f64::from(config.neck_share) + f64::from(config.head_share);
+                if sum > 1.0 {
+                    (
+                        f64::from(config.neck_share) / sum,
+                        f64::from(config.head_share) / sum,
+                    )
+                } else {
+                    (f64::from(config.neck_share), f64::from(config.head_share))
+                }
+            }
+            (Some(_), None) => (
+                (f64::from(config.neck_share) + f64::from(config.head_share)).clamp(0.0, 1.0),
+                0.0,
+            ),
+            (None, Some(_)) => (
+                0.0,
+                (f64::from(config.neck_share) + f64::from(config.head_share)).clamp(0.0, 1.0),
+            ),
+            (None, None) => (0.0, 0.0),
+        };
+
+        let neck_yaw = clamped_yaw * weight * eff_neck_share;
+        let neck_pitch = clamped_pitch * weight * eff_neck_share;
+        let head_yaw = clamped_yaw * weight * eff_head_share;
+        let head_pitch = clamped_pitch * weight * eff_head_share;
+        let total_yaw = neck_yaw + head_yaw;
+        let total_pitch = neck_pitch + head_pitch;
+
+        let up_w = vec3_normalize_f64(mat3_vec_f64(r_ref, up_local)).unwrap_or([0.0, 0.0, 1.0]);
+        let right_w =
+            vec3_normalize_f64(mat3_vec_f64(r_ref, right_local)).unwrap_or([1.0, 0.0, 0.0]);
+
+        // Snapshot head's original world rotation before rotating neck so neck+head compose
+        // without gimbal drift.
+        let r_head_orig_w =
+            head_idx.map(|hi| self.world_frames[hi].rotation.map(|row| row.map(f64::from)));
+
+        let mut bones_affected = 0usize;
+        let mut dirty_roots = [0usize; 4];
+        let mut dirty_count = 0usize;
+
+        if let Some(ni) = neck_idx
+            && eff_neck_share > 0.0
+        {
+            let q_delta_w = quat_mul_f64(
+                quat_from_axis_angle_f64(up_w, -neck_yaw),
+                quat_from_axis_angle_f64(right_w, neck_pitch),
+            );
+            let r_delta_w = mat3_from_unit_quat_f64(q_delta_w);
+            let r_neck_old_w = self.world_frames[ni].rotation.map(|row| row.map(f64::from));
+            let r_neck_new_w = mul_mat3_f64(r_delta_w, r_neck_old_w);
+            let r_neck_local = match self.skin.bones[ni].parent {
+                Some(p) => {
+                    let r_parent = self.world_frames[p as usize]
+                        .rotation
+                        .map(|row| row.map(f64::from));
+                    mul_mat3_f64(transpose_mat3_f64(r_parent), r_neck_new_w)
+                }
+                None => r_neck_new_w,
+            };
+            self.local_frames[ni].rotation = r_neck_local.map(|row| row.map(|v| v as f32));
+            self.propagate_subtree_world_frames(ni);
+            dirty_roots[dirty_count] = ni;
+            dirty_count += 1;
+            bones_affected += 1;
+        }
+
+        if let Some(hi) = head_idx
+            && eff_head_share > 0.0
+        {
+            let q_total_w = quat_mul_f64(
+                quat_from_axis_angle_f64(up_w, -total_yaw),
+                quat_from_axis_angle_f64(right_w, total_pitch),
+            );
+            let r_total_w = mat3_from_unit_quat_f64(q_total_w);
+            let r_head_old_w = r_head_orig_w
+                .unwrap_or_else(|| self.world_frames[hi].rotation.map(|row| row.map(f64::from)));
+            let r_head_new_w = mul_mat3_f64(r_total_w, r_head_old_w);
+            let r_head_local = match self.skin.bones[hi].parent {
+                Some(p) => {
+                    let r_parent = self.world_frames[p as usize]
+                        .rotation
+                        .map(|row| row.map(f64::from));
+                    mul_mat3_f64(transpose_mat3_f64(r_parent), r_head_new_w)
+                }
+                None => r_head_new_w,
+            };
+            self.local_frames[hi].rotation = r_head_local.map(|row| row.map(|v| v as f32));
+            self.propagate_subtree_world_frames(hi);
+            dirty_roots[dirty_count] = hi;
+            dirty_count += 1;
+            bones_affected += 1;
+        }
+
+        // Aim optional eye_l and eye_r bones toward the remaining angle to target_world.
+        let eye_eff = weight * f64::from(config.eye_share);
+        let max_eye = f64::from(config.max_eye_angle_rad);
+        if eye_eff > 0.0 {
+            for eye_opt in [eye_l_idx, eye_r_idx] {
+                let Some(ei) = eye_opt else { continue };
+                let eye_pos = self.world_frames[ei].translation.map(f64::from);
+                let eye_to_target_raw = [
+                    target_w[0] - eye_pos[0],
+                    target_w[1] - eye_pos[1],
+                    target_w[2] - eye_pos[2],
+                ];
+                let Some(eye_to_target) = vec3_normalize_f64(eye_to_target_raw) else {
+                    continue;
+                };
+                let r_eye_w = self.world_frames[ei].rotation.map(|row| row.map(f64::from));
+                let eye_fwd_w =
+                    vec3_normalize_f64(mat3_vec_f64(r_eye_w, fwd_local)).unwrap_or(fwd_local);
+
+                let cos_ang = dot(eye_fwd_w, eye_to_target).clamp(-1.0, 1.0);
+                let ang = cos_ang.acos();
+                let desired_eye_ang = ang * eye_eff;
+                let applied_eye_ang = if desired_eye_ang > max_eye {
+                    clamped = true;
+                    max_eye
+                } else {
+                    desired_eye_ang
+                };
+
+                if applied_eye_ang > 1e-7 {
+                    let axis = vec3_normalize_f64(cross(eye_fwd_w, eye_to_target))
+                        .unwrap_or_else(|| orthogonal_unit_f64(eye_fwd_w));
+                    let r_eye_delta_w =
+                        mat3_from_unit_quat_f64(quat_from_axis_angle_f64(axis, applied_eye_ang));
+                    let r_eye_new_w = mul_mat3_f64(r_eye_delta_w, r_eye_w);
+                    let r_eye_local = match self.skin.bones[ei].parent {
+                        Some(p) => {
+                            let r_parent = self.world_frames[p as usize]
+                                .rotation
+                                .map(|row| row.map(f64::from));
+                            mul_mat3_f64(transpose_mat3_f64(r_parent), r_eye_new_w)
+                        }
+                        None => r_eye_new_w,
+                    };
+                    self.local_frames[ei].rotation = r_eye_local.map(|row| row.map(|v| v as f32));
+                    dirty_roots[dirty_count] = ei;
+                    dirty_count += 1;
+                }
+                bones_affected += 1;
+            }
+        }
+
+        if dirty_count > 0 {
+            self.refresh_dirty_roots_and_outputs(&mut dirty_roots[..dirty_count]);
+        }
+        Ok(LookAtResult {
+            applied_yaw_rad: total_yaw as f32,
+            applied_pitch_rad: total_pitch as f32,
+            clamped,
+            bones_affected,
+        })
     }
 
     /// GPU-ready column-major 4×4 skinning matrices (`W_i * IBM_i`) aligned 1:1 with `skin.bones`.
@@ -1472,6 +2676,17 @@ impl CharacterAnimator {
     pub fn bone_world_matrix(&self, bone_name: &str) -> Option<[f32; 16]> {
         let &idx = self.bone_index_by_name.get(bone_name)?;
         Some(frame_to_col_major_mat4(&self.world_frames[idx]))
+    }
+
+    /// Zero-based bone index lookup by exact bone name (zero allocations).
+    pub fn bone_index(&self, bone_name: &str) -> Option<usize> {
+        self.bone_index_by_name.get(bone_name).copied()
+    }
+
+    /// Current evaluated parent-local [`Frame`] of `bone_name` (zero allocations).
+    pub fn bone_local_frame(&self, bone_name: &str) -> Option<&Frame> {
+        let &idx = self.bone_index_by_name.get(bone_name)?;
+        self.local_frames.get(idx)
     }
 
     /// Current world-space column-major 4×4 transform of `socket_name`
@@ -1494,24 +2709,25 @@ impl CharacterAnimator {
         &self.skin
     }
 
-    /// Name of the active clip (or the target clip while crossfading), or `None` at rest.
+    /// Name of the active clip (or the target clip while crossfading), or `None` at rest or
+    /// when a 2D blendspace is active.
     pub fn active_clip(&self) -> Option<&str> {
         match &self.playback {
-            ActivePlayback::Rest => None,
-            ActivePlayback::Playing(p) => Some(p.clip_name.as_str()),
-            ActivePlayback::Crossfading(cf) => Some(cf.to.clip_name.as_str()),
+            ActivePlayback::Rest | ActivePlayback::BlendSpace2D(_) => None,
+            ActivePlayback::Playing { state, .. } => Some(state.clip_name.as_str()),
+            ActivePlayback::Crossfading { state, .. } => Some(state.to.clip_name.as_str()),
         }
     }
 
     /// Returns `true` while a smooth crossfade transition is in progress.
     pub fn is_crossfading(&self) -> bool {
-        matches!(self.playback, ActivePlayback::Crossfading(_))
+        matches!(self.playback, ActivePlayback::Crossfading { .. })
     }
 
     /// Active playback state when playing a single clip (not rest or crossfading).
     pub fn playback_state(&self) -> Option<&PlaybackState> {
         match &self.playback {
-            ActivePlayback::Playing(p) => Some(p),
+            ActivePlayback::Playing { state, .. } => Some(state),
             _ => None,
         }
     }
@@ -1519,7 +2735,7 @@ impl CharacterAnimator {
     /// Active crossfade state while crossfading.
     pub fn crossfade_state(&self) -> Option<&CrossfadeState> {
         match &self.playback {
-            ActivePlayback::Crossfading(cf) => Some(cf),
+            ActivePlayback::Crossfading { state, .. } => Some(state),
             _ => None,
         }
     }
@@ -1621,7 +2837,7 @@ pub fn bake_spring_chain_to_clip_for_bones(
         .collect();
 
     anim.play_clip(&clip.name, true)?;
-    if let ActivePlayback::Playing(ref mut state) = anim.playback {
+    if let ActivePlayback::Playing { ref mut state, .. } = anim.playback {
         state.time_sec = clip.keys[0].time;
     }
     anim.reset_spring_chains();

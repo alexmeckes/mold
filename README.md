@@ -14,14 +14,14 @@ Blender and C/C++ geometry kernels (OpenCASCADE, CGAL, Assimp, Embree) are not r
 | Crate | Role |
 | --- | --- |
 | `mesh-core` | 3-tier exact `orient2d` predicates (`f64` → `i128` → `BigInt`), triangle contracts |
-| `mesh-model` | Exact rational BSP Booleans, bevel/inset planners, remeshing, UV/LOD/collision, PBR synthesis/baking, rigging, `OBJ/STL/3MF/GLB` I/O, `MOLDPAK1` builder |
-| `mesh-document` | Immutable revisions, atomic transactions, `$role` queries, parametric programs, `GEOMBIN1` checkpoints |
+| `mesh-model` | Exact local-arrangement & rational BSP Booleans, bevel/inset/NURBS/Bishop planners, remeshing, UV/LOD/collision, PBR synthesis/baking, KTX2/BCn, rigging & retargeting, `OBJ/STL/3MF/GLB` I/O, `MOLDPAK1` builder |
+| `mesh-document` | Immutable revisions, atomic transactions, `$role` queries, transactional `SceneGraph`, parametric programs, `GEOMBIN1` v3 checkpoints |
 | `mesh-render` | Pure-Rust software rasterizer (GGX PBR, SSAO, 2× SSAA, cutaways, `$role` pins, critique sheets, bone/collider/socket overlays) |
-| `mesh-gpu` | Optional `wgpu` WGSL backend (`modeling.wgsl`, `precise.wgsl`) for bit-exact vertex materialization parity |
+| `mesh-gpu` | Optional `wgpu` WGSL compute backend (`modeling.wgsl`, `precise.wgsl`, `pbr_synth.wgsl`, `bvh_ao_bake.wgsl`, `sdf_grid.wgsl`) |
 | `mold` | Ergonomic pure-Rust procedural authoring & asset-compilation facade |
-| `mold-runtime` | Lightweight runtime (`serde`, `thiserror`, `std` only): `MOLDPAK1` decoder/index, `WorldStreamer`, zero-alloc `CharacterAnimator`, 2-bone IK, spring chains |
+| `mold-runtime` | Lightweight `wasm32`-clean runtime (`serde`, `thiserror`, `std` only): `MOLDPAK1` decoder/index/KTX2, `WorldStreamer`, `TrimeshBvh`, `NavMesh`, zero-alloc `CharacterAnimator` (`BlendSpace2D`, overlays, `LookAt`, 2-bone IK, spring chains) |
 | `mold-presets` | Optional game-specific presets (`FrontierRanger`, `ArmoredKnight`, `StylizedHero`, `TimberWolf`, archetypes) |
-| `mesh-cli` | `mold` / `mesh-cli` binaries: MCP server, JSONL CLI, `Mold • Studio 3.0` (`--live-port`), `mold preview` |
+| `mesh-cli` | `mold` / `mesh-cli` binaries: 53-tool MCP server, JSONL CLI, `Mold • Studio 3.0` (`--live-port`), `mold preview` |
 
 ## Quickstarts
 

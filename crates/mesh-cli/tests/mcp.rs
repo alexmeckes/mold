@@ -10847,3 +10847,219 @@ fn mcp_transactional_scene_graph_navmesh_nurbs_and_variants() {
     );
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase34_motion_library_and_cross_proportion_retarget() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("mcp-phase34-motion-library-retarget");
+
+    // 1. Verify strictly 50 MCP tools advertised.
+    let tools_res = client.request("tools/list", json!({}));
+    let tools = tools_res["result"]["tools"]
+        .as_array()
+        .expect("tools array");
+    assert_eq!(tools.len(), 53, "MCP tool count must remain strictly 53");
+
+    // 2. Build Heroic 1.80 m 22-bone HeroBiped and add all 8 new motion presets.
+    let hero_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "height": 1.80,
+            "resolution": 18,
+            "auto_rig": true,
+            "auto_rig_preset": "hero_biped"
+        }),
+    );
+    assert_eq!(hero_res["status"], json!("ok"), "{hero_res}");
+    assert_eq!(hero_res["bone_count"], json!(22), "{hero_res}");
+
+    let motion_presets = [
+        ("run_cycle", 0.8),
+        ("jump_land", 1.1),
+        ("crouch_idle", 1.6),
+        ("dodge_roll", 1.0),
+        ("sword_slash", 0.9),
+        ("bow_draw", 1.4),
+        ("hit_react", 0.7),
+        ("death_collapse", 1.3),
+    ];
+    for (idx, (preset, duration)) in motion_presets.iter().enumerate() {
+        let clip_res = client.call_tool_json(
+            "rig_and_skin",
+            json!({
+                "action": "add_procedural_clip",
+                "anim_preset": preset,
+                "duration": duration,
+                "amplitude": 0.85
+            }),
+        );
+        assert_eq!(clip_res["status"], json!("ok"), "{preset}: {clip_res}");
+        assert_eq!(clip_res["clip_name"], json!(preset), "{preset}: {clip_res}");
+        assert_eq!(
+            clip_res["clip_count"],
+            json!(idx + 1),
+            "{preset}: {clip_res}"
+        );
+        assert_eq!(
+            clip_res["all_keys_valid"],
+            json!(true),
+            "{preset}: {clip_res}"
+        );
+    }
+
+    // Export hero_motions.glb and verify 8 animations.
+    let hero_motions_glb = out_dir.join("hero_motions.glb");
+    let hero_export = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": hero_motions_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(hero_export["status"], json!("ok"), "{hero_export}");
+    assert_eq!(hero_export["bone_count"], json!(22), "{hero_export}");
+    assert_eq!(hero_export["clip_count"], json!(8), "{hero_export}");
+    let hero_bytes = std::fs::read(&hero_motions_glb).expect("read hero_motions.glb");
+    let hero_summary =
+        mesh_model::character_skin::verify_skinned_glb(&hero_bytes).expect("verify hero GLB");
+    assert_eq!(hero_summary.joint_count, 22);
+    assert_eq!(hero_summary.animation_count, 8);
+
+    // 3. Build Stout 1.40 m 22-bone HeroBiped and retarget run_cycle + sword_slash.
+    let stout_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "stout",
+            "pose": "a_pose",
+            "height": 1.40,
+            "resolution": 18,
+            "auto_rig": true,
+            "auto_rig_preset": "hero_biped"
+        }),
+    );
+    assert_eq!(stout_res["status"], json!("ok"), "{stout_res}");
+    assert_eq!(stout_res["bone_count"], json!(22), "{stout_res}");
+
+    let stout_run = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "retarget_clip",
+            "source_glb_path": hero_motions_glb.to_str().unwrap(),
+            "clip_name": "run_cycle"
+        }),
+    );
+    assert_eq!(stout_run["status"], json!("ok"), "{stout_run}");
+    assert_eq!(stout_run["clip_name"], json!("run_cycle"), "{stout_run}");
+    assert_eq!(stout_run["matched_bones"], json!(22), "{stout_run}");
+    assert_eq!(
+        stout_run["skipped_source_bones"].as_array().map(Vec::len),
+        Some(0),
+        "{stout_run}"
+    );
+    assert!(
+        stout_run["root_height_scale"].as_f64().unwrap_or(1.0) < 0.85,
+        "expected root_height_scale < 0.85 for 1.40m Stout vs 1.80m Heroic: {stout_run}"
+    );
+    assert_eq!(stout_run["total_clips"], json!(1), "{stout_run}");
+
+    let stout_slash = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "retarget_clip",
+            "source_glb_path": hero_motions_glb.to_str().unwrap(),
+            "clip_name": "sword_slash"
+        }),
+    );
+    assert_eq!(stout_slash["status"], json!("ok"), "{stout_slash}");
+    assert_eq!(
+        stout_slash["clip_name"],
+        json!("sword_slash"),
+        "{stout_slash}"
+    );
+    assert_eq!(stout_slash["matched_bones"], json!(22), "{stout_slash}");
+    assert!(
+        stout_slash["root_height_scale"].as_f64().unwrap_or(1.0) < 0.85,
+        "expected root_height_scale < 0.85 for 1.40m Stout vs 1.80m Heroic: {stout_slash}"
+    );
+    assert_eq!(stout_slash["total_clips"], json!(2), "{stout_slash}");
+
+    let stout_retargeted_glb = out_dir.join("stout_retargeted.glb");
+    let stout_export = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": stout_retargeted_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(stout_export["status"], json!("ok"), "{stout_export}");
+    assert_eq!(stout_export["bone_count"], json!(22), "{stout_export}");
+    assert_eq!(stout_export["clip_count"], json!(2), "{stout_export}");
+    let stout_bytes = std::fs::read(&stout_retargeted_glb).expect("read stout_retargeted.glb");
+    let stout_summary =
+        mesh_model::character_skin::verify_skinned_glb(&stout_bytes).expect("verify stout GLB");
+    assert_eq!(stout_summary.joint_count, 22);
+    assert_eq!(stout_summary.animation_count, 2);
+
+    // 4. Build Heroic 13-bone Biped and retarget all 8 clips in one call (cross-tier).
+    let biped_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "height": 1.80,
+            "resolution": 18,
+            "auto_rig": true,
+            "auto_rig_preset": "biped"
+        }),
+    );
+    assert_eq!(biped_res["status"], json!("ok"), "{biped_res}");
+    assert_eq!(biped_res["bone_count"], json!(13), "{biped_res}");
+
+    let retarget_all_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "retarget_clip",
+            "source_glb_path": hero_motions_glb.to_str().unwrap(),
+            "retarget_all": true
+        }),
+    );
+    assert_eq!(
+        retarget_all_res["status"],
+        json!("ok"),
+        "{retarget_all_res}"
+    );
+    let retargeted_clips = retarget_all_res["retargeted_clips"]
+        .as_array()
+        .expect("retargeted_clips array");
+    assert_eq!(retargeted_clips.len(), 8, "{retarget_all_res}");
+    assert_eq!(
+        retarget_all_res["matched_bones"],
+        json!(13),
+        "{retarget_all_res}"
+    );
+    assert_eq!(
+        retarget_all_res["skipped_source_bones"]
+            .as_array()
+            .map(Vec::len),
+        Some(9),
+        "{retarget_all_res}"
+    );
+    assert_eq!(
+        retarget_all_res["total_clips"],
+        json!(8),
+        "{retarget_all_res}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

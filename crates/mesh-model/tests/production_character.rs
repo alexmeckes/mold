@@ -476,8 +476,16 @@ fn retarget_clip_transfers_walk_and_attack_from_biped_to_hero_biped() {
         .map(|b| (b.name.clone(), b.name.clone()))
         .collect();
 
-    let retargeted_walk =
-        retarget_clip(&src_skin, &dst_skin, &walk, &bone_map).expect("retarget walk 13->22");
+    let (retargeted_walk, _walk_report) = retarget_clip(
+        &src_skin.bones,
+        &dst_skin,
+        &walk,
+        &mesh_model::character_skin::RetargetOptions {
+            bone_map,
+            ..Default::default()
+        },
+    )
+    .expect("retarget walk 13->22");
     assert_eq!(retargeted_walk.keys.len(), walk.keys.len());
     for k in &retargeted_walk.keys {
         assert_eq!(k.pose.local_transforms.len(), 22);
@@ -524,8 +532,13 @@ fn retarget_clip_transfers_walk_and_attack_from_biped_to_hero_biped() {
     );
 
     // Also test empty bone_map (auto-matching by bone name) on AttackSwing + full pose validation!
-    let retargeted_attack = retarget_clip(&src_skin, &dst_skin, &attack, &BTreeMap::new())
-        .expect("retarget attack auto-name");
+    let (retargeted_attack, _attack_report) = retarget_clip(
+        &src_skin.bones,
+        &dst_skin,
+        &attack,
+        &mesh_model::character_skin::RetargetOptions::default(),
+    )
+    .expect("retarget attack auto-name");
     let reports = validate_clip_poses(&dst_mesh, 1, &dst_skin, &retargeted_attack)
         .expect("validate retargeted clip poses");
     assert_eq!(reports.len(), attack.keys.len());

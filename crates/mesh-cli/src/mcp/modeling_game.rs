@@ -804,26 +804,52 @@ fn vertices_aabb_f64(mesh: &PolyMesh, vertices: &[VertexId]) -> Result<([f64; 3]
 }
 
 fn faces_aabb_f64(mesh: &PolyMesh, faces: &[FaceId]) -> Result<([f64; 3], [f64; 3])> {
-    let mut verts = BTreeSet::new();
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    let mut found = false;
     for fid in faces {
         let face = mesh
             .faces
             .get(fid)
             .ok_or_else(|| format!("face {} not found in mesh", fid.0))?;
-        verts.extend(face.vertices.iter().copied());
+        for vid in &face.vertices {
+            let Some(&p) = mesh.vertices.get(vid) else {
+                return Err(format!("vertex {} not found in mesh", vid.0).into());
+            };
+            found = true;
+            for k in 0..3 {
+                let v = f64::from(p[k]);
+                min[k] = min[k].min(v);
+                max[k] = max[k].max(v);
+            }
+        }
     }
-    let vert_list: Vec<VertexId> = verts.into_iter().collect();
-    vertices_aabb_f64(mesh, &vert_list)
+    if !found {
+        return Err("target resolved zero vertices".into());
+    }
+    Ok((min, max))
 }
 
 fn count_boundary_edges(mesh: &PolyMesh) -> usize {
     let mut incidence: BTreeMap<[VertexId; 2], usize> = BTreeMap::new();
     for face in mesh.faces.values() {
-        if let Ok(pairs) = face.boundary_corner_pairs() {
-            for (i, j) in pairs {
-                *incidence
-                    .entry(edge_key([face.vertices[i], face.vertices[j]]))
-                    .or_insert(0) += 1;
+        if face.hole_starts.is_empty() && face.hole_names.is_empty() {
+            let n = face.vertices.len();
+            if (3..=64).contains(&n) {
+                for i in 0..n {
+                    let j = if i + 1 == n { 0 } else { i + 1 };
+                    *incidence
+                        .entry(edge_key([face.vertices[i], face.vertices[j]]))
+                        .or_insert(0) += 1;
+                }
+            }
+        } else if let Ok(rings) = face.rings() {
+            for ring in rings {
+                let n = ring.len();
+                for i in 0..n {
+                    let j = if i + 1 == n { 0 } else { i + 1 };
+                    *incidence.entry(edge_key([ring[i], ring[j]])).or_insert(0) += 1;
+                }
             }
         }
     }
@@ -1551,7 +1577,11 @@ fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Resul
         );
     }
     let source_revision = session.document.revision();
-    let source_triangles = mesh_model::triangulate(source)?.mesh.triangles.len();
+    let source_triangles: usize = source
+        .faces
+        .values()
+        .map(|f| f.vertices.len().saturating_sub(2) + 2 * f.hole_starts.len())
+        .sum();
     if source_triangles == 0 {
         return Err("generate_lods requires a mesh with at least 1 triangle".into());
     }
@@ -1738,47 +1768,51 @@ fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Resul
         ..LodOptions::default()
     };
 
-    let mut quality_lods = if preserve_seams {
-        lod_chain_with_options(source, &targets, simplify_max_error, &lod_options)?
-    } else {
-        let relaxed_src = seam_relaxed_lod_source(source, preserve_material_boundaries);
-        lod_chain_with_options(&relaxed_src, &targets, simplify_max_error, &lod_options)?
-    };
-    let mut uv_reunwrapped = vec![!preserve_seams; quality_lods.len()];
+    let (quality_lods, uv_reunwrapped, assessments) =
+        super::with_validated_session_mesh(session, || {
+            let mut quality_lods = if preserve_seams {
+                lod_chain_with_options(source, &targets, simplify_max_error, &lod_options)?
+            } else {
+                let relaxed_src = seam_relaxed_lod_source(source, preserve_material_boundaries);
+                lod_chain_with_options(&relaxed_src, &targets, simplify_max_error, &lod_options)?
+            };
+            let mut uv_reunwrapped = vec![!preserve_seams; quality_lods.len()];
 
-    if preserve_seams && quality_lods.iter().any(|q| !q.lod.target_reached) {
-        let relaxed_src = seam_relaxed_lod_source(source, preserve_material_boundaries);
-        if let Ok(relaxed_lods) =
-            lod_chain_with_options(&relaxed_src, &targets, simplify_max_error, &lod_options)
-        {
-            for ((strict, relaxed), flag) in quality_lods
-                .iter_mut()
-                .zip(relaxed_lods)
-                .zip(uv_reunwrapped.iter_mut())
-            {
-                if !strict.lod.target_reached
-                    && relaxed.lod.actual_triangles < strict.lod.actual_triangles
+            if preserve_seams && quality_lods.iter().any(|q| !q.lod.target_reached) {
+                let relaxed_src = seam_relaxed_lod_source(source, preserve_material_boundaries);
+                if let Ok(relaxed_lods) =
+                    lod_chain_with_options(&relaxed_src, &targets, simplify_max_error, &lod_options)
                 {
-                    *strict = relaxed;
+                    for ((strict, relaxed), flag) in quality_lods
+                        .iter_mut()
+                        .zip(relaxed_lods)
+                        .zip(uv_reunwrapped.iter_mut())
+                    {
+                        if !strict.lod.target_reached
+                            && relaxed.lod.actual_triangles < strict.lod.actual_triangles
+                        {
+                            *strict = relaxed;
+                            *flag = true;
+                        }
+                    }
+                }
+            }
+
+            for (qlod, flag) in quality_lods.iter_mut().zip(uv_reunwrapped.iter_mut()) {
+                if *flag || has_degenerate_uv0(&qlod.lod.mesh) {
+                    ensure_valid_lod_uvs(&mut qlod.lod.mesh);
                     *flag = true;
                 }
             }
-        }
-    }
 
-    for (qlod, flag) in quality_lods.iter_mut().zip(uv_reunwrapped.iter_mut()) {
-        if *flag || has_degenerate_uv0(&qlod.lod.mesh) {
-            ensure_valid_lod_uvs(&mut qlod.lod.mesh);
-            *flag = true;
-        }
-    }
-
-    let assessment_opts = LodAssessmentOptions {
-        quality: mesh_model::quality::Options::default(),
-        maximum_sampled_distance: max_error_opt,
-        maximum_sampled_normal_deviation_degrees: None,
-    };
-    let assessments = assess_lods(source, &quality_lods, &assessment_opts)?;
+            let assessment_opts = LodAssessmentOptions {
+                quality: mesh_model::quality::Options::default(),
+                maximum_sampled_distance: max_error_opt,
+                maximum_sampled_normal_deviation_degrees: None,
+            };
+            let assessments = assess_lods(source, &quality_lods, &assessment_opts)?;
+            Ok((quality_lods, uv_reunwrapped, assessments))
+        })?;
 
     let mut stored_lods = Vec::with_capacity(quality_lods.len());
     let mut rows = Vec::with_capacity(quality_lods.len());
@@ -2006,7 +2040,9 @@ fn call_build_collision_hull(
                 max_vertices_per_hull: max_hull_vertices as usize,
                 resolution_splits: resolution_splits as usize,
             };
-            let mut parts = decompose_convex_vhacd(source, &vhacd_opts)?;
+            let mut parts = super::with_validated_session_mesh(session, || {
+                Ok(decompose_convex_vhacd(source, &vhacd_opts)?)
+            })?;
             for (idx, part) in parts.iter_mut().enumerate() {
                 part.name = format!("UCX_{name_prefix}_{idx:02}");
             }
@@ -2022,14 +2058,16 @@ fn call_build_collision_hull(
                 .sum();
             (parts, vol, 1.0_f32, out.bounds)
         } else {
-            let fitted = fit_collision(
-                source,
-                mode,
-                max_parts as usize,
-                max_hull_vertices as usize,
-                min_thickness,
-                name_prefix,
-            )?;
+            let fitted = super::with_validated_session_mesh(session, || {
+                Ok(fit_collision(
+                    source,
+                    mode,
+                    max_parts as usize,
+                    max_hull_vertices as usize,
+                    min_thickness,
+                    name_prefix,
+                )?)
+            })?;
             (
                 fitted.parts,
                 fitted.total_volume,
@@ -2557,7 +2595,11 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             }
             let vertices = mesh.vertices.len();
             let faces = mesh.faces.len();
-            let triangles = mesh_model::triangulate(mesh)?.mesh.triangles.len();
+            let triangles: usize = mesh
+                .faces
+                .values()
+                .map(|f| f.vertices.len().saturating_sub(2) + 2 * f.hole_starts.len())
+                .sum();
             let captured_revision = session.document.revision();
             let captured_mesh = mesh.clone();
             session.document.set_high_poly_source(Some(captured_mesh));
@@ -2814,31 +2856,33 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             .into());
         }
         if ssaa_2x2 {
-            let ext = bake_extended_maps(
-                session.document.mesh(),
-                HighPolySource::Mesh(high_poly),
-                None,
-                &ExtendedBakeOptions {
-                    resolution,
-                    ssaa_2x2: true,
-                    ao_samples,
-                    ao_radius,
-                    cage_distance,
-                    max_ray_distance,
-                    dilation_px,
-                    bake_normal,
-                    bake_ao,
-                    bake_curvature,
-                    bake_height: false,
-                    bake_thickness: false,
-                    bake_bent_normal: false,
-                    bake_color_id: false,
-                    transfer_albedo: false,
-                    transfer_metallic_roughness: false,
-                    transfer_emissive: false,
-                    ..ExtendedBakeOptions::default()
-                },
-            )?;
+            let ext = super::with_validated_session_mesh(session, || {
+                Ok(bake_extended_maps(
+                    session.document.mesh(),
+                    HighPolySource::Mesh(high_poly),
+                    None,
+                    &ExtendedBakeOptions {
+                        resolution,
+                        ssaa_2x2: true,
+                        ao_samples,
+                        ao_radius,
+                        cage_distance,
+                        max_ray_distance,
+                        dilation_px,
+                        bake_normal,
+                        bake_ao,
+                        bake_curvature,
+                        bake_height: false,
+                        bake_thickness: false,
+                        bake_bent_normal: false,
+                        bake_color_id: false,
+                        transfer_albedo: false,
+                        transfer_metallic_roughness: false,
+                        transfer_emissive: false,
+                        ..ExtendedBakeOptions::default()
+                    },
+                )?)
+            })?;
             (
                 mesh_model::game::BakedMaps {
                     resolution: ext.resolution,
@@ -2858,7 +2902,13 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
                 max_ray_distance,
             };
             (
-                bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
+                super::with_validated_session_mesh(session, || {
+                    Ok(bake_high_to_low(
+                        session.document.mesh(),
+                        high_poly,
+                        &h2l_opts,
+                    )?)
+                })?,
                 true,
             )
         }
@@ -2954,7 +3004,12 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             false,
         )
     } else {
-        (bake_procedural_maps(session.document.mesh(), &opts)?, false)
+        (
+            super::with_validated_session_mesh(session, || {
+                Ok(bake_procedural_maps(session.document.mesh(), &opts)?)
+            })?,
+            false,
+        )
     };
 
     if let Some(dir) = &output_dir {
@@ -3056,7 +3111,9 @@ fn apply_vertex_color_bake(
     vc_opts: &VertexColorOptions,
     mode_str: &'static str,
 ) -> Result<Value> {
-    let report = bake_vertex_colors(session.document.mesh(), vc_opts)?;
+    let report = super::with_validated_session_mesh(session, || {
+        Ok(bake_vertex_colors(session.document.mesh(), vc_opts)?)
+    })?;
     let prev_mesh = session
         .character_skin
         .as_ref()

@@ -5,15 +5,15 @@ use crate::{
     error::{MoldError, Result},
 };
 use mesh_model::{
-    FaceId, PolyMesh, VertexId,
+    FaceId, PolyMesh,
     character_skin::{
         self, Bone, CharacterAuditOptions, CharacterAuditReport, Clip, Definition,
-        MirrorWeightsOptions, MirrorWeightsReport, Pose, RagdollOptions, RagdollSpec,
-        RootMotionDelta, WeightTransferOptions, WeightTransferReport,
+        MirrorWeightsOptions, MirrorWeightsReport, RagdollOptions, RagdollSpec, RootMotionDelta,
+        WeightTransferOptions, WeightTransferReport,
     },
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 
 /// Direct GPU-ready bone metadata and column-major 4x4 inverse bind matrix.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -91,14 +91,6 @@ pub(crate) fn build_skinned_engine_asset(
         });
     }
 
-    // `def.weights` is indexed in ascending `VertexId` order.
-    let vertex_ordinals: HashMap<VertexId, usize> = mesh
-        .vertices
-        .keys()
-        .enumerate()
-        .map(|(ordinal, &vid)| (vid, ordinal))
-        .collect();
-
     let mut packed_skin = Vec::with_capacity(def.weights.len());
     for (v_idx, influences) in def.weights.iter().enumerate() {
         if influences.is_empty() || influences.len() > 4 {
@@ -121,129 +113,134 @@ pub(crate) fn build_skinned_engine_asset(
         packed_skin.push((j, w));
     }
 
-    // Mirror `crate::engine::build_engine_mesh` exact material-grouped traversal and per-group
-    // `(position, normal, uv, tangent, color)` bit-key deduplication so every vertex aligns 1:1
-    // with `asset.lod0.positions`.
-    mesh_model::validate(mesh)?;
-    let (normals, face_tris) = mesh_model::shading::corner_normals_with_face_triangles(mesh)?;
-    let tri_tangents = mesh_model::game::export::tangents(mesh)?;
-    let has_colors = !mesh.game_attributes.colors.is_empty();
-
-    let mut groups: BTreeMap<u32, Vec<(usize, FaceId, [usize; 3])>> = BTreeMap::new();
-    for (tri_idx, (face_id, corners)) in face_tris.into_iter().enumerate() {
-        let slot = mesh.faces[&face_id].material;
-        groups
-            .entry(slot)
-            .or_default()
-            .push((tri_idx, face_id, corners));
+    let expected_len = asset.lod0.positions.len();
+    let v_count = mesh.vertices.len();
+    let mut dense_positions: Vec<Vec<[f32; 3]>> = Vec::with_capacity(def.morph_targets.len());
+    for target in &def.morph_targets {
+        let mut dense_pos = vec![[0.0_f32; 3]; v_count];
+        for delta in &target.deltas {
+            let idx = delta.vertex as usize;
+            if idx >= v_count {
+                return Err(MoldError::InvalidArgument(format!(
+                    "morph target '{}' vertex index {idx} out of bounds ({v_count})",
+                    target.name
+                )));
+            }
+            dense_pos[idx] = delta.offset;
+        }
+        dense_positions.push(dense_pos);
     }
 
-    type VertexKey = ([u32; 3], [u32; 3], [u32; 2], [u32; 4], [u32; 4]);
+    // Reuse `asset.lod0.indices` and `asset.lod0.normals` already produced by
+    // `crate::engine::build_engine_mesh` so we never re-run MikkTSpace tangents,
+    // rest corner normals, or vertex-key hashing.
+    let (tri_v_ords, tri_faces, v_positions, morph_normals_vec) = if def.morph_targets.is_empty() {
+        let tri = mesh_model::triangulate(mesh)?;
+        (
+            tri.mesh.triangles,
+            tri.triangle_faces,
+            tri.mesh.positions,
+            Vec::new(),
+        )
+    } else {
+        mesh_model::moldpack::evaluate_morph_target_corner_normals(mesh, def)?
+    };
+    let tri_count = tri_v_ords.len();
+    if asset.lod0.indices.len() != tri_count * 3 {
+        return Err(MoldError::InvalidArgument(
+            "skinned vertex buffer length mismatch with EngineAsset::lod0".into(),
+        ));
+    }
 
-    let expected_len = asset.lod0.positions.len();
+    let mut groups: BTreeMap<u32, Vec<(usize, [u32; 3])>> = BTreeMap::new();
+    let mut cached_slot: Option<(FaceId, u32)> = None;
+    for (tri_idx, (&face_id, &v_ords)) in tri_faces.iter().zip(&tri_v_ords).enumerate() {
+        let slot = match cached_slot {
+            Some((cid, s)) if cid == face_id => s,
+            _ => {
+                let s = mesh.faces[&face_id].material;
+                cached_slot = Some((face_id, s));
+                s
+            }
+        };
+        groups.entry(slot).or_default().push((tri_idx, v_ords));
+    }
+
     let mut joints = Vec::with_capacity(expected_len);
     let mut weights = Vec::with_capacity(expected_len);
 
-    // Prepare dense per-vertex position deltas and per-triangle corner normals only when
-    // morph targets are present so meshes without morph targets incur zero overhead.
     type MorphSource = (Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>);
     let mut morph_sources: Vec<MorphSource> = Vec::with_capacity(def.morph_targets.len());
     let mut morph_targets: Vec<EngineMorphTarget> = Vec::with_capacity(def.morph_targets.len());
-    if !def.morph_targets.is_empty() {
-        let v_count = mesh.vertices.len();
-        for target in &def.morph_targets {
-            let mut dense_pos = vec![[0.0_f32; 3]; v_count];
-            for delta in &target.deltas {
-                let idx = delta.vertex as usize;
-                if idx >= v_count {
-                    return Err(MoldError::InvalidArgument(format!(
-                        "morph target '{}' vertex index {idx} out of bounds ({v_count})",
-                        target.name
-                    )));
-                }
-                dense_pos[idx] = delta.offset;
-            }
-            let unit_pose = Pose {
-                morph_weights: BTreeMap::from([(target.name.clone(), 1.0)]),
-                ..Pose::default()
-            };
-            let deformed =
-                character_skin::deform(mesh, def.binding.source_revision, def, &unit_pose)?;
-            if deformed.corner_normals.len() != normals.len() {
-                return Err(MoldError::InvalidArgument(format!(
-                    "morph target '{}' corner normal count ({}) does not match rest mesh ({})",
-                    target.name,
-                    deformed.corner_normals.len(),
-                    normals.len()
-                )));
-            }
-            morph_sources.push((dense_pos, deformed.corner_normals));
-            morph_targets.push(EngineMorphTarget {
-                name: target.name.clone(),
-                position_deltas: Vec::with_capacity(expected_len),
-                normal_deltas: Vec::with_capacity(expected_len),
-            });
+    for ((target, dense_pos), morph_normals) in def
+        .morph_targets
+        .iter()
+        .zip(dense_positions)
+        .zip(morph_normals_vec)
+    {
+        if morph_normals.len() != tri_count {
+            return Err(MoldError::InvalidArgument(format!(
+                "morph target '{}' corner normal count ({}) does not match rest mesh ({tri_count})",
+                target.name,
+                morph_normals.len(),
+            )));
         }
+        morph_sources.push((dense_pos, morph_normals));
+        morph_targets.push(EngineMorphTarget {
+            name: target.name.clone(),
+            position_deltas: Vec::with_capacity(expected_len),
+            normal_deltas: Vec::with_capacity(expected_len),
+        });
     }
 
+    let mut idx_cursor = 0usize;
+    let mut next_out_idx = 0u32;
     for tris in groups.into_values() {
-        let mut seen: HashSet<VertexKey> = HashSet::with_capacity(tris.len() * 2);
-        for (tri_idx, face_id, corners) in tris {
-            let face = &mesh.faces[&face_id];
-            let face_colors = if has_colors {
-                mesh.game_attributes.colors.get(&face_id)
-            } else {
-                None
-            };
-            for (k, corner) in corners.into_iter().enumerate() {
-                let vid = face.vertices[corner];
-                let pos = mesh.vertices[&vid];
-                let norm = normals[tri_idx][k];
-                let uv = face.corner_uvs[corner];
-                let tan = tri_tangents[tri_idx][k];
-                let color = if has_colors {
-                    face_colors
-                        .and_then(|v| v.get(corner).copied())
-                        .unwrap_or([1.0, 1.0, 1.0, 1.0])
-                } else {
-                    [0.0; 4]
-                };
-
-                let key: VertexKey = (
-                    pos.map(f32::to_bits),
-                    norm.map(f32::to_bits),
-                    uv.map(f32::to_bits),
-                    tan.map(f32::to_bits),
-                    if has_colors {
-                        color.map(f32::to_bits)
-                    } else {
-                        [0u32; 4]
-                    },
-                );
-                if seen.insert(key) {
-                    let out_idx = joints.len();
+        for (tri_idx, v_ords) in tris {
+            for (k, v_ord) in v_ords.into_iter().enumerate() {
+                let vert_idx = asset.lod0.indices[idx_cursor];
+                idx_cursor += 1;
+                if vert_idx == next_out_idx {
+                    let out_idx = next_out_idx as usize;
+                    next_out_idx += 1;
                     let expected_pos = asset.lod0.positions.get(out_idx).ok_or_else(|| {
                         MoldError::InvalidArgument(
                             "skinned vertex buffer length mismatch with EngineAsset::lod0".into(),
                         )
                     })?;
+                    let v_ord = v_ord as usize;
+                    let pos = v_positions[v_ord];
                     if expected_pos.map(f32::to_bits) != pos.map(f32::to_bits) {
                         return Err(MoldError::InvalidArgument(
                             "skinned vertex buffer ordering mismatch with EngineAsset::lod0".into(),
                         ));
                     }
-                    let v_ord = vertex_ordinals[&vid];
                     let (j, w) = packed_skin[v_ord];
                     joints.push(j);
                     weights.push(w);
-                    for ((dense_pos, morph_normals), dst) in
-                        morph_sources.iter().zip(morph_targets.iter_mut())
-                    {
-                        dst.position_deltas.push(dense_pos[v_ord]);
-                        let mn = morph_normals[tri_idx][k];
-                        dst.normal_deltas
-                            .push([mn[0] - norm[0], mn[1] - norm[1], mn[2] - norm[2]]);
+                    if !morph_sources.is_empty() {
+                        let norm = *asset.lod0.normals.get(out_idx).ok_or_else(|| {
+                            MoldError::InvalidArgument(
+                                "skinned vertex buffer length mismatch with EngineAsset::lod0"
+                                    .into(),
+                            )
+                        })?;
+                        for ((dense_pos, morph_normals), dst) in
+                            morph_sources.iter().zip(morph_targets.iter_mut())
+                        {
+                            dst.position_deltas.push(dense_pos[v_ord]);
+                            let mn = morph_normals[tri_idx][k];
+                            dst.normal_deltas.push([
+                                mn[0] - norm[0],
+                                mn[1] - norm[1],
+                                mn[2] - norm[2],
+                            ]);
+                        }
                     }
+                } else if vert_idx > next_out_idx {
+                    return Err(MoldError::InvalidArgument(
+                        "skinned vertex buffer ordering mismatch with EngineAsset::lod0".into(),
+                    ));
                 }
             }
         }
@@ -287,12 +284,14 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        Ok(character_skin::fit_ragdoll_capsules(
-            self.mesh(),
-            def,
-            &options,
-        )?)
+        self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            Ok(character_skin::fit_ragdoll_capsules(
+                self.mesh(),
+                def,
+                &options,
+            )?)
+        })
     }
 
     /// Resample and blend two named animation clips (`clip_a` and `clip_b`) at uniform blend factor
@@ -312,29 +311,36 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let a = def.clips.iter().find(|c| c.name == clip_a).ok_or_else(|| {
-            MoldError::InvalidArgument(format!("blend_clips could not find source clip '{clip_a}'"))
+        let next_def = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            let a = def.clips.iter().find(|c| c.name == clip_a).ok_or_else(|| {
+                MoldError::InvalidArgument(format!(
+                    "blend_clips could not find source clip '{clip_a}'"
+                ))
+            })?;
+            let b = def.clips.iter().find(|c| c.name == clip_b).ok_or_else(|| {
+                MoldError::InvalidArgument(format!(
+                    "blend_clips could not find source clip '{clip_b}'"
+                ))
+            })?;
+            let out_name = out_name.into();
+            let blended = character_skin::blend_clips_to_clip(
+                &def.bones,
+                a,
+                b,
+                alpha,
+                out_name.clone(),
+                sample_count,
+            )?;
+            let mut next_def = def.clone();
+            if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == out_name) {
+                *existing = blended;
+            } else {
+                next_def.clips.push(blended);
+            }
+            character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+            Ok(next_def)
         })?;
-        let b = def.clips.iter().find(|c| c.name == clip_b).ok_or_else(|| {
-            MoldError::InvalidArgument(format!("blend_clips could not find source clip '{clip_b}'"))
-        })?;
-        let out_name = out_name.into();
-        let blended = character_skin::blend_clips_to_clip(
-            &def.bones,
-            a,
-            b,
-            alpha,
-            out_name.clone(),
-            sample_count,
-        )?;
-        let mut next_def = def.clone();
-        if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == out_name) {
-            *existing = blended;
-        } else {
-            next_def.clips.push(blended);
-        }
-        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
         self.skin = Some(next_def);
         Ok(self)
     }
@@ -352,24 +358,27 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let clip = def
-            .clips
-            .iter()
-            .find(|c| c.name == clip_name)
-            .ok_or_else(|| {
-                MoldError::InvalidArgument(format!(
-                    "extract_root_motion could not find clip '{clip_name}'"
-                ))
-            })?;
-        let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
-        let mut next_def = def.clone();
-        if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == clip_name) {
-            *existing = extracted.in_place_clip;
-        }
-        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+        let (next_def, motion) = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            let clip = def
+                .clips
+                .iter()
+                .find(|c| c.name == clip_name)
+                .ok_or_else(|| {
+                    MoldError::InvalidArgument(format!(
+                        "extract_root_motion could not find clip '{clip_name}'"
+                    ))
+                })?;
+            let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
+            let mut next_def = def.clone();
+            if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == clip_name) {
+                *existing = extracted.in_place_clip;
+            }
+            character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+            Ok((next_def, extracted.motion))
+        })?;
         self.skin = Some(next_def);
-        Ok(extracted.motion)
+        Ok(motion)
     }
 
     /// Transfer normalized skin weights (and optionally animation clips) from a rigged
@@ -385,13 +394,21 @@ impl Model {
                     .into(),
             )
         })?;
-        let (def, report) = character_skin::transfer_skin_weights(
-            source_body.mesh(),
-            source_skin,
-            self.mesh(),
-            self.revision(),
-            &options,
-        )?;
+        let (def, report) = mesh_model::spatial::with_intersection_audit_reuse(|| {
+            if !source_body.has_alpha_mask_material() {
+                mesh_model::spatial::remember_validated_mesh(source_body.mesh());
+            }
+            if !self.has_alpha_mask_material() {
+                mesh_model::spatial::remember_validated_mesh(self.mesh());
+            }
+            Ok::<_, MoldError>(character_skin::transfer_skin_weights(
+                source_body.mesh(),
+                source_skin,
+                self.mesh(),
+                self.revision(),
+                &options,
+            )?)
+        })?;
         self.skin = Some(def);
         Ok(report)
     }
@@ -399,12 +416,14 @@ impl Model {
     /// Rigidly bind 100% of this model's vertices (`weight = 1.0`) to the named bone in `bones`
     /// for rigid armor, helmets, pauldrons, or held props.
     pub fn attach_rigid_to_bone(&mut self, bones: &[Bone], bone_name: &str) -> Result<&mut Self> {
-        let def = character_skin::attach_rigid_to_bone_by_name(
-            self.mesh(),
-            bones,
-            bone_name,
-            self.revision(),
-        )?;
+        let def = self.with_validated_mesh(|| {
+            Ok(character_skin::attach_rigid_to_bone_by_name(
+                self.mesh(),
+                bones,
+                bone_name,
+                self.revision(),
+            )?)
+        })?;
         self.skin = Some(def);
         Ok(self)
     }
@@ -421,8 +440,14 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let (mirrored, report) = character_skin::mirror_skin_weights(self.mesh(), def, &options)?;
+        let (mirrored, report) = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            Ok(character_skin::mirror_skin_weights(
+                self.mesh(),
+                def,
+                &options,
+            )?)
+        })?;
         self.skin = Some(mirrored);
         Ok(report)
     }
@@ -441,29 +466,32 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let source_target = def
-            .morph_targets
-            .iter()
-            .find(|m| m.name == source_name)
-            .ok_or_else(|| {
-                MoldError::InvalidArgument(format!(
-                    "mirror_morph_target could not find morph target '{source_name}'"
-                ))
-            })?;
-        let mirrored = character_skin::mirror_morph_target(
-            self.mesh(),
-            source_target,
-            out_name,
-            center_tolerance,
-        )?;
-        let mut next_def = def.clone();
-        character_skin::add_or_replace_morph_target(
-            self.mesh(),
-            self.revision(),
-            &mut next_def,
-            mirrored,
-        )?;
+        let next_def = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            let source_target = def
+                .morph_targets
+                .iter()
+                .find(|m| m.name == source_name)
+                .ok_or_else(|| {
+                    MoldError::InvalidArgument(format!(
+                        "mirror_morph_target could not find morph target '{source_name}'"
+                    ))
+                })?;
+            let mirrored = character_skin::mirror_morph_target(
+                self.mesh(),
+                source_target,
+                out_name,
+                center_tolerance,
+            )?;
+            let mut next_def = def.clone();
+            character_skin::add_or_replace_morph_target(
+                self.mesh(),
+                self.revision(),
+                &mut next_def,
+                mirrored,
+            )?;
+            Ok(next_def)
+        })?;
         self.skin = Some(next_def);
         Ok(self)
     }
@@ -476,12 +504,19 @@ impl Model {
         reference_body: Option<&Model>,
         options: CharacterAuditOptions,
     ) -> Result<CharacterAuditReport> {
-        Ok(character_skin::audit_character(
-            self.mesh(),
-            self.skin.as_ref(),
-            reference_body.map(Model::mesh),
-            &options,
-        )?)
+        self.with_validated_mesh(|| {
+            if let Some(ref_body) = reference_body
+                && !ref_body.has_alpha_mask_material()
+            {
+                mesh_model::spatial::remember_validated_mesh(ref_body.mesh());
+            }
+            Ok(character_skin::audit_character(
+                self.mesh(),
+                self.skin.as_ref(),
+                reference_body.map(Model::mesh),
+                &options,
+            )?)
+        })
     }
 
     /// Evaluate bind-space morph targets and 4-bone linear-blend skinning for visual preview
@@ -499,14 +534,16 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        Ok(character_skin::evaluate_skinned_mesh_for_preview(
-            self.mesh(),
-            def,
-            clip_name,
-            clip_time,
-            morph_weights,
-        )?)
+        self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            Ok(character_skin::evaluate_skinned_mesh_for_preview(
+                self.mesh(),
+                def,
+                clip_name,
+                clip_time,
+                morph_weights,
+            )?)
+        })
     }
 }
 

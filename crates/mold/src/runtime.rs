@@ -2,18 +2,29 @@
 //! and **Primitive**.
 //!
 //! Backed by the lightweight standalone [`mold_runtime`] crate so downstream engines can embed
-//! only `mold-runtime` without pulling in the authoring kernel.
+//! only `mold-runtime` without pulling in the authoring kernel:
+//! - [`CharacterAnimator`]: streams a single skinned asset directly out of an indexed `MOLDPAK1`
+//!   binary buffer or file, then evaluates smooth C¹ cosine crossfades, 2D locomotion blendspaces
+//!   ([`BlendSpace2DSample`]), masked upper-body overlay clips, analytic two-bone IK, head & eye
+//!   look-at ([`LookAtConfig`], [`LookAtResult`]), secondary spring-bone chains
+//!   ([`SpringChainConfig`]), bone/socket world matrices, and ragdoll world capsules with zero
+//!   per-frame heap allocations.
+//! - [`retarget_clip`]: cross-proportion and cross-tier skeletal animation clip retargeting
+//!   ([`RetargetOptions`], [`RetargetReport`]).
+//! - [`WorldStreamer`], [`TrimeshBvh`], and [`NavMesh`]: lazy `.moldpack` streaming, frustum
+//!   culling, `< 1 µs` terrain height queries, static world physics queries, and pathfinding.
 
 use crate::error::Result;
 use std::path::Path;
 
+pub use mesh_model::character_skin::retarget::{RetargetOptions, RetargetReport, retarget_clip};
 pub use mesh_model::character_skin::runtime::bake_spring_chain_to_clip;
 pub use mold_runtime::{
-    BvhNode, CapsuleSweepHit, CharacterAnimator, CrossfadeState, Frustum, InstanceBatch, NavMesh,
-    NavPathScratch, NavPoly, NavPortal, OffMeshLink, PlaybackState, RayHit, SphereCastHit,
-    SpringChainConfig, StreamedInstance, StreamingDelta, TerrainSample, TerrainSampleRef,
-    TrimeshBvh, TwoBoneIkResult, WorldCapsule, WorldStreamer, WorldStreamerConfig,
-    stitch_navmesh_chunks,
+    BlendSpace2DSample, BvhNode, CapsuleSweepHit, CharacterAnimator, CrossfadeState, Frustum,
+    InstanceBatch, LookAtConfig, LookAtResult, NavMesh, NavPathScratch, NavPoly, NavPortal,
+    OffMeshLink, PlaybackState, RayHit, SphereCastHit, SpringChainConfig, StreamedInstance,
+    StreamingDelta, TerrainSample, TerrainSampleRef, TrimeshBvh, TwoBoneIkResult, WorldCapsule,
+    WorldStreamer, WorldStreamerConfig, stitch_navmesh_chunks,
 };
 
 /// Lazily stream ONLY `asset_name` from an indexed `MOLDPAK1` byte slice (without decoding any

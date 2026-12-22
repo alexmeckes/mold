@@ -18,8 +18,9 @@ pub mod world_streamer;
 #[cfg(feature = "fs")]
 pub use animator::animator_from_moldpack_file;
 pub use animator::{
-    CharacterAnimator, CrossfadeState, PlaybackState, SpringChainConfig, WorldCapsule,
-    animator_from_moldpack_asset, bake_spring_chain_to_clip_for_bones,
+    BlendSpace2DSample, CharacterAnimator, CrossfadeState, LookAtConfig, LookAtResult,
+    PlaybackState, SpringChainConfig, WorldCapsule, animator_from_moldpack_asset,
+    bake_spring_chain_to_clip_for_bones,
 };
 pub use error::{Result, RuntimeError};
 pub use ik::{TwoBoneIkResult, solve_two_bone_ik};

@@ -708,6 +708,8 @@ struct SynthTriData {
     k: [f64; 3],
     tri_t: [f64; 3],
     tri_sign: f64,
+    /// Bitmask of `prepared_decals` (up to 32) whose bounding volume and facing overlap this triangle.
+    decal_mask: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -847,15 +849,24 @@ impl Bvh {
             if par[2] { 0.0 } else { 1.0 / dir[2] },
         ];
         let neg = [inv_dir[0] < 0.0, inv_dir[1] < 0.0, inv_dir[2] < 0.0];
-        let any_par = par[0] || par[1] || par[2];
-
-        let root = &self.nodes[0];
-        let root_hit = if any_par {
-            aabb_hit_par(root.min, root.max, origin, inv_dir, par, neg, t_min, t_max)
+        if par[0] || par[1] || par[2] {
+            self.closest_hit_par(origin, dir, inv_dir, par, neg, t_min, t_max)
         } else {
-            aabb_hit_fast(root.min, root.max, origin, inv_dir, neg, t_min, t_max)
-        };
-        root_hit?;
+            self.closest_hit_fast(origin, dir, inv_dir, neg, t_min, t_max)
+        }
+    }
+
+    fn closest_hit_fast(
+        &self,
+        origin: [f64; 3],
+        dir: [f64; 3],
+        inv_dir: [f64; 3],
+        neg: [bool; 3],
+        t_min: f64,
+        t_max: f64,
+    ) -> Option<f64> {
+        let root = &self.nodes[0];
+        aabb_hit_fast(root.min, root.max, origin, inv_dir, neg, t_min, t_max)?;
 
         let mut best_t = t_max;
         let mut hit_any = false;
@@ -881,21 +892,97 @@ impl Bvh {
                 let r_idx = node.right_or_count;
                 let l_node = &self.nodes[l_idx as usize];
                 let r_node = &self.nodes[r_idx as usize];
-                let (l_hit, r_hit) = if any_par {
-                    (
-                        aabb_hit_par(
-                            l_node.min, l_node.max, origin, inv_dir, par, neg, t_min, best_t,
-                        ),
-                        aabb_hit_par(
-                            r_node.min, r_node.max, origin, inv_dir, par, neg, t_min, best_t,
-                        ),
-                    )
-                } else {
-                    (
-                        aabb_hit_fast(l_node.min, l_node.max, origin, inv_dir, neg, t_min, best_t),
-                        aabb_hit_fast(r_node.min, r_node.max, origin, inv_dir, neg, t_min, best_t),
-                    )
-                };
+                let l_hit =
+                    aabb_hit_fast(l_node.min, l_node.max, origin, inv_dir, neg, t_min, best_t);
+                let r_hit =
+                    aabb_hit_fast(r_node.min, r_node.max, origin, inv_dir, neg, t_min, best_t);
+                match (l_hit, r_hit) {
+                    (Some(lt), Some(rt)) => {
+                        if lt <= rt {
+                            if sp < stack.len() {
+                                stack[sp] = (r_idx, rt);
+                                sp += 1;
+                            }
+                            curr = l_idx;
+                            continue;
+                        } else {
+                            if sp < stack.len() {
+                                stack[sp] = (l_idx, lt);
+                                sp += 1;
+                            }
+                            curr = r_idx;
+                            continue;
+                        }
+                    }
+                    (Some(_), None) => {
+                        curr = l_idx;
+                        continue;
+                    }
+                    (None, Some(_)) => {
+                        curr = r_idx;
+                        continue;
+                    }
+                    (None, None) => {}
+                }
+            }
+            loop {
+                if sp == 0 {
+                    return hit_any.then_some(best_t);
+                }
+                sp -= 1;
+                let (next_idx, next_t) = stack[sp];
+                if next_t <= best_t {
+                    curr = next_idx;
+                    break;
+                }
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn closest_hit_par(
+        &self,
+        origin: [f64; 3],
+        dir: [f64; 3],
+        inv_dir: [f64; 3],
+        par: [bool; 3],
+        neg: [bool; 3],
+        t_min: f64,
+        t_max: f64,
+    ) -> Option<f64> {
+        let root = &self.nodes[0];
+        aabb_hit_par(root.min, root.max, origin, inv_dir, par, neg, t_min, t_max)?;
+
+        let mut best_t = t_max;
+        let mut hit_any = false;
+        let mut stack = [(0u32, 0.0_f64); 64];
+        let mut sp = 0usize;
+        let mut curr = 0u32;
+
+        loop {
+            let node = &self.nodes[curr as usize];
+            if node.is_leaf {
+                let start = node.left_or_first as usize;
+                let end = start + node.right_or_count as usize;
+                for tri in &self.tris[start..end] {
+                    if let Some(t) = intersect_tri(tri, origin, dir, t_min, best_t)
+                        && (!hit_any || t < best_t)
+                    {
+                        best_t = t;
+                        hit_any = true;
+                    }
+                }
+            } else {
+                let l_idx = node.left_or_first;
+                let r_idx = node.right_or_count;
+                let l_node = &self.nodes[l_idx as usize];
+                let r_node = &self.nodes[r_idx as usize];
+                let l_hit = aabb_hit_par(
+                    l_node.min, l_node.max, origin, inv_dir, par, neg, t_min, best_t,
+                );
+                let r_hit = aabb_hit_par(
+                    r_node.min, r_node.max, origin, inv_dir, par, neg, t_min, best_t,
+                );
                 match (l_hit, r_hit) {
                     (Some(lt), Some(rt)) => {
                         if lt <= rt {
@@ -958,8 +1045,14 @@ fn aabb_hit_fast(
     } else {
         (min[0], max[0])
     };
-    lo = lo.max((b0_min - origin[0]) * inv_dir[0]);
-    hi = hi.min((b0_max - origin[0]) * inv_dir[0]);
+    let t0_lo = (b0_min - origin[0]) * inv_dir[0];
+    let t0_hi = (b0_max - origin[0]) * inv_dir[0];
+    if t0_lo > lo {
+        lo = t0_lo;
+    }
+    if t0_hi < hi {
+        hi = t0_hi;
+    }
     if lo > hi {
         return None;
     }
@@ -969,8 +1062,14 @@ fn aabb_hit_fast(
     } else {
         (min[1], max[1])
     };
-    lo = lo.max((b1_min - origin[1]) * inv_dir[1]);
-    hi = hi.min((b1_max - origin[1]) * inv_dir[1]);
+    let t1_lo = (b1_min - origin[1]) * inv_dir[1];
+    let t1_hi = (b1_max - origin[1]) * inv_dir[1];
+    if t1_lo > lo {
+        lo = t1_lo;
+    }
+    if t1_hi < hi {
+        hi = t1_hi;
+    }
     if lo > hi {
         return None;
     }
@@ -980,8 +1079,14 @@ fn aabb_hit_fast(
     } else {
         (min[2], max[2])
     };
-    lo = lo.max((b2_min - origin[2]) * inv_dir[2]);
-    hi = hi.min((b2_max - origin[2]) * inv_dir[2]);
+    let t2_lo = (b2_min - origin[2]) * inv_dir[2];
+    let t2_hi = (b2_max - origin[2]) * inv_dir[2];
+    if t2_lo > lo {
+        lo = t2_lo;
+    }
+    if t2_hi < hi {
+        hi = t2_hi;
+    }
     (lo <= hi).then_some(lo)
 }
 
@@ -1175,36 +1280,62 @@ fn compute_vertex_curvatures(
     }
 
     let vid_to_idx = TriVertexLookup::from_ids(&triangulation.vertex_ids);
-    let mut directed_edges = Vec::<(u32, u32)>::with_capacity(mesh.edges.len().saturating_mul(2));
+    let mut raw_pairs = Vec::<(u32, u32)>::with_capacity(mesh.edges.len().saturating_mul(2));
+    let mut deg_counts = vec![0u32; num_verts];
     for face in mesh.faces.values() {
         face.for_each_boundary_edge(|[va, vb]| {
             if let (Some(ia), Some(ib)) = (vid_to_idx.get(va), vid_to_idx.get(vb))
                 && ia != ib
             {
-                directed_edges.push((ia, ib));
-                directed_edges.push((ib, ia));
+                raw_pairs.push((ia, ib));
+                deg_counts[ia as usize] += 1;
+                deg_counts[ib as usize] += 1;
             }
         })?;
     }
-    directed_edges.sort_unstable();
-    directed_edges.dedup();
+
+    let mut offsets = Vec::with_capacity(num_verts + 1);
+    let mut total_edges = 0usize;
+    for &c in &deg_counts {
+        offsets.push(total_edges);
+        total_edges += c as usize;
+    }
+    offsets.push(total_edges);
+
+    let mut write_pos = offsets[..num_verts].to_vec();
+    let mut neighbors = vec![0u32; total_edges];
+    for &(ia, ib) in &raw_pairs {
+        let ua = ia as usize;
+        let ub = ib as usize;
+        neighbors[write_pos[ua]] = ib;
+        write_pos[ua] += 1;
+        neighbors[write_pos[ub]] = ia;
+        write_pos[ub] += 1;
+    }
 
     let mut curvatures = vec![0.0_f64; num_verts];
-    let mut edge_pos = 0usize;
-    while edge_pos < directed_edges.len() {
-        let vi_u32 = directed_edges[edge_pos].0;
-        let start = edge_pos;
-        while edge_pos < directed_edges.len() && directed_edges[edge_pos].0 == vi_u32 {
-            edge_pos += 1;
+    for vi in 0..num_verts {
+        let start = offsets[vi];
+        let end = offsets[vi + 1];
+        if start == end {
+            continue;
         }
-        let vi = vi_u32 as usize;
         let Some(n_v) = normalize64(v_normals[vi]) else {
             continue;
         };
+        let slice = &mut neighbors[start..end];
+        slice.sort_unstable();
+        let mut w = 1usize;
+        for r in 1..slice.len() {
+            if slice[r] != slice[w - 1] {
+                slice[w] = slice[r];
+                w += 1;
+            }
+        }
         let v_pos = triangulation.mesh.positions[vi].map(f64::from);
         let mut offset_sum = [0.0_f64; 3];
         let mut edge_len_sum = 0.0_f64;
-        for &(_, ni_u32) in &directed_edges[start..edge_pos] {
+        for &ni_u32 in &neighbors[start..start + w] {
             let diff = sub64(
                 triangulation.mesh.positions[ni_u32 as usize].map(f64::from),
                 v_pos,
@@ -2671,8 +2802,12 @@ fn apply_decals(
     pos: [f64; 3],
     n: [f64; 3],
     decals: &[PreparedDecal],
+    mut decal_mask: u32,
 ) {
-    for decal in decals {
+    while decal_mask != 0 {
+        let di = decal_mask.trailing_zeros() as usize;
+        decal_mask &= decal_mask - 1;
+        let decal = &decals[di];
         if decal.opacity <= 0.0 {
             continue;
         }
@@ -2704,8 +2839,12 @@ fn apply_decals_with_fd_heights(
     pts: [[f64; 3]; 5],
     n: [f64; 3],
     decals: &[PreparedDecal],
+    mut decal_mask: u32,
 ) {
-    for decal in decals {
+    while decal_mask != 0 {
+        let di = decal_mask.trailing_zeros() as usize;
+        decal_mask &= decal_mask - 1;
+        let decal = &decals[di];
         if decal.opacity <= 0.0 {
             continue;
         }
@@ -2737,20 +2876,61 @@ fn apply_decals_with_fd_heights(
     }
 }
 
+/// Exact `(half, mul)` fixed-point reciprocal table for `((sum + count/2) / count) as u8`,
+/// 100% bit-exact for all `sum in 0..=2040` (`8 * 255`) and `count in 1..=8`: `((sum + half) * mul) >> 16`.
+const DILATE_DIV_LUT: [(u32, u32); 9] = [
+    (0, 0),
+    (0, 65_536),
+    (1, 32_768),
+    (1, 21_846),
+    (2, 16_384),
+    (2, 13_108),
+    (3, 10_923),
+    (3, 9_363),
+    (4, 8_192),
+];
+
+type DilateUpdate = (usize, u16, u16, [[u8; 3]; 3]);
+
 #[inline]
-fn average_four_neighbors(
+fn finish_three_averages(a0: [u32; 3], a1: [u32; 3], a2: [u32; 3], count: u32) -> [[u8; 3]; 3] {
+    let (half, mul) = DILATE_DIV_LUT[count as usize];
+    [
+        [
+            (((a0[0] + half) * mul) >> 16) as u8,
+            (((a0[1] + half) * mul) >> 16) as u8,
+            (((a0[2] + half) * mul) >> 16) as u8,
+        ],
+        [
+            (((a1[0] + half) * mul) >> 16) as u8,
+            (((a1[1] + half) * mul) >> 16) as u8,
+            (((a1[2] + half) * mul) >> 16) as u8,
+        ],
+        [
+            (((a2[0] + half) * mul) >> 16) as u8,
+            (((a2[1] + half) * mul) >> 16) as u8,
+            (((a2[2] + half) * mul) >> 16) as u8,
+        ],
+    ]
+}
+
+#[inline]
+fn average_three_neighbors_u8(
     res: usize,
     x: usize,
     y: usize,
-    filled: &[bool],
-    buffers: &[&mut [u8]; 4],
-) -> Option<[[u8; 3]; 4]> {
+    filled: &[u8],
+    bufs: [&[u8]; 3],
+) -> Option<[[u8; 3]; 3]> {
+    let [b0, b1, b2] = bufs;
     let y_lo = y.saturating_sub(1);
     let y_hi = (y + 1).min(res - 1);
     let x_lo = x.saturating_sub(1);
     let x_hi = (x + 1).min(res - 1);
     let mut count = 0u32;
-    let mut acc = [[0u32; 3]; 4];
+    let mut a0 = [0u32; 3];
+    let mut a1 = [0u32; 3];
+    let mut a2 = [0u32; 3];
 
     for ny in y_lo..=y_hi {
         let row = ny * res;
@@ -2759,86 +2939,225 @@ fn average_four_neighbors(
                 continue;
             }
             let nidx = row + nx;
-            if !filled[nidx] {
+            if filled[nidx] == 0 {
                 continue;
             }
             count += 1;
             let off = nidx * 3;
-            for (b_acc, buf) in acc.iter_mut().zip(buffers.iter()) {
-                b_acc[0] += u32::from(buf[off]);
-                b_acc[1] += u32::from(buf[off + 1]);
-                b_acc[2] += u32::from(buf[off + 2]);
-            }
+            a0[0] += u32::from(b0[off]);
+            a0[1] += u32::from(b0[off + 1]);
+            a0[2] += u32::from(b0[off + 2]);
+            a1[0] += u32::from(b1[off]);
+            a1[1] += u32::from(b1[off + 1]);
+            a1[2] += u32::from(b1[off + 2]);
+            a2[0] += u32::from(b2[off]);
+            a2[1] += u32::from(b2[off + 1]);
+            a2[2] += u32::from(b2[off + 2]);
         }
     }
     if count == 0 {
         return None;
     }
-    let half = count / 2;
-    Some(std::array::from_fn(|i| {
-        [
-            ((acc[i][0] + half) / count) as u8,
-            ((acc[i][1] + half) / count) as u8,
-            ((acc[i][2] + half) / count) as u8,
-        ]
-    }))
+    Some(finish_three_averages(a0, a1, a2, count))
 }
 
-fn dilate_four_maps(res: usize, passes: u32, filled: &mut [bool], mut buffers: [&mut [u8]; 4]) {
+#[inline]
+fn average_three_neighbors_interior(
+    res: usize,
+    idx: usize,
+    filled: &[u8],
+    bufs: [&[u8]; 3],
+) -> Option<[[u8; 3]; 3]> {
+    let [b0, b1, b2] = bufs;
+    let n0 = idx - res - 1;
+    let n1 = idx - res;
+    let n2 = idx - res + 1;
+    let n3 = idx - 1;
+    let n4 = idx + 1;
+    let n5 = idx + res - 1;
+    let n6 = idx + res;
+    let n7 = idx + res + 1;
+    let any = filled[n0]
+        | filled[n1]
+        | filled[n2]
+        | filled[n3]
+        | filled[n4]
+        | filled[n5]
+        | filled[n6]
+        | filled[n7];
+    if any == 0 {
+        return None;
+    }
+    let mut count = 0u32;
+    let mut a0 = [0u32; 3];
+    let mut a1 = [0u32; 3];
+    let mut a2 = [0u32; 3];
+    for nidx in [n0, n1, n2, n3, n4, n5, n6, n7] {
+        if filled[nidx] == 0 {
+            continue;
+        }
+        count += 1;
+        let off = nidx * 3;
+        a0[0] += u32::from(b0[off]);
+        a0[1] += u32::from(b0[off + 1]);
+        a0[2] += u32::from(b0[off + 2]);
+        a1[0] += u32::from(b1[off]);
+        a1[1] += u32::from(b1[off + 1]);
+        a1[2] += u32::from(b1[off + 2]);
+        a2[0] += u32::from(b2[off]);
+        a2[1] += u32::from(b2[off + 1]);
+        a2[2] += u32::from(b2[off + 2]);
+    }
+    Some(finish_three_averages(a0, a1, a2, count))
+}
+
+fn dilate_four_maps(
+    res: usize,
+    passes: u32,
+    workers: usize,
+    filled: &mut [u8],
+    buffers: [&mut [u8]; 4],
+) {
     if passes == 0 || res == 0 {
         return;
     }
-    let total = res * res;
-    let mut updates: Vec<(usize, [[u8; 3]; 4])> = Vec::with_capacity(res.saturating_mul(16));
-
-    // Pass 0: single sequential scan over unfilled pixels touching the UV seam boundary.
-    for y in 0..res {
-        let row = y * res;
-        for x in 0..res {
-            let idx = row + x;
-            if filled[idx] {
-                continue;
-            }
-            if let Some(vals) = average_four_neighbors(res, x, y, filled, &buffers) {
-                updates.push((idx, vals));
+    // `buffers[3]` (AO) is bit-identical to `[buffers[1][0]; 3]` (`mr.r`) on every filled texel,
+    // so averaging the first 3 buffers and replicating `vals[1][0]` into `buffers[3]` is 100%
+    // bit-exact while eliminating 25% of neighbor reads and arithmetic.
+    let scan_rows = |y0: usize,
+                     y1: usize,
+                     filled_ref: &[u8],
+                     bufs: [&[u8]; 3]|
+     -> Vec<DilateUpdate> {
+        let mut local = Vec::with_capacity((y1 - y0).saturating_mul(32));
+        for y in y0..y1 {
+            let row = y * res;
+            let y16 = y as u16;
+            if y > 0 && y + 1 < res && res >= 3 {
+                if filled_ref[row] == 0
+                    && let Some(vals) = average_three_neighbors_u8(res, 0, y, filled_ref, bufs)
+                {
+                    local.push((row, 0, y16, vals));
+                }
+                for x in 1..res - 1 {
+                    let idx = row + x;
+                    if filled_ref[idx] != 0 {
+                        continue;
+                    }
+                    if let Some(vals) = average_three_neighbors_interior(res, idx, filled_ref, bufs)
+                    {
+                        local.push((idx, x as u16, y16, vals));
+                    }
+                }
+                let last_x = res - 1;
+                if filled_ref[row + last_x] == 0
+                    && let Some(vals) = average_three_neighbors_u8(res, last_x, y, filled_ref, bufs)
+                {
+                    local.push((row + last_x, last_x as u16, y16, vals));
+                }
+            } else {
+                for x in 0..res {
+                    let idx = row + x;
+                    if filled_ref[idx] != 0 {
+                        continue;
+                    }
+                    if let Some(vals) = average_three_neighbors_u8(res, x, y, filled_ref, bufs) {
+                        local.push((idx, x as u16, y16, vals));
+                    }
+                }
             }
         }
-    }
+        local
+    };
+
+    let dil_workers = workers.min(8);
+    let mut updates: Vec<DilateUpdate> = if dil_workers > 1 && res >= 256 {
+        let filled_ref: &[u8] = filled;
+        let ro_bufs: [&[u8]; 3] = [&*buffers[0], &*buffers[1], &*buffers[2]];
+        let stripes = dil_workers.min(res);
+        let rows_per_stripe = res.div_ceil(stripes);
+        let stripe_results: Vec<Vec<DilateUpdate>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (1..stripes)
+                .map(|s| {
+                    let y0 = s * rows_per_stripe;
+                    let y1 = (y0 + rows_per_stripe).min(res);
+                    scope.spawn(move || scan_rows(y0, y1, filled_ref, ro_bufs))
+                })
+                .collect();
+            let mut results = Vec::with_capacity(stripes);
+            results.push(scan_rows(0, rows_per_stripe.min(res), filled_ref, ro_bufs));
+            for h in handles {
+                results.push(h.join().expect("dilate_four_maps pass0 worker panicked"));
+            }
+            results
+        });
+        let total_updates: usize = stripe_results.iter().map(Vec::len).sum();
+        let mut merged = Vec::with_capacity(total_updates);
+        for chunk in stripe_results {
+            merged.extend(chunk);
+        }
+        merged
+    } else {
+        let ro_bufs: [&[u8]; 3] = [&*buffers[0], &*buffers[1], &*buffers[2]];
+        scan_rows(0, res, filled, ro_bufs)
+    };
+
     if updates.is_empty() {
         return;
     }
-    for &(idx, vals) in &updates {
-        filled[idx] = true;
+    for &(idx, _, _, vals) in &updates {
+        filled[idx] = 1;
         let off = idx * 3;
-        for (buf, px) in buffers.iter_mut().zip(vals) {
-            buf[off] = px[0];
-            buf[off + 1] = px[1];
-            buf[off + 2] = px[2];
-        }
+        buffers[0][off..off + 3].copy_from_slice(&vals[0]);
+        buffers[1][off..off + 3].copy_from_slice(&vals[1]);
+        buffers[2][off..off + 3].copy_from_slice(&vals[2]);
+        let ao = vals[1][0];
+        buffers[3][off] = ao;
+        buffers[3][off + 1] = ao;
+        buffers[3][off + 2] = ao;
     }
     if passes == 1 {
         return;
     }
 
-    // Subsequent passes: expand strictly along the newly filled frontier ring (bit-exact).
-    let mut queued = vec![false; total];
-    let mut candidates = Vec::<usize>::with_capacity(updates.len().saturating_mul(2));
+    // Subsequent passes: use `filled[idx] == 2` as an in-place queued marker (zero extra allocation),
+    // clearing queued markers back to 0 before neighbor averaging so `filled` holds only 0/1.
+    let mut candidates = Vec::<(usize, u16, u16)>::with_capacity(updates.len().saturating_mul(2));
     for _ in 1..passes {
         candidates.clear();
-        for &(idx, _) in &updates {
-            let y = idx / res;
-            let x = idx - y * res;
-            let y_lo = y.saturating_sub(1);
-            let y_hi = (y + 1).min(res - 1);
-            let x_lo = x.saturating_sub(1);
-            let x_hi = (x + 1).min(res - 1);
-            for ny in y_lo..=y_hi {
-                let row = ny * res;
-                for nx in x_lo..=x_hi {
-                    let nidx = row + nx;
-                    if !filled[nidx] && !queued[nidx] {
-                        queued[nidx] = true;
-                        candidates.push(nidx);
+        for &(idx, x16, y16, _) in &updates {
+            let x = usize::from(x16);
+            let y = usize::from(y16);
+            if x > 0 && x + 1 < res && y > 0 && y + 1 < res {
+                let nbs = [
+                    (idx - res - 1, x16 - 1, y16 - 1),
+                    (idx - res, x16, y16 - 1),
+                    (idx - res + 1, x16 + 1, y16 - 1),
+                    (idx - 1, x16 - 1, y16),
+                    (idx + 1, x16 + 1, y16),
+                    (idx + res - 1, x16 - 1, y16 + 1),
+                    (idx + res, x16, y16 + 1),
+                    (idx + res + 1, x16 + 1, y16 + 1),
+                ];
+                for (nidx, nx, ny) in nbs {
+                    if filled[nidx] == 0 {
+                        filled[nidx] = 2;
+                        candidates.push((nidx, nx, ny));
+                    }
+                }
+            } else {
+                let y_lo = y.saturating_sub(1);
+                let y_hi = (y + 1).min(res - 1);
+                let x_lo = x.saturating_sub(1);
+                let x_hi = (x + 1).min(res - 1);
+                for ny in y_lo..=y_hi {
+                    let row = ny * res;
+                    for nx in x_lo..=x_hi {
+                        let nidx = row + nx;
+                        if filled[nidx] == 0 {
+                            filled[nidx] = 2;
+                            candidates.push((nidx, nx as u16, ny as u16));
+                        }
                     }
                 }
             }
@@ -2846,26 +3165,73 @@ fn dilate_four_maps(res: usize, passes: u32, filled: &mut [bool], mut buffers: [
         if candidates.is_empty() {
             break;
         }
+        for &(idx, _, _) in &candidates {
+            filled[idx] = 0;
+        }
         updates.clear();
-        for &idx in &candidates {
-            queued[idx] = false;
-            let y = idx / res;
-            let x = idx - y * res;
-            if let Some(vals) = average_four_neighbors(res, x, y, filled, &buffers) {
-                updates.push((idx, vals));
+        let ro_bufs: [&[u8]; 3] = [&*buffers[0], &*buffers[1], &*buffers[2]];
+        if dil_workers > 1 && candidates.len() >= 4_096 {
+            let filled_ref: &[u8] = filled;
+            let chunk_size = candidates.len().div_ceil(dil_workers);
+            let eval_chunk = |chunk: &[(usize, u16, u16)]| {
+                let mut local = Vec::with_capacity(chunk.len());
+                for &(idx, x16, y16) in chunk {
+                    let x = usize::from(x16);
+                    let y = usize::from(y16);
+                    let vals = if y > 0 && y + 1 < res && x > 0 && x + 1 < res {
+                        average_three_neighbors_interior(res, idx, filled_ref, ro_bufs)
+                    } else {
+                        average_three_neighbors_u8(res, x, y, filled_ref, ro_bufs)
+                    };
+                    if let Some(vals) = vals {
+                        local.push((idx, x16, y16, vals));
+                    }
+                }
+                local
+            };
+            let chunk_results: Vec<Vec<DilateUpdate>> = std::thread::scope(|scope| {
+                let mut chunks = candidates.chunks(chunk_size);
+                let first = chunks.next().unwrap_or(&[]);
+                let handles: Vec<_> = chunks
+                    .map(|chunk| scope.spawn(move || eval_chunk(chunk)))
+                    .collect();
+                let mut results = Vec::with_capacity(handles.len() + 1);
+                results.push(eval_chunk(first));
+                for h in handles {
+                    results.push(h.join().expect("dilate_four_maps frontier worker panicked"));
+                }
+                results
+            });
+            for chunk in chunk_results {
+                updates.extend(chunk);
+            }
+        } else {
+            for &(idx, x16, y16) in &candidates {
+                let x = usize::from(x16);
+                let y = usize::from(y16);
+                let vals = if y > 0 && y + 1 < res && x > 0 && x + 1 < res {
+                    average_three_neighbors_interior(res, idx, filled, ro_bufs)
+                } else {
+                    average_three_neighbors_u8(res, x, y, filled, ro_bufs)
+                };
+                if let Some(vals) = vals {
+                    updates.push((idx, x16, y16, vals));
+                }
             }
         }
         if updates.is_empty() {
             break;
         }
-        for &(idx, vals) in &updates {
-            filled[idx] = true;
+        for &(idx, _, _, vals) in &updates {
+            filled[idx] = 1;
             let off = idx * 3;
-            for (buf, px) in buffers.iter_mut().zip(vals) {
-                buf[off] = px[0];
-                buf[off + 1] = px[1];
-                buf[off + 2] = px[2];
-            }
+            buffers[0][off..off + 3].copy_from_slice(&vals[0]);
+            buffers[1][off..off + 3].copy_from_slice(&vals[1]);
+            buffers[2][off..off + 3].copy_from_slice(&vals[2]);
+            let ao = vals[1][0];
+            buffers[3][off] = ao;
+            buffers[3][off + 1] = ao;
+            buffers[3][off + 2] = ao;
         }
     }
 }
@@ -3071,14 +3437,25 @@ fn synthesize_pbr_material_with_workers(
         top_coat_threshold: f64::from(options.top_coat_threshold),
     };
     let prepared_decals = prepare_decals(&options.decals, options.seed);
+    let decal_reaches: Vec<f64> = prepared_decals
+        .iter()
+        .map(|d| 1.92 / d.inv_radius + eps_world + 1e-6)
+        .collect();
     let bump_strength = f64::from(options.bump_strength);
     let inv_two_eps = 1.0 / (2.0 * eps_norm);
 
     let res = options.resolution as usize;
     let res_f = f64::from(options.resolution);
     let total_texels = res * res;
-    let rows_per_worker = res.div_ceil(workers);
-    let band_count = res.div_ceil(rows_per_worker);
+    // Small L1-resident row bands balance uneven UV island density and AO ray cost across workers.
+    let rows_per_band = if workers <= 1 {
+        res
+    } else if res <= 256 {
+        4usize.min(res)
+    } else {
+        8usize.min(res)
+    };
+    let band_count = res.div_ceil(rows_per_band);
 
     let texel_coords: Vec<f64> = (0..res).map(|i| (i as f64 + 0.5) / res_f).collect();
     let res_i = res as i64;
@@ -3151,6 +3528,47 @@ fn synthesize_pbr_material_with_workers(
             1.0
         };
 
+        let ns0 = corner_normals[ti][0].map(f64::from);
+        let ns1 = corner_normals[ti][1].map(f64::from);
+        let ns2 = corner_normals[ti][2].map(f64::from);
+
+        let mut decal_mask = 0u32;
+        if !prepared_decals.is_empty() {
+            let tri_min = [
+                p0[0].min(p1[0]).min(p2[0]),
+                p0[1].min(p1[1]).min(p2[1]),
+                p0[2].min(p1[2]).min(p2[2]),
+            ];
+            let tri_max = [
+                p0[0].max(p1[0]).max(p2[0]),
+                p0[1].max(p1[1]).max(p2[1]),
+                p0[2].max(p1[2]).max(p2[2]),
+            ];
+            for (di, (decal, &reach)) in
+                prepared_decals.iter().zip(decal_reaches.iter()).enumerate()
+            {
+                if decal.opacity <= 0.0 {
+                    continue;
+                }
+                if decal.position[0] < tri_min[0] - reach
+                    || decal.position[0] > tri_max[0] + reach
+                    || decal.position[1] < tri_min[1] - reach
+                    || decal.position[1] > tri_max[1] + reach
+                    || decal.position[2] < tri_min[2] - reach
+                    || decal.position[2] > tri_max[2] + reach
+                {
+                    continue;
+                }
+                if dot(ns0, decal.normal) > 0.0
+                    || dot(ns1, decal.normal) > 0.0
+                    || dot(ns2, decal.normal) > 0.0
+                    || dot(n_g, decal.normal) > 0.0
+                {
+                    decal_mask |= 1u32 << di;
+                }
+            }
+        }
+
         let slot = raster_tris.len() as u32;
         raster_tris.push(RasterTri {
             uv0,
@@ -3171,9 +3589,9 @@ fn synthesize_pbr_material_with_workers(
             n_g,
             basis_u,
             basis_v,
-            ns0: corner_normals[ti][0].map(f64::from),
-            ns1: corner_normals[ti][1].map(f64::from),
-            ns2: corner_normals[ti][2].map(f64::from),
+            ns0,
+            ns1,
+            ns2,
             k: [
                 vertex_curvatures[idx0],
                 vertex_curvatures[idx1],
@@ -3181,22 +3599,22 @@ fn synthesize_pbr_material_with_workers(
             ],
             tri_t,
             tri_sign,
+            decal_mask,
         });
 
-        let band_lo = y_min / rows_per_worker;
-        let band_hi = y_max / rows_per_worker;
+        let band_lo = y_min / rows_per_band;
+        let band_hi = y_max / rows_per_band;
         for bin in &mut band_bins[band_lo..=band_hi] {
             bin.push(slot);
         }
     }
 
-    let mut filled = vec![false; total_texels];
+    let mut filled = vec![0u8; total_texels];
     let mut albedo_buf = vec![0u8; total_texels * 3];
     let mut mr_buf = vec![0u8; total_texels * 3];
     let mut norm_buf = vec![0u8; total_texels * 3];
     let mut ao_buf = vec![0u8; total_texels * 3];
     let mut row_sums = vec![[0.0_f64; 3]; res];
-    let mut band_texel_counts = vec![0usize; band_count];
 
     // Fused multi-core Pass 1 (deterministic UV rasterization per band) + Pass 2 (AO, 3D PBR, FD normals).
     let bvh_ref = &bvh;
@@ -3205,22 +3623,24 @@ fn synthesize_pbr_material_with_workers(
     let raster_tris = raster_tris.as_slice();
     let tri_data = tri_data.as_slice();
     let texel_coords = texel_coords.as_slice();
-    let row_texels = rows_per_worker * res;
-    let row_bytes = row_texels * 3;
+    let band_texels = rows_per_band * res;
+    let band_bytes = band_texels * 3;
 
     #[allow(clippy::too_many_arguments)]
     let process_band = |y_start: usize,
                         band_tris: &[u32],
-                        filled_slice: &mut [bool],
+                        filled_slice: &mut [u8],
                         sums_chunk: &mut [[f64; 3]],
                         albedo_slice: &mut [u8],
                         mr_slice: &mut [u8],
                         norm_slice: &mut [u8],
-                        ao_slice: &mut [u8]|
+                        ao_slice: &mut [u8],
+                        band_hits: &mut [TexelHit]|
      -> usize {
         let band_rows = sums_chunk.len();
         let y_end = y_start + band_rows;
-        let mut band_hits = vec![TexelHit::EMPTY; band_rows * res];
+        let hit_len_cur = band_rows * res;
+        band_hits[..hit_len_cur].fill(TexelHit::EMPTY);
         let mut band_rasterized = 0usize;
 
         for &slot in band_tris {
@@ -3233,6 +3653,7 @@ fn synthesize_pbr_material_with_workers(
                 let dv_du2 = dv * rt.du2;
                 let du1_dv = rt.du1 * dv;
                 let local_row = (y - y_start) * res;
+                let mut entered = false;
                 for (x, &pu) in texel_coords
                     .iter()
                     .enumerate()
@@ -3240,7 +3661,7 @@ fn synthesize_pbr_material_with_workers(
                     .skip(rt.x_min)
                 {
                     let local_idx = local_row + x;
-                    if filled_slice[local_idx] {
+                    if filled_slice[local_idx] != 0 {
                         continue;
                     }
                     let du = pu - rt.uv0[0];
@@ -3248,8 +3669,12 @@ fn synthesize_pbr_material_with_workers(
                     let w2 = (du1_dv - rt.dv1 * du) * rt.inv_denom;
                     let w0 = 1.0 - w1 - w2;
                     if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
+                        if entered {
+                            break;
+                        }
                         continue;
                     }
+                    entered = true;
                     let c0 = w0.max(0.0);
                     let c1 = w1.max(0.0);
                     let c2 = w2.max(0.0);
@@ -3259,7 +3684,7 @@ fn synthesize_pbr_material_with_workers(
                     } else {
                         (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
                     };
-                    filled_slice[local_idx] = true;
+                    filled_slice[local_idx] = 1;
                     band_rasterized += 1;
                     band_hits[local_idx] = TexelHit {
                         tri: slot,
@@ -3368,7 +3793,7 @@ fn synthesize_pbr_material_with_workers(
                     ];
                     let (mut sample, mut fd_heights) =
                         evaluate_preset_with_fd_heights(pos_norms, n_s, ao, curv, &ctx);
-                    if !prepared_decals.is_empty() {
+                    if td.decal_mask != 0 {
                         apply_decals_with_fd_heights(
                             &mut sample,
                             &mut ao,
@@ -3376,6 +3801,7 @@ fn synthesize_pbr_material_with_workers(
                             [pos, p_tp, p_tm, p_bp, p_bm],
                             n_s,
                             prepared_decals,
+                            td.decal_mask,
                         );
                     }
                     let [h_tp, h_tm, h_bp, h_bm] = fd_heights;
@@ -3386,8 +3812,15 @@ fn synthesize_pbr_material_with_workers(
                     (sample, ts_n)
                 } else {
                     let mut sample = evaluate_preset(pos_norm, n_s, ao, curv, &ctx);
-                    if !prepared_decals.is_empty() {
-                        apply_decals(&mut sample, &mut ao, pos, n_s, prepared_decals);
+                    if td.decal_mask != 0 {
+                        apply_decals(
+                            &mut sample,
+                            &mut ao,
+                            pos,
+                            n_s,
+                            prepared_decals,
+                            td.decal_mask,
+                        );
                     }
                     (sample, [0.0, 0.0, 1.0])
                 };
@@ -3424,8 +3857,9 @@ fn synthesize_pbr_material_with_workers(
         band_rasterized
     };
 
-    if band_count <= 1 {
-        band_texel_counts[0] = process_band(
+    let rasterized_texels: usize = if workers <= 1 || band_count <= 1 {
+        let mut band_hits = vec![TexelHit::EMPTY; band_texels];
+        process_band(
             0,
             &band_bins[0],
             &mut filled,
@@ -3434,57 +3868,98 @@ fn synthesize_pbr_material_with_workers(
             &mut mr_buf,
             &mut norm_buf,
             &mut ao_buf,
-        );
+            &mut band_hits,
+        )
     } else {
-        let process_band_ref = &process_band;
-        let mut albedo_chunks = albedo_buf.chunks_mut(row_bytes);
-        let mut mr_chunks = mr_buf.chunks_mut(row_bytes);
-        let mut norm_chunks = norm_buf.chunks_mut(row_bytes);
-        let mut ao_chunks = ao_buf.chunks_mut(row_bytes);
-        let mut filled_chunks = filled.chunks_mut(row_texels);
+        struct BandTask<'a> {
+            y_start: usize,
+            band_tris: &'a [u32],
+            filled_slice: &'a mut [u8],
+            sums_chunk: &'a mut [[f64; 3]],
+            albedo_slice: &'a mut [u8],
+            mr_slice: &'a mut [u8],
+            norm_slice: &'a mut [u8],
+            ao_slice: &'a mut [u8],
+        }
 
-        std::thread::scope(|scope| {
-            for (chunk_idx, ((sums_chunk, count_slot), band_tris)) in row_sums
-                .chunks_mut(rows_per_worker)
-                .zip(band_texel_counts.iter_mut())
-                .zip(band_bins.iter())
-                .enumerate()
-            {
-                let y_start = chunk_idx * rows_per_worker;
-                let (
-                    Some(filled_slice),
-                    Some(albedo_slice),
-                    Some(mr_slice),
-                    Some(norm_slice),
-                    Some(ao_slice),
-                ) = (
-                    filled_chunks.next(),
-                    albedo_chunks.next(),
-                    mr_chunks.next(),
-                    norm_chunks.next(),
-                    ao_chunks.next(),
-                )
-                else {
-                    continue;
-                };
-                let band_tris = band_tris.as_slice();
-                scope.spawn(move || {
-                    *count_slot = process_band_ref(
-                        y_start,
-                        band_tris,
-                        filled_slice,
-                        sums_chunk,
-                        albedo_slice,
-                        mr_slice,
-                        norm_slice,
-                        ao_slice,
-                    );
+        let mut tasks = Vec::with_capacity(band_count);
+        let mut albedo_chunks = albedo_buf.chunks_mut(band_bytes);
+        let mut mr_chunks = mr_buf.chunks_mut(band_bytes);
+        let mut norm_chunks = norm_buf.chunks_mut(band_bytes);
+        let mut ao_chunks = ao_buf.chunks_mut(band_bytes);
+        let mut filled_chunks = filled.chunks_mut(band_texels);
+
+        for (chunk_idx, (sums_chunk, band_tris)) in row_sums
+            .chunks_mut(rows_per_band)
+            .zip(band_bins.iter())
+            .enumerate()
+        {
+            if let (
+                Some(filled_slice),
+                Some(albedo_slice),
+                Some(mr_slice),
+                Some(norm_slice),
+                Some(ao_slice),
+            ) = (
+                filled_chunks.next(),
+                albedo_chunks.next(),
+                mr_chunks.next(),
+                norm_chunks.next(),
+                ao_chunks.next(),
+            ) {
+                tasks.push(BandTask {
+                    y_start: chunk_idx * rows_per_band,
+                    band_tris: band_tris.as_slice(),
+                    filled_slice,
+                    sums_chunk,
+                    albedo_slice,
+                    mr_slice,
+                    norm_slice,
+                    ao_slice,
                 });
             }
-        });
-    }
+        }
+        tasks.reverse();
+        let active_workers = workers.min(tasks.len()).max(1);
+        let queue = std::sync::Mutex::new(tasks);
+        let queue_ref = &queue;
+        let process_band_ref = &process_band;
 
-    let rasterized_texels: usize = band_texel_counts.into_iter().sum();
+        let run_worker = || -> usize {
+            let mut band_hits = vec![TexelHit::EMPTY; band_texels];
+            let mut local_count = 0usize;
+            loop {
+                let next_task = queue_ref.lock().expect("band work queue poisoned").pop();
+                let Some(task) = next_task else {
+                    break;
+                };
+                local_count += process_band_ref(
+                    task.y_start,
+                    task.band_tris,
+                    task.filled_slice,
+                    task.sums_chunk,
+                    task.albedo_slice,
+                    task.mr_slice,
+                    task.norm_slice,
+                    task.ao_slice,
+                    &mut band_hits,
+                );
+            }
+            local_count
+        };
+
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (1..active_workers)
+                .map(|_| scope.spawn(run_worker))
+                .collect();
+            let mut total = run_worker();
+            for h in handles {
+                total += h.join().expect("synth worker panicked");
+            }
+            total
+        })
+    };
+
     if rasterized_texels == 0 {
         return Err(invalid(
             "material synthesis requires non-degenerate UV0 coverage",
@@ -3503,6 +3978,7 @@ fn synthesize_pbr_material_with_workers(
     dilate_four_maps(
         res,
         options.dilation_px,
+        workers,
         &mut filled,
         [&mut albedo_buf, &mut mr_buf, &mut norm_buf, &mut ao_buf],
     );

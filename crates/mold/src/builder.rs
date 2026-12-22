@@ -2461,7 +2461,14 @@ impl Model {
                 "auto_rig requires a non-empty mesh".into(),
             ));
         }
-        let report = character_skin::auto_bind(self.mesh(), self.revision(), bones, &options)?;
+        let report = self.with_validated_mesh(|| {
+            Ok(character_skin::auto_bind(
+                self.mesh(),
+                self.revision(),
+                bones,
+                &options,
+            )?)
+        })?;
         self.skin = Some(report.definition);
         Ok(self)
     }
@@ -2598,20 +2605,28 @@ impl Model {
         let mut pose_keys = Vec::with_capacity(keys.len());
         for (time, bone_deltas) in keys {
             let pose = character_skin::pose_from_bone_deltas(def, &bone_deltas, BTreeMap::new())?;
-            let deformed = character_skin::deform(self.mesh(), self.revision(), def, &pose)?;
-            if !deformed.report.geometry_valid {
-                return Err(MoldError::InvalidArgument(format!(
-                    "animation clip '{name}' key at time {time} produced invalid pose geometry"
-                )));
-            }
             pose_keys.push(PoseKey { time, pose });
         }
-        let mut next_def = def.clone();
-        next_def.clips.push(Clip {
-            name,
+        let clip = Clip {
+            name: name.clone(),
             keys: pose_keys,
-        });
-        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+        };
+        let next_def = self.with_validated_mesh(|| {
+            let reports =
+                character_skin::validate_clip_poses(self.mesh(), self.revision(), def, &clip)?;
+            for (key, report) in clip.keys.iter().zip(reports.iter()) {
+                if !report.geometry_valid {
+                    return Err(MoldError::InvalidArgument(format!(
+                        "animation clip '{name}' key at time {} produced invalid pose geometry",
+                        key.time
+                    )));
+                }
+            }
+            let mut next_def = def.clone();
+            next_def.clips.push(clip);
+            character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+            Ok(next_def)
+        })?;
         self.skin = Some(next_def);
         Ok(self)
     }
@@ -2633,18 +2648,26 @@ impl Model {
             )
         })?;
         let clip = character_skin::procedural_clip(def, preset, duration_secs, amplitude, name)?;
-        for key in &clip.keys {
-            let deformed = character_skin::deform(self.mesh(), self.revision(), def, &key.pose)?;
-            if !deformed.report.geometry_valid {
-                return Err(MoldError::InvalidArgument(format!(
-                    "procedural animation clip '{}' key at time {} produced invalid pose geometry",
-                    clip.name, key.time
-                )));
+        let next_def = self.with_validated_mesh(|| {
+            let reports = character_skin::validate_clip_poses(
+                self.mesh(),
+                self.revision(),
+                def,
+                &clip,
+            )?;
+            for (key, report) in clip.keys.iter().zip(reports.iter()) {
+                if !report.geometry_valid {
+                    return Err(MoldError::InvalidArgument(format!(
+                        "procedural animation clip '{}' key at time {} produced invalid pose geometry",
+                        clip.name, key.time
+                    )));
+                }
             }
-        }
-        let mut next_def = def.clone();
-        next_def.clips.push(clip);
-        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+            let mut next_def = def.clone();
+            next_def.clips.push(clip);
+            character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+            Ok(next_def)
+        })?;
         self.skin = Some(next_def);
         Ok(self)
     }
@@ -2659,20 +2682,27 @@ impl Model {
     ) -> Result<&mut Self> {
         let mesh = self.document.mesh();
         let rev = self.document.revision();
+        let allow_reuse = !self.has_alpha_mask_material();
         let def = self.skin.as_mut().ok_or_else(|| {
             MoldError::InvalidArgument(
                 "add_procedural_morph_target requires a rigged model; call auto_rig or auto_rig_preset first"
                     .into(),
             )
         })?;
-        let target = character_skin::procedural_morph_target_for_skin(
-            mesh,
-            Some(&*def),
-            preset,
-            name,
-            strength,
-        )?;
-        character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            if allow_reuse {
+                mesh_model::spatial::remember_validated_mesh(mesh);
+            }
+            let target = character_skin::procedural_morph_target_for_skin(
+                mesh,
+                Some(&*def),
+                preset,
+                name,
+                strength,
+            )?;
+            character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+            Ok::<(), MoldError>(())
+        })?;
         Ok(self)
     }
 
@@ -2686,6 +2716,7 @@ impl Model {
     ) -> Result<&mut Self> {
         let mesh = self.document.mesh();
         let rev = self.document.revision();
+        let allow_reuse = !self.has_alpha_mask_material();
         let def = self.skin.as_mut().ok_or_else(|| {
             MoldError::InvalidArgument(
                 "add_morph_target_from_mesh requires a rigged model; call auto_rig or auto_rig_preset first"
@@ -2693,7 +2724,13 @@ impl Model {
             )
         })?;
         let target = character_skin::morph_target_from_meshes(mesh, deformed, name, epsilon)?;
-        character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            if allow_reuse {
+                mesh_model::spatial::remember_validated_mesh(mesh);
+            }
+            character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+            Ok::<(), MoldError>(())
+        })?;
         Ok(self)
     }
 
@@ -2706,6 +2743,7 @@ impl Model {
     ) -> Result<&mut Self> {
         let mesh = self.document.mesh();
         let rev = self.document.revision();
+        let allow_reuse = !self.has_alpha_mask_material();
         let def = self.skin.as_mut().ok_or_else(|| {
             MoldError::InvalidArgument(
                 "add_morph_target_deltas requires a rigged model; call auto_rig or auto_rig_preset first"
@@ -2716,7 +2754,13 @@ impl Model {
             name: name.into(),
             deltas,
         };
-        character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            if allow_reuse {
+                mesh_model::spatial::remember_validated_mesh(mesh);
+            }
+            character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+            Ok::<(), MoldError>(())
+        })?;
         Ok(self)
     }
 
@@ -2732,7 +2776,14 @@ impl Model {
             )
         })?;
         let pose = character_skin::pose_from_bone_deltas(def, bone_deltas, BTreeMap::new())?;
-        let deformed = character_skin::deform(self.mesh(), self.revision(), def, &pose)?;
+        let deformed = self.with_validated_mesh(|| {
+            Ok(character_skin::deform(
+                self.mesh(),
+                self.revision(),
+                def,
+                &pose,
+            )?)
+        })?;
         Ok(deformed.report)
     }
 
@@ -3007,13 +3058,15 @@ impl Model {
         } else {
             mesh_model::game::export::EmbeddedTextures::new()
         };
-        Ok(character_skin::glb_with_textures(
-            self.mesh(),
-            self.revision(),
-            def,
-            &options,
-            &textures,
-        )?)
+        self.with_validated_mesh(|| {
+            Ok(character_skin::glb_with_textures(
+                self.mesh(),
+                self.revision(),
+                def,
+                &options,
+                &textures,
+            )?)
+        })
     }
 
     /// Export and write this rigged model as a skinned `.glb` file.
@@ -3032,10 +3085,12 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let name = name.into();
-        let asset = self.to_engine_asset(&name)?;
-        build_skinned_engine_asset(self.mesh(), asset, def)
+        self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            let name = name.into();
+            let asset = self.to_engine_asset(&name)?;
+            build_skinned_engine_asset(self.mesh(), asset, def)
+        })
     }
 
     /// Export the current mesh as a binary STL (`.stl`) byte buffer with an ASCII `header`.
@@ -3098,6 +3153,21 @@ impl Model {
 
     pub(crate) fn export_materials(&self) -> &BTreeMap<u32, Material> {
         &self.materials
+    }
+
+    pub(crate) fn has_alpha_mask_material(&self) -> bool {
+        self.materials
+            .values()
+            .any(|m| m.alpha_mode == Some(AlphaMode::Mask))
+    }
+
+    pub(crate) fn with_validated_mesh<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<T> {
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            if !self.has_alpha_mask_material() {
+                mesh_model::spatial::remember_validated_mesh(self.mesh());
+            }
+            f()
+        })
     }
 
     fn clear_derived_caches(&mut self) {

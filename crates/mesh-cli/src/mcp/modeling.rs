@@ -32,6 +32,7 @@ mod game;
 mod import_verbs;
 #[path = "modeling_rig.rs"]
 mod rig_verb;
+pub(super) use rig_verb::with_validated_session_mesh;
 #[path = "modeling_scene.rs"]
 mod scene_verb;
 #[path = "modeling_sculpt.rs"]

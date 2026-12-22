@@ -9,7 +9,8 @@ use crate::moldpack::PackBone;
 use crate::{ModelError, invalid};
 
 pub use mold_runtime::{
-    CharacterAnimator, CrossfadeState, PlaybackState, SpringChainConfig, WorldCapsule,
+    BlendSpace2DSample, CharacterAnimator, CrossfadeState, LookAtConfig, LookAtResult,
+    PlaybackState, SpringChainConfig, WorldCapsule,
 };
 
 /// Bakes secondary spring-bone motion from `config` directly into a validated [`Clip`].
@@ -658,6 +659,437 @@ mod tests {
         assert!(
             max_variation_across_keys > 0.01,
             "baked clip should retain animated motion across keyframes, got var={max_variation_across_keys}"
+        );
+    }
+
+    fn build_hero_pack_skin_with_combat() -> PackSkin {
+        let mesh = subdivided_box([1.8, 0.8, 1.8], 4);
+        let bones = preset_bones(&mesh, RigPreset::HeroBiped, None).unwrap();
+        let mut def = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+
+        let idle = procedural_clip(&def, AnimationPreset::IdleBreathe, 1.6, 1.0, None).unwrap();
+        let walk = procedural_clip(&def, AnimationPreset::WalkCycle, 1.2, 1.0, None).unwrap();
+        let attack = procedural_clip(&def, AnimationPreset::AttackSwing, 0.8, 1.0, None).unwrap();
+        def.clips.push(idle);
+        def.clips.push(walk);
+        def.clips.push(attack);
+
+        for (preset, name) in [(MorphPreset::Smile, "smile"), (MorphPreset::Shock, "shock")] {
+            let target =
+                procedural_morph_target_for_skin(&mesh, Some(&def), preset, name, 0.8).unwrap();
+            add_or_replace_morph_target(&mesh, 1, &mut def, target).unwrap();
+        }
+
+        let ragdoll = fit_ragdoll_capsules(&mesh, &def, &RagdollOptions::default()).unwrap();
+        let pack_capsules: Vec<PackRagdollCapsule> = ragdoll
+            .capsules
+            .iter()
+            .map(PackRagdollCapsule::from_bone_capsule)
+            .collect();
+
+        let mut asset = pack_asset_from_mesh(
+            "hero_combat_22",
+            &mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            Some(&def),
+        )
+        .unwrap();
+        asset.skin.as_mut().unwrap().ragdoll_capsules = pack_capsules;
+        asset.skin.unwrap()
+    }
+
+    fn max_mat4_diff(a: &[f32; 16], b: &[f32; 16]) -> f32 {
+        a.iter()
+            .zip(b.iter())
+            .map(|(x, y)| (x - y).abs())
+            .fold(0.0_f32, f32::max)
+    }
+
+    fn vec3_normalize_f64(v: [f64; 3]) -> Option<[f64; 3]> {
+        let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        (len.is_finite() && len > 1e-12).then_some([v[0] / len, v[1] / len, v[2] / len])
+    }
+
+    fn mat4_forward_y(m: &[f32; 16]) -> [f64; 3] {
+        // Column 1 of column-major 4x4 matrix is R * [0, 1, 0].
+        vec3_normalize_f64([f64::from(m[4]), f64::from(m[5]), f64::from(m[6])])
+            .unwrap_or([0.0, 1.0, 0.0])
+    }
+
+    #[test]
+    fn blend_space_2d_exact_corners_mid_blend_phase_and_zero_panic_coords() {
+        let skin = build_hero_pack_skin_with_combat();
+        let mut anim = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut ref_idle = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut ref_walk = CharacterAnimator::from_pack_skin(skin).unwrap();
+
+        let samples = vec![
+            BlendSpace2DSample {
+                clip_name: "idle_breathe".into(),
+                coords: [0.0, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "walk_cycle".into(),
+                coords: [0.5, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "attack_swing".into(),
+                coords: [1.0, 0.0],
+            },
+        ];
+
+        // Validation errors.
+        assert!(anim.add_blend_space_2d("", samples.clone()).is_err());
+        assert!(
+            anim.add_blend_space_2d("too_few", vec![samples[0].clone()])
+                .is_err()
+        );
+        assert!(
+            anim.add_blend_space_2d(
+                "bad_clip",
+                vec![
+                    samples[0].clone(),
+                    BlendSpace2DSample {
+                        clip_name: "missing_clip".into(),
+                        coords: [1.0, 0.0],
+                    },
+                ]
+            )
+            .is_err()
+        );
+        assert!(
+            anim.add_blend_space_2d(
+                "nan_coords",
+                vec![
+                    samples[0].clone(),
+                    BlendSpace2DSample {
+                        clip_name: "walk_cycle".into(),
+                        coords: [f32::NAN, 0.0],
+                    },
+                ]
+            )
+            .is_err()
+        );
+
+        anim.add_blend_space_2d("locomotion", samples.clone())
+            .unwrap();
+        assert!(
+            anim.add_blend_space_2d("locomotion", samples).is_err(),
+            "duplicate blendspace name must error"
+        );
+        assert_eq!(anim.active_blend_space(), None);
+        assert!(
+            anim.play_blend_space_2d("unknown", [0.0, 0.0], true)
+                .is_err()
+        );
+        assert!(
+            anim.play_blend_space_2d("locomotion", [f32::INFINITY, 0.0], true)
+                .is_err()
+        );
+
+        // 1. Exact corner match at [0, 0] -> matches idle_breathe cleanly across ticks.
+        anim.play_blend_space_2d("locomotion", [0.0, 0.0], true)
+            .unwrap();
+        assert_eq!(anim.active_blend_space(), Some("locomotion"));
+        assert_eq!(anim.active_clip(), None);
+        ref_idle.play_clip("idle_breathe", true).unwrap();
+        ref_walk.play_clip("walk_cycle", true).unwrap();
+
+        anim.tick(0.4);
+        ref_idle.tick(0.4);
+        for (a, b) in anim.skin_matrices().iter().zip(ref_idle.skin_matrices()) {
+            assert!(
+                max_mat4_diff(a, b) < 1e-4,
+                "blendspace at exact corner [0, 0] must match idle_breathe"
+            );
+        }
+
+        // 2. Smooth mid-blend at [0.25, 0.0] differs from both pure idle_breathe and pure walk_cycle.
+        anim.play_blend_space_2d("locomotion", [0.25, 0.0], true)
+            .unwrap();
+        anim.tick(0.35);
+        // At phase = 0.35 / eff_dur, compare against both corners at the same phase.
+        ref_idle.play_clip("idle_breathe", true).unwrap();
+        ref_idle.tick(0.40);
+        ref_walk.play_clip("walk_cycle", true).unwrap();
+        ref_walk.tick(0.30);
+
+        let mid_leg = anim.bone_world_matrix("leg_l").unwrap();
+        let idle_leg = ref_idle.bone_world_matrix("leg_l").unwrap();
+        let walk_leg = ref_walk.bone_world_matrix("leg_l").unwrap();
+        let full_diff = rotation_angle_between_mat4(&idle_leg, &walk_leg);
+        let diff_from_idle = rotation_angle_between_mat4(&mid_leg, &idle_leg);
+        let diff_from_walk = rotation_angle_between_mat4(&mid_leg, &walk_leg);
+        assert!(
+            diff_from_idle > 0.02
+                && diff_from_walk > 0.02
+                && diff_from_idle < full_diff
+                && diff_from_walk < full_diff,
+            "mid-blend [0.25, 0] must smoothly blend between idle and walk (full={full_diff:.4}, diff_idle={diff_from_idle:.4}, diff_walk={diff_from_walk:.4})"
+        );
+
+        // 3. Phase progresses via tick(dt) and set_blend_space_coords ignores non-finite inputs safely.
+        let mats_before_tick = anim.skin_matrices().to_vec();
+        anim.tick(0.2);
+        assert_ne!(
+            anim.skin_matrices(),
+            mats_before_tick.as_slice(),
+            "tick(dt) must advance blendspace phase"
+        );
+
+        let mats_valid = anim.skin_matrices().to_vec();
+        anim.set_blend_space_coords([f32::NAN, 0.0]);
+        anim.set_blend_space_coords([0.5, f32::NEG_INFINITY]);
+        assert_eq!(
+            anim.skin_matrices(),
+            mats_valid.as_slice(),
+            "non-finite coords in set_blend_space_coords must be safely ignored"
+        );
+
+        anim.set_blend_space_coords([0.5, 0.0]);
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite())),
+            "skin matrices must stay finite after set_blend_space_coords"
+        );
+    }
+
+    #[test]
+    fn masked_upper_body_overlay_preserves_lower_body_and_clears_cleanly() {
+        let skin = build_hero_pack_skin_with_combat();
+        let mut anim = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut pure_walk = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut pure_attack = CharacterAnimator::from_pack_skin(skin).unwrap();
+
+        assert_eq!(anim.active_overlay_clip(), None);
+
+        // Validation errors.
+        assert!(
+            anim.play_overlay_clip("missing", &["arm_r"], 1.0, false)
+                .is_err()
+        );
+        assert!(
+            anim.play_overlay_clip("attack_swing", &["arm_r"], 1.5, false)
+                .is_err()
+        );
+        assert!(
+            anim.play_overlay_clip("attack_swing", &[], 1.0, false)
+                .is_err()
+        );
+        assert!(
+            anim.play_overlay_clip("attack_swing", &["unknown_bone"], 1.0, false)
+                .is_err()
+        );
+
+        anim.play_clip("walk_cycle", true).unwrap();
+        pure_walk.play_clip("walk_cycle", true).unwrap();
+        pure_attack.play_clip("attack_swing", false).unwrap();
+
+        anim.play_overlay_clip(
+            "attack_swing",
+            &["chest", "arm_r", "forearm_r", "hand_r"],
+            1.0,
+            false,
+        )
+        .unwrap();
+        assert_eq!(anim.active_overlay_clip(), Some("attack_swing"));
+
+        // Advance into the peak of the attack swing (t = 0.4s of 0.8s clip).
+        anim.tick(0.4);
+        pure_walk.tick(0.4);
+        pure_attack.tick(0.4);
+
+        // Lower-body bones must match pure walk_cycle bit-exact!
+        for lower_bone in [
+            "root", "leg_l", "shin_l", "foot_l", "leg_r", "shin_r", "foot_r",
+        ] {
+            assert_eq!(
+                anim.bone_local_frame(lower_bone),
+                pure_walk.bone_local_frame(lower_bone),
+                "lower-body bone '{lower_bone}' local frame must match pure walk_cycle bit-exact"
+            );
+            assert_eq!(
+                anim.bone_world_matrix(lower_bone).unwrap(),
+                pure_walk.bone_world_matrix(lower_bone).unwrap(),
+                "lower-body bone '{lower_bone}' world matrix must match pure walk_cycle bit-exact"
+            );
+        }
+
+        // Upper-body masked bones must diverge cleanly from pure walk_cycle toward attack_swing.
+        let arm_overlay = anim.bone_world_matrix("arm_r").unwrap();
+        let arm_walk = pure_walk.bone_world_matrix("arm_r").unwrap();
+        let forearm_overlay = anim.bone_world_matrix("forearm_r").unwrap();
+        let forearm_walk = pure_walk.bone_world_matrix("forearm_r").unwrap();
+        let arm_div = rotation_angle_between_mat4(&arm_overlay, &arm_walk);
+        let forearm_div = rotation_angle_between_mat4(&forearm_overlay, &forearm_walk);
+        assert!(
+            arm_div > 0.08,
+            "masked arm_r must diverge cleanly toward attack_swing, got {arm_div:.4} rad"
+        );
+        assert!(
+            forearm_div > 0.08,
+            "masked forearm_r must diverge cleanly toward attack_swing, got {forearm_div:.4} rad"
+        );
+
+        for masked_bone in ["chest", "arm_r", "forearm_r", "hand_r"] {
+            assert_eq!(
+                anim.bone_local_frame(masked_bone),
+                pure_attack.bone_local_frame(masked_bone),
+                "at overlay weight 1.0, masked '{masked_bone}' local frame must match pure attack_swing"
+            );
+        }
+
+        // Partial weight 0.5 blends smoothly between walk and attack; non-finite ignored.
+        anim.set_overlay_weight(f32::NAN);
+        assert_eq!(
+            anim.bone_local_frame("arm_r"),
+            pure_attack.bone_local_frame("arm_r")
+        );
+
+        anim.set_overlay_weight(0.5);
+        let arm_half = anim.bone_world_matrix("arm_r").unwrap();
+        let half_from_walk = rotation_angle_between_mat4(&arm_half, &arm_walk);
+        let half_from_full = rotation_angle_between_mat4(&arm_half, &arm_overlay);
+        assert!(
+            half_from_walk > 0.03
+                && half_from_full > 0.03
+                && half_from_walk < arm_div
+                && half_from_full < arm_div,
+            "weight=0.5 must blend halfway between walk and attack (arm_div={arm_div:.4}, from_walk={half_from_walk:.4}, from_full={half_from_full:.4})"
+        );
+
+        // Non-looping overlay clamps cleanly past clip end without panicking.
+        anim.tick(2.0);
+        pure_walk.tick(2.0);
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite()))
+        );
+
+        // clear_overlay restores pure walk_cycle bit-exact across all 22 bones!
+        anim.clear_overlay();
+        assert_eq!(anim.active_overlay_clip(), None);
+        assert_eq!(anim.skin_matrices(), pure_walk.skin_matrices());
+    }
+
+    #[test]
+    fn look_at_solver_head_neck_eyes_clamping_and_output_refresh() {
+        let skin = build_hero_pack_skin();
+        let mut anim = CharacterAnimator::from_pack_skin(skin).unwrap();
+
+        let cfg = LookAtConfig::default();
+
+        // Validation errors.
+        assert!(anim.apply_look_at([f32::NAN, 1.0, 1.0], &cfg).is_err());
+        assert!(
+            anim.apply_look_at(
+                [0.8, 2.0, 1.9],
+                &LookAtConfig {
+                    weight: 1.5,
+                    ..LookAtConfig::default()
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            anim.apply_look_at(
+                [0.8, 2.0, 1.9],
+                &LookAtConfig {
+                    max_yaw_rad: 0.0,
+                    ..LookAtConfig::default()
+                }
+            )
+            .is_err()
+        );
+
+        let target = [0.8_f32, 2.0, 1.9];
+        let head_before_m = anim.bone_world_matrix("head").unwrap();
+        let head_pos_before = mat4_translation(&head_before_m);
+        let head_fwd_before = mat4_forward_y(&head_before_m);
+        let desired_dir_before = vec3_normalize_f64([
+            f64::from(target[0] - head_pos_before[0]),
+            f64::from(target[1] - head_pos_before[1]),
+            f64::from(target[2] - head_pos_before[2]),
+        ])
+        .unwrap();
+        let align_before = crate::dot(head_fwd_before, desired_dir_before);
+
+        let mats_before = anim.skin_matrices().to_vec();
+        let caps_before = anim.ragdoll_world_capsules().to_vec();
+
+        let res = anim.apply_look_at(target, &cfg).unwrap();
+        assert_eq!(
+            res.bones_affected, 4,
+            "22-bone HeroBiped must affect neck, head, eye_l, eye_r"
+        );
+        assert!(
+            !res.clamped,
+            "reachable target (+0.8, +2.0, +1.9) should not clamp"
+        );
+        assert!(res.applied_yaw_rad.abs() > 0.2);
+        assert!(res.applied_pitch_rad.abs() > 0.2);
+
+        let head_after_m = anim.bone_world_matrix("head").unwrap();
+        let head_pos_after = mat4_translation(&head_after_m);
+        let head_fwd_after = mat4_forward_y(&head_after_m);
+        let desired_dir_after = vec3_normalize_f64([
+            f64::from(target[0] - head_pos_after[0]),
+            f64::from(target[1] - head_pos_after[1]),
+            f64::from(target[2] - head_pos_after[2]),
+        ])
+        .unwrap();
+        let align_after = crate::dot(head_fwd_after, desired_dir_after);
+        assert!(
+            align_after > 0.99 && align_after > align_before + 0.15,
+            "head forward must aim closely at target (before={align_before:.4}, after={align_after:.4})"
+        );
+
+        // Verify skin_matrices and ragdoll_world_capsules refreshed cleanly.
+        let head_idx = anim.bone_index("head").unwrap();
+        assert_ne!(anim.skin_matrices()[head_idx], mats_before[head_idx]);
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite()))
+        );
+        let cap_disp = dist3(
+            anim.ragdoll_world_capsules()[head_idx].start,
+            caps_before[head_idx].start,
+        )
+        .max(dist3(
+            anim.ragdoll_world_capsules()[head_idx].end,
+            caps_before[head_idx].end,
+        ));
+        assert!(
+            cap_disp > 1e-4,
+            "head ragdoll world capsule must update after apply_look_at, got disp={cap_disp}"
+        );
+
+        // Extreme rear target must clamp cleanly within max_yaw_rad.
+        anim.evaluate();
+        let rear_res = anim.apply_look_at([0.1, -3.0, 0.75], &cfg).unwrap();
+        assert!(
+            rear_res.clamped,
+            "extreme rear target must report clamped == true"
+        );
+        assert_eq!(rear_res.bones_affected, 4);
+        assert!(
+            rear_res.applied_yaw_rad.abs() <= cfg.max_yaw_rad + 1e-5,
+            "applied_yaw_rad {} must not exceed max_yaw_rad {}",
+            rear_res.applied_yaw_rad,
+            cfg.max_yaw_rad
+        );
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite()))
         );
     }
 }

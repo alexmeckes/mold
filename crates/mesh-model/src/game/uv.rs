@@ -664,19 +664,22 @@ fn poly_area2d(pts: &[[f64; 2]]) -> f64 {
 fn clip_tri_by_convex_poly(
     subject_tri: [[f64; 2]; 3],
     clip: &[[f64; 2]],
-) -> ([[f64; 2]; 16], usize) {
-    let mut cur = [[0.0_f64; 2]; 16];
-    let mut next = [[0.0_f64; 2]; 16];
-    cur[0] = subject_tri[0];
-    cur[1] = subject_tri[1];
-    cur[2] = subject_tri[2];
+) -> ([[f64; 2]; 8], usize) {
+    let mut buf_a = [[0.0_f64; 2]; 8];
+    let mut buf_b = [[0.0_f64; 2]; 8];
+    buf_a[0] = subject_tri[0];
+    buf_a[1] = subject_tri[1];
+    buf_a[2] = subject_tri[2];
+    let mut cur = &mut buf_a;
+    let mut next = &mut buf_b;
     let mut len = 3usize;
-    for i in 0..clip.len() {
+    let clip_len = clip.len();
+    for i in 0..clip_len {
         if len == 0 {
             break;
         }
         let a = clip[i];
-        let b = clip[(i + 1) % clip.len()];
+        let b = clip[if i + 1 == clip_len { 0 } else { i + 1 }];
         let mut next_len = 0usize;
         let mut p = cur[len - 1];
         let mut dp = turn2d(a, b, p);
@@ -684,23 +687,23 @@ fn clip_tri_by_convex_poly(
             let dq = turn2d(a, b, q);
             if (dp >= 0.0) != (dq >= 0.0) {
                 let denom = dp - dq;
-                if denom.abs() > 0.0 && next_len < 16 {
+                if denom.abs() > 0.0 && next_len < 8 {
                     let t = dp / denom;
                     next[next_len] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
                     next_len += 1;
                 }
             }
-            if dq >= 0.0 && next_len < 16 {
+            if dq >= 0.0 && next_len < 8 {
                 next[next_len] = q;
                 next_len += 1;
             }
             p = q;
             dp = dq;
         }
-        cur = next;
+        std::mem::swap(&mut cur, &mut next);
         len = next_len;
     }
-    (cur, len)
+    (*cur, len)
 }
 
 #[inline]
@@ -841,20 +844,137 @@ fn convex_hull_2d(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
     hull
 }
 
-#[derive(Default)]
+#[inline]
+fn pack_edge_u32(a: u32, b: u32) -> u64 {
+    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+    (u64::from(lo) << 32) | u64::from(hi)
+}
+
+#[inline]
+fn simple_tri_corners_from_pos(p: [[f32; 3]; 3]) -> Result<[usize; 3], ModelError> {
+    let origin = p[0];
+    let d1 = sub(p[1], origin);
+    let d2 = sub(p[2], origin);
+    let mut normal = cross(d1, d2);
+    let length = dot(normal, normal).sqrt();
+    if length == 0. || !length.is_finite() {
+        return Err(invalid("degenerate polygon"));
+    }
+    normal = normal.map(|x| x / length);
+    let extent = dot(d1, d1).sqrt().max(dot(d2, d2).sqrt());
+    let limit = extent.max(1e-20) * 1e-5;
+    if dot(d1, normal).abs() > limit || dot(d2, normal).abs() > limit {
+        return Err(unsupported("nonplanar polygon"));
+    }
+    let drop = (0..3)
+        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
+        .unwrap();
+    let axes = match drop {
+        0 => [1, 2],
+        1 => [2, 0],
+        _ => [0, 1],
+    };
+    let q = [
+        [p[0][axes[0]], p[0][axes[1]]],
+        [p[1][axes[0]], p[1][axes[1]]],
+        [p[2][axes[0]], p[2][axes[1]]],
+    ];
+    let area = (f64::from(q[1][0]) - f64::from(q[0][0]))
+        * (f64::from(q[2][1]) - f64::from(q[0][1]))
+        - (f64::from(q[1][1]) - f64::from(q[0][1])) * (f64::from(q[2][0]) - f64::from(q[0][0]));
+    if area == 0. {
+        return Err(invalid("zero polygon area"));
+    }
+    if q[0] == q[1] || q[1] == q[2] || q[2] == q[0] {
+        return Err(invalid("zero-length profile edge"));
+    }
+    let o = crate::validation::orient(q[0], q[1], q[2]);
+    if o == 0 {
+        return Err(invalid("profile loop has a degenerate extreme corner"));
+    }
+    if area > 0. {
+        if o <= 0 {
+            return Err(invalid("degenerate final profile triangle"));
+        }
+        Ok([0, 1, 2])
+    } else {
+        if o >= 0 {
+            return Err(invalid("degenerate final profile triangle"));
+        }
+        Ok([2, 0, 1])
+    }
+}
+
+#[derive(Clone, Copy, Default)]
 struct FaceGeom {
     normal: [f64; 3],
     area: f64,
     centroid: [f64; 3],
-    tris: Vec<[usize; 3]>,
-    tri_world_areas: Vec<f64>,
+    corner_start: u32,
+    corner_len: u16,
+    tri_start: u32,
+    tri_len: u16,
+    hole_edge_start: u32,
+    hole_edge_len: u16,
     material: u32,
+}
+
+struct SmartMeshGeom {
+    v_pos_f32: Vec<[f32; 3]>,
+    v_pos_f64: Vec<[f64; 3]>,
+    geoms: Vec<FaceGeom>,
+    face_corners: Vec<u32>,
+    face_tris: Vec<[usize; 3]>,
+    tri_world_areas: Vec<f64>,
+    hole_edges: Vec<[u32; 2]>,
+}
+
+impl SmartMeshGeom {
+    #[inline]
+    fn corners(&self, idx: usize) -> &[u32] {
+        let g = &self.geoms[idx];
+        let s = g.corner_start as usize;
+        &self.face_corners[s..s + g.corner_len as usize]
+    }
+
+    #[inline]
+    fn tris(&self, idx: usize) -> &[[usize; 3]] {
+        let g = &self.geoms[idx];
+        let s = g.tri_start as usize;
+        &self.face_tris[s..s + g.tri_len as usize]
+    }
+
+    #[inline]
+    fn tri_areas(&self, idx: usize) -> &[f64] {
+        let g = &self.geoms[idx];
+        let s = g.tri_start as usize;
+        &self.tri_world_areas[s..s + g.tri_len as usize]
+    }
+
+    #[inline]
+    fn for_each_face_edge(&self, idx: usize, mut cb: impl FnMut(u32, u32)) {
+        let g = &self.geoms[idx];
+        if g.hole_edge_len == 0 {
+            let cs = self.corners(idx);
+            let n = cs.len();
+            for i in 0..n {
+                let j = if i + 1 == n { 0 } else { i + 1 };
+                cb(cs[i], cs[j]);
+            }
+        } else {
+            let s = g.hole_edge_start as usize;
+            for &[a, b] in &self.hole_edges[s..s + g.hole_edge_len as usize] {
+                cb(a, b);
+            }
+        }
+    }
 }
 
 struct ProjectedChart {
     faces: Vec<FaceId>,
     face_indices: Vec<usize>,
-    corner_uvs: Vec<Vec<[f64; 2]>>,
+    corner_uvs: Vec<[f64; 2]>,
+    corner_offsets: Vec<u32>,
     width: f64,
     height: f64,
     first_face: FaceId,
@@ -898,14 +1018,12 @@ impl<'a> FaceIdxMap<'a> {
 }
 
 fn project_chart_basis(
-    mesh: &PolyMesh,
+    geom: &SmartMeshGeom,
     chart_faces: &[usize],
-    sorted_faces: &[FaceId],
-    geoms: &[FaceGeom],
 ) -> Result<ChartBasis, ModelError> {
     let mut n_sum = [0.0_f64; 3];
     for &idx in chart_faces {
-        let g = &geoms[idx];
+        let g = &geom.geoms[idx];
         for (acc, &nk) in n_sum.iter_mut().zip(g.normal.iter()) {
             *acc += nk * g.area;
         }
@@ -913,12 +1031,12 @@ fn project_chart_basis(
     let chart_n = unit(n_sum)?;
 
     // Choose tangent U aligned to the longest projected edge in the chart for neat axis-alignment.
-    let mut best_edge: Option<(f64, [VertexId; 2], [f64; 3])> = None;
+    let mut best_edge: Option<(f64, u64, [f64; 3])> = None;
     for &idx in chart_faces {
-        let f = &mesh.faces[&sorted_faces[idx]];
-        f.for_each_boundary_edge(|[va, vb]| {
-            let ek = key([va, vb]);
-            let d = sub(mesh.vertices[&ek[1]], mesh.vertices[&ek[0]]);
+        geom.for_each_face_edge(idx, |va, vb| {
+            let (lo, hi) = if va <= vb { (va, vb) } else { (vb, va) };
+            let ek = (u64::from(lo) << 32) | u64::from(hi);
+            let d = sub(geom.v_pos_f32[hi as usize], geom.v_pos_f32[lo as usize]);
             let d_n = dot(d, chart_n);
             let proj = [
                 d[0] - chart_n[0] * d_n,
@@ -938,7 +1056,7 @@ fn project_chart_basis(
                     best_edge = Some((len_sq, ek, proj));
                 }
             }
-        })?;
+        });
     }
     let u_axis = if let Some((_, _, proj)) = best_edge {
         unit(proj)?
@@ -1003,31 +1121,74 @@ fn has_chart_internal_overlap(projected_tris: &[(usize, [[f64; 2]; 3])]) -> bool
     } else {
         0.0
     };
-    let mut cells: Vec<Vec<u32>> = vec![Vec::new(); grid_n * grid_n];
+    let num_cells = grid_n * grid_n;
+    let mut cell_counts = vec![0u32; num_cells];
+    let mut bounds_cache: Vec<(usize, usize, usize, usize, bool)> = Vec::with_capacity(n);
     let mut overflow: Vec<u32> = Vec::new();
-    let mut seen: Vec<u32> = vec![0; n];
-    for i in 0..n {
-        let fi = projected_tris[i].0;
-        let ti = &tris[i];
+    for (i, ti) in tris.iter().enumerate() {
         let x0 = grid_coord_2d(ti.lo[0], gmin[0], inv_u, max_idx);
         let x1 = grid_coord_2d(ti.hi[0], gmin[0], inv_u, max_idx).max(x0);
         let y0 = grid_coord_2d(ti.lo[1], gmin[1], inv_v, max_idx);
         let y1 = grid_coord_2d(ti.hi[1], gmin[1], inv_v, max_idx).max(y0);
-        let cell_count = (x1 - x0 + 1) * (y1 - y0 + 1);
-        if cell_count > 64 {
+        let is_overflow = (x1 - x0 + 1) * (y1 - y0 + 1) > 64;
+        bounds_cache.push((x0, x1, y0, y1, is_overflow));
+        if is_overflow {
+            overflow.push(i as u32);
+        } else {
+            for gy in y0..=y1 {
+                let row = gy * grid_n;
+                for gx in x0..=x1 {
+                    cell_counts[row + gx] += 1;
+                }
+            }
+        }
+    }
+    let mut cell_offsets = vec![0u32; num_cells + 1];
+    let mut total_entries = 0u32;
+    for c in 0..num_cells {
+        cell_offsets[c] = total_entries;
+        total_entries += cell_counts[c];
+    }
+    cell_offsets[num_cells] = total_entries;
+    let mut cell_items = vec![0u32; total_entries as usize];
+    let mut cursor = cell_offsets[..num_cells].to_vec();
+    for (i, &(x0, x1, y0, y1, is_overflow)) in bounds_cache.iter().enumerate() {
+        if !is_overflow {
+            for gy in y0..=y1 {
+                let row = gy * grid_n;
+                for gx in x0..=x1 {
+                    let c = row + gx;
+                    cell_items[cursor[c] as usize] = i as u32;
+                    cursor[c] += 1;
+                }
+            }
+        }
+    }
+
+    let mut seen: Vec<u32> = vec![0; n];
+    for i in 0..n {
+        let fi = projected_tris[i].0;
+        let ti = &tris[i];
+        let (x0, x1, y0, y1, is_overflow) = bounds_cache[i];
+        if is_overflow {
             for j in 0..i {
                 if projected_tris[j].0 != fi && uv_tris_overlap(&tris[j], ti) {
                     return true;
                 }
             }
-            overflow.push(i as u32);
         } else {
             let stamp = (i as u32) + 1;
             for gy in y0..=y1 {
                 let row = gy * grid_n;
                 for gx in x0..=x1 {
-                    for &ju in &cells[row + gx] {
+                    let c = row + gx;
+                    let start = cell_offsets[c] as usize;
+                    let end = cell_offsets[c + 1] as usize;
+                    for &ju in &cell_items[start..end] {
                         let j = ju as usize;
+                        if j >= i {
+                            break;
+                        }
                         if seen[j] == stamp {
                             continue;
                         }
@@ -1040,14 +1201,11 @@ fn has_chart_internal_overlap(projected_tris: &[(usize, [[f64; 2]; 3])]) -> bool
             }
             for &ju in &overflow {
                 let j = ju as usize;
+                if j >= i {
+                    break;
+                }
                 if projected_tris[j].0 != fi && uv_tris_overlap(&tris[j], ti) {
                     return true;
-                }
-            }
-            for gy in y0..=y1 {
-                let row = gy * grid_n;
-                for gx in x0..=x1 {
-                    cells[row + gx].push(i as u32);
                 }
             }
         }
@@ -1056,42 +1214,40 @@ fn has_chart_internal_overlap(projected_tris: &[(usize, [[f64; 2]; 3])]) -> bool
 }
 
 fn try_project_chart(
-    mesh: &PolyMesh,
+    geom: &SmartMeshGeom,
     chart_faces: &[usize],
     sorted_faces: &[FaceId],
-    geoms: &[FaceGeom],
 ) -> Result<Option<ProjectedChart>, ModelError> {
-    let Ok((chart_n, u_axis, v_axis)) = project_chart_basis(mesh, chart_faces, sorted_faces, geoms)
-    else {
+    let Ok((chart_n, u_axis, v_axis)) = project_chart_basis(geom, chart_faces) else {
         return Ok(None);
     };
     if chart_faces
         .iter()
-        .any(|&idx| dot(geoms[idx].normal, chart_n) < 0.25)
+        .any(|&idx| dot(geom.geoms[idx].normal, chart_n) < 0.25)
     {
         return Ok(None);
     }
 
-    let mut raw_uvs: Vec<(usize, Vec<[f64; 2]>)> = Vec::with_capacity(chart_faces.len());
+    let mut flat_uvs: Vec<[f64; 2]> = Vec::with_capacity(chart_faces.len() * 4);
+    let mut raw_meta: Vec<(usize, u32, u16)> = Vec::with_capacity(chart_faces.len());
     let mut projected_tris: Vec<(usize, [[f64; 2]; 3])> = Vec::with_capacity(chart_faces.len() * 2);
     let mut total_world_area = 0.0_f64;
     let mut total_uv_area = 0.0_f64;
 
     for &idx in chart_faces {
-        let f = &mesh.faces[&sorted_faces[idx]];
-        let g = &geoms[idx];
-        let uvs: Vec<[f64; 2]> = f
-            .vertices
-            .iter()
-            .map(|v| {
-                let p = mesh.vertices[v].map(f64::from);
-                [dot(p, u_axis), dot(p, v_axis)]
-            })
-            .collect();
-        for (ti, &tri) in g.tris.iter().enumerate() {
+        let cs = geom.corners(idx);
+        let uv_start = flat_uvs.len();
+        for &vi in cs {
+            let p = geom.v_pos_f64[vi as usize];
+            flat_uvs.push([dot(p, u_axis), dot(p, v_axis)]);
+        }
+        let uvs = &flat_uvs[uv_start..];
+        let tris = geom.tris(idx);
+        let areas = geom.tri_areas(idx);
+        for (ti, &tri) in tris.iter().enumerate() {
             let t2 = [uvs[tri[0]], uvs[tri[1]], uvs[tri[2]]];
             let signed_area = turn2d(t2[0], t2[1], t2[2]) * 0.5;
-            let world_area = g.tri_world_areas[ti];
+            let world_area = areas[ti];
             if !signed_area.is_finite() || signed_area <= world_area * 1e-12 {
                 return Ok(None);
             }
@@ -1099,7 +1255,7 @@ fn try_project_chart(
             total_uv_area += signed_area;
             projected_tris.push((idx, t2));
         }
-        raw_uvs.push((idx, uvs));
+        raw_meta.push((idx, uv_start as u32, cs.len() as u16));
     }
 
     // Zero-overlap check across distinct faces inside the same chart.
@@ -1111,20 +1267,26 @@ fn try_project_chart(
         return Ok(None);
     }
     // Sort by dense face index (= ascending FaceId) to match BTreeMap iteration order bit-for-bit.
-    raw_uvs.sort_unstable_by_key(|(idx, _)| *idx);
+    raw_meta.sort_unstable_by_key(|&(idx, _, _)| idx);
 
     let area_fix = (total_world_area / total_uv_area).sqrt();
-    let mut all_pts = Vec::with_capacity(chart_faces.len() * 4);
-    for (_, uvs) in &mut raw_uvs {
-        for p in uvs.iter_mut() {
-            p[0] *= area_fix;
-            p[1] *= area_fix;
-            all_pts.push(*p);
+    let mut corner_uvs = Vec::with_capacity(flat_uvs.len());
+    let mut corner_offsets = Vec::with_capacity(raw_meta.len() + 1);
+    let mut faces = Vec::with_capacity(raw_meta.len());
+    let mut face_indices = Vec::with_capacity(raw_meta.len());
+    corner_offsets.push(0u32);
+    for &(idx, start, len) in &raw_meta {
+        faces.push(sorted_faces[idx]);
+        face_indices.push(idx);
+        let s = start as usize;
+        for &p in &flat_uvs[s..s + len as usize] {
+            corner_uvs.push([p[0] * area_fix, p[1] * area_fix]);
         }
+        corner_offsets.push(corner_uvs.len() as u32);
     }
 
     // Orient chart via minimum-area bounding box (testing canonical 0/90 deg + convex hull edges).
-    let hull = convex_hull_2d(&all_pts);
+    let hull = convex_hull_2d(&corner_uvs);
     let mut candidate_angles = Vec::with_capacity(hull.len() + 2);
     candidate_angles.push(0.0_f64);
     candidate_angles.push(std::f64::consts::FRAC_PI_2);
@@ -1166,52 +1328,39 @@ fn try_project_chart(
     let (s, c) = best_angle.sin_cos();
     let (mut min_u, mut max_u) = (f64::INFINITY, f64::NEG_INFINITY);
     let (mut min_v, mut max_v) = (f64::INFINITY, f64::NEG_INFINITY);
-    for (_, uvs) in &mut raw_uvs {
-        for p in uvs.iter_mut() {
-            let ru = p[0] * c + p[1] * s;
-            let rv = -p[0] * s + p[1] * c;
-            p[0] = ru;
-            p[1] = rv;
-            min_u = min_u.min(ru);
-            max_u = max_u.max(ru);
-            min_v = min_v.min(rv);
-            max_v = max_v.max(rv);
-        }
+    for p in &mut corner_uvs {
+        let ru = p[0] * c + p[1] * s;
+        let rv = -p[0] * s + p[1] * c;
+        p[0] = ru;
+        p[1] = rv;
+        min_u = min_u.min(ru);
+        max_u = max_u.max(ru);
+        min_v = min_v.min(rv);
+        max_v = max_v.max(rv);
     }
     let mut width = max_u - min_u;
     let mut height = max_v - min_v;
-    for (_, uvs) in &mut raw_uvs {
-        for p in uvs.iter_mut() {
-            p[0] -= min_u;
-            p[1] -= min_v;
-        }
+    for p in &mut corner_uvs {
+        p[0] -= min_u;
+        p[1] -= min_v;
     }
     // Normalize to landscape (width >= height) via orientation-preserving +90 deg CCW rotation.
     if height > width {
-        for (_, uvs) in &mut raw_uvs {
-            for p in uvs.iter_mut() {
-                let u = p[0];
-                let v = p[1];
-                p[0] = height - v;
-                p[1] = u;
-            }
+        for p in &mut corner_uvs {
+            let u = p[0];
+            let v = p[1];
+            p[0] = height - v;
+            p[1] = u;
         }
         std::mem::swap(&mut width, &mut height);
     }
 
-    let mut faces = Vec::with_capacity(raw_uvs.len());
-    let mut face_indices = Vec::with_capacity(raw_uvs.len());
-    let mut corner_uvs = Vec::with_capacity(raw_uvs.len());
-    for (idx, uvs) in raw_uvs {
-        faces.push(sorted_faces[idx]);
-        face_indices.push(idx);
-        corner_uvs.push(uvs);
-    }
     let first_face = faces[0];
     Ok(Some(ProjectedChart {
         faces,
         face_indices,
         corner_uvs,
+        corner_offsets,
         width: width.max(1e-12),
         height: height.max(1e-12),
         first_face,
@@ -1219,13 +1368,12 @@ fn try_project_chart(
 }
 
 fn project_chart_or_split(
-    mesh: &PolyMesh,
+    geom: &SmartMeshGeom,
     chart_faces: Vec<usize>,
     sorted_faces: &[FaceId],
-    geoms: &[FaceGeom],
     out: &mut Vec<ProjectedChart>,
 ) -> Result<(), ModelError> {
-    if let Some(chart) = try_project_chart(mesh, &chart_faces, sorted_faces, geoms)? {
+    if let Some(chart) = try_project_chart(geom, &chart_faces, sorted_faces)? {
         out.push(chart);
         return Ok(());
     }
@@ -1244,10 +1392,10 @@ fn project_chart_or_split(
         }
         taken[i] = true;
         let seed = rem[i];
-        let n_seed = geoms[seed].normal;
+        let n_seed = geom.geoms[seed].normal;
         let mut group = vec![seed];
         for j in (i + 1)..rem.len() {
-            if !taken[j] && dot(n_seed, geoms[rem[j]].normal) >= 1.0 - 1e-4 {
+            if !taken[j] && dot(n_seed, geom.geoms[rem[j]].normal) >= 1.0 - 1e-4 {
                 taken[j] = true;
                 group.push(rem[j]);
             }
@@ -1257,7 +1405,7 @@ fn project_chart_or_split(
 
     if groups.len() > 1 {
         for g in groups {
-            project_chart_or_split(mesh, g, sorted_faces, geoms, out)?;
+            project_chart_or_split(geom, g, sorted_faces, out)?;
         }
         return Ok(());
     }
@@ -1266,7 +1414,7 @@ fn project_chart_or_split(
     let mut lo = [f64::INFINITY; 3];
     let mut hi = [f64::NEG_INFINITY; 3];
     for &idx in &chart_faces {
-        let c = geoms[idx].centroid;
+        let c = geom.geoms[idx].centroid;
         for k in 0..3 {
             lo[k] = lo[k].min(c[k]);
             hi[k] = hi[k].max(c[k]);
@@ -1277,14 +1425,14 @@ fn project_chart_or_split(
         .unwrap();
     let mut sorted = chart_faces;
     sorted.sort_by(|&a, &b| {
-        geoms[a].centroid[axis]
-            .total_cmp(&geoms[b].centroid[axis])
+        geom.geoms[a].centroid[axis]
+            .total_cmp(&geom.geoms[b].centroid[axis])
             .then(a.cmp(&b))
     });
     let mid = sorted.len() / 2;
     let right = sorted.split_off(mid);
-    project_chart_or_split(mesh, sorted, sorted_faces, geoms, out)?;
-    project_chart_or_split(mesh, right, sorted_faces, geoms, out)?;
+    project_chart_or_split(geom, sorted, sorted_faces, out)?;
+    project_chart_or_split(geom, right, sorted_faces, out)?;
     Ok(())
 }
 
@@ -1297,52 +1445,97 @@ struct PackedPlacement {
 #[derive(Default)]
 struct SkylineScratch {
     skyline: Vec<(f64, f64, f64)>,
-    next_sky: Vec<(f64, f64, f64)>,
     merged: Vec<(f64, f64, f64)>,
 }
 
+#[inline]
+fn push_sky_seg(
+    merged: &mut Vec<(f64, f64, f64)>,
+    min_y: &mut f64,
+    used_area: &mut f64,
+    x0: f64,
+    x1: f64,
+    y: f64,
+) {
+    let w = x1 - x0;
+    if w <= 1e-12 {
+        return;
+    }
+    if y < *min_y {
+        *min_y = y;
+    }
+    *used_area += w * y;
+    if let Some(last) = merged.last_mut()
+        && (last.2 - y).abs() <= 1e-12
+    {
+        last.1 = x1;
+    } else {
+        merged.push((x0, x1, y));
+    }
+}
+
 fn pack_skyline_core(
-    charts: &[ProjectedChart],
+    chart_dims: &[(f64, f64)],
+    suffix_area: &[f64],
+    suffix_perim: &[f64],
     scale: f64,
     margin: f64,
     scratch: &mut SkylineScratch,
     mut out: Option<&mut Vec<PackedPlacement>>,
 ) -> bool {
+    let n = chart_dims.len();
+    let s_sq = scale * scale;
+    let s_m = scale * margin;
+    let m_sq = margin * margin;
+    let area_eps = 1.0 + (n as f64) * 1e-8;
+
     scratch.skyline.clear();
     scratch.skyline.push((0.0, 1.0, 0.0));
+    let mut min_sky_y = 0.0_f64;
     if let Some(placements) = out.as_deref_mut() {
         placements.clear();
-        placements.reserve(charts.len());
+        placements.reserve(n);
     }
 
-    for chart in charts {
-        let rw0 = chart.width * scale + margin;
-        let rh0 = chart.height * scale + margin;
+    for (ci, &(cw, ch)) in chart_dims.iter().enumerate() {
+        let rw0 = cw * scale + margin;
+        let rh0 = ch * scale + margin;
         let orientations = [(rw0, rh0, false), (rh0, rw0, true)];
         let mut best: Option<(f64, f64, f64, f64, bool)> = None;
+        let mut max_top = 1.0_f64;
         for &(pw, ph, rot) in &orientations {
-            if pw > 1.0 || ph > 1.0 {
+            if pw > 1.0 || ph > 1.0 || min_sky_y + ph > max_top {
+                if (rw0 - rh0).abs() <= 1e-12 {
+                    break;
+                }
                 continue;
             }
             let sky = &scratch.skyline;
             for i in 0..sky.len() {
-                let x = sky[i].0;
+                let (x, sx1_0, sy_0) = sky[i];
                 if x + pw > 1.0 {
                     break;
                 }
                 let x_end = x + pw;
                 let mut y = 0.0_f64;
-                let max_top = best.map_or(1.0, |(bt, ..)| (bt + 2e-12).min(1.0));
                 let mut pruned = false;
-                for &(sx0, sx1, sy) in &sky[i..] {
-                    if sx0 >= x_end - 1e-12 {
-                        break;
-                    }
-                    if sx1 > x + 1e-12 {
-                        y = y.max(sy);
+                if x < x_end - 1e-12 {
+                    if sx1_0 > x + 1e-12 {
+                        y = sy_0;
                         if y + ph > max_top {
-                            pruned = true;
+                            continue;
+                        }
+                    }
+                    for &(sx0, sx1, sy) in &sky[i + 1..] {
+                        if sx0 >= x_end - 1e-12 {
                             break;
+                        }
+                        if sx1 > x + 1e-12 {
+                            y = y.max(sy);
+                            if y + ph > max_top {
+                                pruned = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -1363,6 +1556,7 @@ fn pack_skyline_core(
                     };
                     if better {
                         best = Some((top, y, x, pw, rot));
+                        max_top = (top + 2e-12).min(1.0);
                     }
                 }
             }
@@ -1378,59 +1572,123 @@ fn pack_skyline_core(
         }
 
         let x_end = (x + pw).min(1.0);
-        scratch.next_sky.clear();
+        scratch.merged.clear();
+        let mut next_min_y = f64::INFINITY;
+        let mut sky_used_area = 0.0_f64;
         let mut inserted = false;
         for &(sx0, sx1, sy) in &scratch.skyline {
             if sx1 <= x + 1e-12 {
-                scratch.next_sky.push((sx0, sx1, sy));
+                push_sky_seg(
+                    &mut scratch.merged,
+                    &mut next_min_y,
+                    &mut sky_used_area,
+                    sx0,
+                    sx1,
+                    sy,
+                );
             } else if sx0 >= x_end - 1e-12 {
                 if !inserted {
-                    scratch.next_sky.push((x, x_end, top));
+                    push_sky_seg(
+                        &mut scratch.merged,
+                        &mut next_min_y,
+                        &mut sky_used_area,
+                        x,
+                        x_end,
+                        top,
+                    );
                     inserted = true;
                 }
-                scratch.next_sky.push((sx0, sx1, sy));
+                push_sky_seg(
+                    &mut scratch.merged,
+                    &mut next_min_y,
+                    &mut sky_used_area,
+                    sx0,
+                    sx1,
+                    sy,
+                );
             } else {
                 if sx0 < x - 1e-12 {
-                    scratch.next_sky.push((sx0, x, sy));
+                    push_sky_seg(
+                        &mut scratch.merged,
+                        &mut next_min_y,
+                        &mut sky_used_area,
+                        sx0,
+                        x,
+                        sy,
+                    );
                 }
                 if !inserted {
-                    scratch.next_sky.push((x, x_end, top));
+                    push_sky_seg(
+                        &mut scratch.merged,
+                        &mut next_min_y,
+                        &mut sky_used_area,
+                        x,
+                        x_end,
+                        top,
+                    );
                     inserted = true;
                 }
                 if sx1 > x_end + 1e-12 {
-                    scratch.next_sky.push((x_end, sx1, sy));
+                    push_sky_seg(
+                        &mut scratch.merged,
+                        &mut next_min_y,
+                        &mut sky_used_area,
+                        x_end,
+                        sx1,
+                        sy,
+                    );
                 }
             }
         }
         if !inserted {
-            scratch.next_sky.push((x, x_end, top));
+            push_sky_seg(
+                &mut scratch.merged,
+                &mut next_min_y,
+                &mut sky_used_area,
+                x,
+                x_end,
+                top,
+            );
         }
-        scratch.merged.clear();
-        for &seg in &scratch.next_sky {
-            if seg.1 - seg.0 <= 1e-12 {
-                continue;
-            }
-            if let Some(last) = scratch.merged.last_mut()
-                && (last.2 - seg.2).abs() <= 1e-12
-            {
-                last.1 = seg.1;
-            } else {
-                scratch.merged.push(seg);
+        // Mathematically impossible for remaining charts to fit if area under skyline +
+        // remaining padded chart areas exceeds tile area 1.0 (bit-exact bool early-out).
+        let rem_idx = ci + 1;
+        if rem_idx < n {
+            let rem_count = (n - rem_idx) as f64;
+            let rem_needed =
+                s_sq * suffix_area[rem_idx] + s_m * suffix_perim[rem_idx] + rem_count * m_sq;
+            if sky_used_area + rem_needed > area_eps {
+                return false;
             }
         }
+        min_sky_y = if next_min_y.is_finite() {
+            next_min_y
+        } else {
+            0.0
+        };
         std::mem::swap(&mut scratch.skyline, &mut scratch.merged);
     }
     true
 }
 
 fn pack_skyline(
-    charts: &[ProjectedChart],
+    chart_dims: &[(f64, f64)],
+    suffix_area: &[f64],
+    suffix_perim: &[f64],
     scale: f64,
     margin: f64,
     scratch: &mut SkylineScratch,
 ) -> Option<Vec<PackedPlacement>> {
-    let mut placements = Vec::with_capacity(charts.len());
-    if pack_skyline_core(charts, scale, margin, scratch, Some(&mut placements)) {
+    let mut placements = Vec::with_capacity(chart_dims.len());
+    if pack_skyline_core(
+        chart_dims,
+        suffix_area,
+        suffix_perim,
+        scale,
+        margin,
+        scratch,
+        Some(&mut placements),
+    ) {
         Some(placements)
     } else {
         None
@@ -1482,32 +1740,75 @@ fn count_uv_overlaps(tris: &[[[f64; 2]; 3]]) -> usize {
         0.0
     };
 
-    let mut cells: Vec<Vec<u32>> = vec![Vec::new(); grid_n * grid_n];
+    let num_cells = grid_n * grid_n;
+    let mut cell_counts = vec![0u32; num_cells];
+    let mut bounds_cache: Vec<(usize, usize, usize, usize, bool)> = Vec::with_capacity(n);
     let mut overflow: Vec<u32> = Vec::new();
+    for (i, ti) in uv_tris.iter().enumerate() {
+        let x0 = grid_coord_2d(ti.lo[0], gmin[0], inv_u, max_idx);
+        let x1 = grid_coord_2d(ti.hi[0], gmin[0], inv_u, max_idx).max(x0);
+        let y0 = grid_coord_2d(ti.lo[1], gmin[1], inv_v, max_idx);
+        let y1 = grid_coord_2d(ti.hi[1], gmin[1], inv_v, max_idx).max(y0);
+        let is_overflow = (x1 - x0 + 1) * (y1 - y0 + 1) > 64;
+        bounds_cache.push((x0, x1, y0, y1, is_overflow));
+        if is_overflow {
+            overflow.push(i as u32);
+        } else {
+            for gy in y0..=y1 {
+                let row = gy * grid_n;
+                for gx in x0..=x1 {
+                    cell_counts[row + gx] += 1;
+                }
+            }
+        }
+    }
+    let mut cell_offsets = vec![0u32; num_cells + 1];
+    let mut total_entries = 0u32;
+    for c in 0..num_cells {
+        cell_offsets[c] = total_entries;
+        total_entries += cell_counts[c];
+    }
+    cell_offsets[num_cells] = total_entries;
+    let mut cell_items = vec![0u32; total_entries as usize];
+    let mut cursor = cell_offsets[..num_cells].to_vec();
+    for (i, &(x0, x1, y0, y1, is_overflow)) in bounds_cache.iter().enumerate() {
+        if !is_overflow {
+            for gy in y0..=y1 {
+                let row = gy * grid_n;
+                for gx in x0..=x1 {
+                    let c = row + gx;
+                    cell_items[cursor[c] as usize] = i as u32;
+                    cursor[c] += 1;
+                }
+            }
+        }
+    }
+
     let mut seen: Vec<u32> = vec![0; n];
     let mut overlaps = 0usize;
 
     for i in 0..n {
         let ti = &uv_tris[i];
-        let x0 = grid_coord_2d(ti.lo[0], gmin[0], inv_u, max_idx);
-        let x1 = grid_coord_2d(ti.hi[0], gmin[0], inv_u, max_idx).max(x0);
-        let y0 = grid_coord_2d(ti.lo[1], gmin[1], inv_v, max_idx);
-        let y1 = grid_coord_2d(ti.hi[1], gmin[1], inv_v, max_idx).max(y0);
-        let cell_count = (x1 - x0 + 1) * (y1 - y0 + 1);
-        if cell_count > 64 {
+        let (x0, x1, y0, y1, is_overflow) = bounds_cache[i];
+        if is_overflow {
             for tj in uv_tris.iter().take(i) {
                 if uv_tris_overlap(tj, ti) {
                     overlaps += 1;
                 }
             }
-            overflow.push(i as u32);
         } else {
             let stamp = (i as u32) + 1;
             for gy in y0..=y1 {
                 let row = gy * grid_n;
                 for gx in x0..=x1 {
-                    for &ju in &cells[row + gx] {
+                    let c = row + gx;
+                    let start = cell_offsets[c] as usize;
+                    let end = cell_offsets[c + 1] as usize;
+                    for &ju in &cell_items[start..end] {
                         let j = ju as usize;
+                        if j >= i {
+                            break;
+                        }
                         if seen[j] == stamp {
                             continue;
                         }
@@ -1520,19 +1821,38 @@ fn count_uv_overlaps(tris: &[[[f64; 2]; 3]]) -> usize {
             }
             for &ju in &overflow {
                 let j = ju as usize;
+                if j >= i {
+                    break;
+                }
                 if uv_tris_overlap(&uv_tris[j], ti) {
                     overlaps += 1;
-                }
-            }
-            for gy in y0..=y1 {
-                let row = gy * grid_n;
-                for gx in x0..=x1 {
-                    cells[row + gx].push(i as u32);
                 }
             }
         }
     }
     overlaps
+}
+
+fn chart_aabbs_strictly_disjoint(aabbs: &[([f64; 2], [f64; 2])]) -> bool {
+    let n = aabbs.len();
+    if n < 2 {
+        return true;
+    }
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_unstable_by(|&a, &b| aabbs[a].0[0].total_cmp(&aabbs[b].0[0]).then(a.cmp(&b)));
+    for i in 0..n {
+        let (lo_a, hi_a) = aabbs[order[i]];
+        for &jb in &order[i + 1..] {
+            let (lo_b, hi_b) = aabbs[jb];
+            if lo_b[0] >= hi_a[0] {
+                break;
+            }
+            if !(hi_a[1] <= lo_b[1] || hi_b[1] <= lo_a[1]) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// Deterministic smart UV unwrap and skyline-shelf packing into `[0, 1]^2`.
@@ -1547,11 +1867,17 @@ pub fn smart_unwrap_and_pack(
     if faces.is_empty() {
         return Err(invalid("smart UV unwrap requires nonempty unique faces"));
     }
-    let mut sorted_faces = faces.to_vec();
-    sorted_faces.sort_unstable();
-    if sorted_faces.windows(2).any(|w| w[0] == w[1]) {
-        return Err(invalid("smart UV unwrap requires nonempty unique faces"));
-    }
+    let faces_are_sorted = faces.windows(2).all(|w| w[0] < w[1]);
+    let sorted_faces = if faces_are_sorted {
+        faces.to_vec()
+    } else {
+        let mut s = faces.to_vec();
+        s.sort_unstable();
+        if s.windows(2).any(|w| w[0] == w[1]) {
+            return Err(invalid("smart UV unwrap requires nonempty unique faces"));
+        }
+        s
+    };
     if !options.angle_limit_deg.is_finite() || !(1.0..=89.0).contains(&options.angle_limit_deg) {
         return Err(invalid("angle_limit_deg must be finite in 1..=89"));
     }
@@ -1569,60 +1895,145 @@ pub fn smart_unwrap_and_pack(
     }
 
     let face_count = sorted_faces.len();
+    let all_mesh_faces = face_count == mesh.faces.len();
     let face_idx_map = FaceIdxMap::new(&sorted_faces);
-    let mut geoms: Vec<FaceGeom> = (0..face_count).map(|_| FaceGeom::default()).collect();
-    let mut edge_face_pairs: Vec<([VertexId; 2], usize)> = Vec::with_capacity(face_count * 4);
+    let v_lookup = crate::fast_hash::VertexLookup::from_vertices(&mesh.vertices);
+    let v_pos_f32: Vec<[f32; 3]> = mesh.vertices.values().copied().collect();
+    let v_pos_f64: Vec<[f64; 3]> = v_pos_f32.iter().map(|p| p.map(f64::from)).collect();
 
-    for &fid in faces {
-        let f = mesh
-            .faces
-            .get(&fid)
-            .ok_or_else(|| invalid("unknown selected face"))?;
-        let idx = face_idx_map.get(fid).unwrap();
-        let tris = face_triangles(mesh, f)?;
+    let mut geoms: Vec<FaceGeom> = vec![FaceGeom::default(); face_count];
+    let mut face_corners: Vec<u32> = Vec::with_capacity(face_count * 3);
+    let mut face_tris: Vec<[usize; 3]> = Vec::with_capacity(face_count * 2);
+    let mut tri_world_areas: Vec<f64> = Vec::with_capacity(face_count * 2);
+    let mut hole_edges: Vec<[u32; 2]> = Vec::new();
+    let mut edge_face_pairs: Vec<(u64, u32)> = Vec::with_capacity(face_count * 4);
+
+    let mut process_face = |idx: usize, f: &PolyFace| -> Result<(), ModelError> {
+        let corner_start = face_corners.len() as u32;
+        let corner_len = f.vertices.len();
+        let mut centroid = [0.0_f64; 3];
+        for &v in &f.vertices {
+            let vi = v_lookup
+                .get(v)
+                .ok_or_else(|| invalid("missing face vertex"))?;
+            face_corners.push(vi);
+            let p = v_pos_f64[vi as usize];
+            centroid[0] += p[0];
+            centroid[1] += p[1];
+            centroid[2] += p[2];
+        }
+        let inv_v = 1.0 / corner_len as f64;
+        centroid[0] *= inv_v;
+        centroid[1] *= inv_v;
+        centroid[2] *= inv_v;
+
+        let tri_start = face_tris.len() as u32;
+        let cs = &face_corners[corner_start as usize..];
         let mut n_sum = [0.0_f64; 3];
         let mut area = 0.0_f64;
-        let mut tri_world_areas = Vec::with_capacity(tris.len());
-        for &t in &tris {
-            let p = t.map(|i| mesh.vertices[&f.vertices[i]]);
+        if f.quad_diagonal.is_none()
+            && f.hole_starts.is_empty()
+            && f.hole_names.is_empty()
+            && corner_len == 3
+        {
+            let p_raw = [
+                v_pos_f32[cs[0] as usize],
+                v_pos_f32[cs[1] as usize],
+                v_pos_f32[cs[2] as usize],
+            ];
+            let t = simple_tri_corners_from_pos(p_raw)?;
+            let p = [p_raw[t[0]], p_raw[t[1]], p_raw[t[2]]];
             let c = cross(sub(p[1], p[0]), sub(p[2], p[0]));
             let a = dot(c, c).sqrt() * 0.5;
             if !a.is_finite() || a <= 0.0 {
                 return Err(invalid("smart UV unwrap requires nondegenerate faces"));
             }
-            for k in 0..3 {
-                n_sum[k] += c[k];
-            }
-            area += a;
+            n_sum = c;
+            area = a;
+            face_tris.push(t);
             tri_world_areas.push(a);
+        } else {
+            let tris = face_triangles(mesh, f)?;
+            for t in tris {
+                let p = [
+                    v_pos_f32[cs[t[0]] as usize],
+                    v_pos_f32[cs[t[1]] as usize],
+                    v_pos_f32[cs[t[2]] as usize],
+                ];
+                let c = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+                let a = dot(c, c).sqrt() * 0.5;
+                if !a.is_finite() || a <= 0.0 {
+                    return Err(invalid("smart UV unwrap requires nondegenerate faces"));
+                }
+                n_sum[0] += c[0];
+                n_sum[1] += c[1];
+                n_sum[2] += c[2];
+                area += a;
+                face_tris.push(t);
+                tri_world_areas.push(a);
+            }
         }
         let n = unit(n_sum)?;
-        let mut centroid = [0.0_f64; 3];
-        for &v in &f.vertices {
-            let p = mesh.vertices[&v];
-            for k in 0..3 {
-                centroid[k] += f64::from(p[k]);
+        let tri_len = (face_tris.len() as u32 - tri_start) as u16;
+
+        let hole_edge_start = hole_edges.len() as u32;
+        let hole_edge_len = if f.hole_starts.is_empty() && f.hole_names.is_empty() {
+            if !(3..=64).contains(&corner_len) {
+                return Err(unsupported("each profile boundary requires 3..64 corners"));
             }
-        }
-        let inv_v = 1.0 / f.vertices.len() as f64;
-        for c in &mut centroid {
-            *c *= inv_v;
-        }
-        f.for_each_boundary_edge(|e| {
-            edge_face_pairs.push((key(e), idx));
-        })?;
+            for i in 0..corner_len {
+                let j = if i + 1 == corner_len { 0 } else { i + 1 };
+                edge_face_pairs.push((pack_edge_u32(cs[i], cs[j]), idx as u32));
+            }
+            0u16
+        } else {
+            f.for_each_boundary_edge(|[va, vb]| {
+                if let (Some(ia), Some(ib)) = (v_lookup.get(va), v_lookup.get(vb)) {
+                    hole_edges.push([ia, ib]);
+                    edge_face_pairs.push((pack_edge_u32(ia, ib), idx as u32));
+                }
+            })?;
+            (hole_edges.len() as u32 - hole_edge_start) as u16
+        };
+
         geoms[idx] = FaceGeom {
             normal: n,
             area,
             centroid,
-            tris,
-            tri_world_areas,
+            corner_start,
+            corner_len: corner_len as u16,
+            tri_start,
+            tri_len,
+            hole_edge_start,
+            hole_edge_len,
             material: f.material,
         };
+        Ok(())
+    };
+
+    if all_mesh_faces {
+        for (idx, (&fid, f)) in mesh.faces.iter().enumerate() {
+            if fid != sorted_faces[idx] {
+                return Err(invalid("unknown selected face"));
+            }
+            process_face(idx, f)?;
+        }
+    } else {
+        for &fid in faces {
+            let f = mesh
+                .faces
+                .get(&fid)
+                .ok_or_else(|| invalid("unknown selected face"))?;
+            let idx = face_idx_map.get(fid).unwrap();
+            process_face(idx, f)?;
+        }
     }
 
     edge_face_pairs.sort_unstable_by_key(|x| x.0);
-    let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); face_count];
+
+    // Build flat CSR adjacency list (sorted, deduplicated per face).
+    let mut adj_pairs: Vec<(u32, u32)> = Vec::with_capacity(edge_face_pairs.len() / 2 + 1);
+    let mut adj_deg = vec![0u32; face_count];
     {
         let mut i = 0usize;
         while i < edge_face_pairs.len() {
@@ -1635,17 +2046,48 @@ pub fn smart_unwrap_and_pack(
             if i - start == 2 {
                 let a = edge_face_pairs[start].1;
                 let b = edge_face_pairs[start + 1].1;
-                if a != b && geoms[a].material == geoms[b].material {
-                    adjacency[a].push(b);
-                    adjacency[b].push(a);
+                if a != b && geoms[a as usize].material == geoms[b as usize].material {
+                    adj_pairs.push((a, b));
+                    adj_deg[a as usize] += 1;
+                    adj_deg[b as usize] += 1;
                 }
             }
         }
     }
-    for nbs in &mut adjacency {
-        if nbs.len() > 1 {
-            nbs.sort_unstable();
-            nbs.dedup();
+    let mut adj_offsets = vec![0u32; face_count + 1];
+    let mut total_adj = 0u32;
+    for i in 0..face_count {
+        adj_offsets[i] = total_adj;
+        total_adj += adj_deg[i];
+    }
+    adj_offsets[face_count] = total_adj;
+    let mut adj_data = vec![0u32; total_adj as usize];
+    let mut adj_cursor = adj_offsets[..face_count].to_vec();
+    for (a, b) in adj_pairs {
+        let ca = adj_cursor[a as usize] as usize;
+        adj_data[ca] = b;
+        adj_cursor[a as usize] += 1;
+        let cb = adj_cursor[b as usize] as usize;
+        adj_data[cb] = a;
+        adj_cursor[b as usize] += 1;
+    }
+    let mut adj_lens = vec![0u32; face_count];
+    for i in 0..face_count {
+        let s = adj_offsets[i] as usize;
+        let e = adj_offsets[i + 1] as usize;
+        let slice = &mut adj_data[s..e];
+        if slice.len() > 1 {
+            slice.sort_unstable();
+            let mut w = 1usize;
+            for r in 1..slice.len() {
+                if slice[r] != slice[w - 1] {
+                    slice[w] = slice[r];
+                    w += 1;
+                }
+            }
+            adj_lens[i] = w as u32;
+        } else {
+            adj_lens[i] = slice.len() as u32;
         }
     }
 
@@ -1680,7 +2122,9 @@ pub fn smart_unwrap_and_pack(
             n_seed[1] * geoms[seed].area,
             n_seed[2] * geoms[seed].area,
         ];
-        for &nb in &adjacency[seed] {
+        let s_off = adj_offsets[seed] as usize;
+        for &nb_u32 in &adj_data[s_off..s_off + adj_lens[seed] as usize] {
+            let nb = nb_u32 as usize;
             if !assigned[nb] && !in_frontier[nb] {
                 in_frontier[nb] = true;
                 frontier.push(std::cmp::Reverse(nb));
@@ -1699,7 +2143,10 @@ pub fn smart_unwrap_and_pack(
             if dot_seed < cos_limit {
                 continue;
             }
-            let adjacent_ok = adjacency[cand].iter().any(|&nb| {
+            let c_off = adj_offsets[cand] as usize;
+            let c_nbs = &adj_data[c_off..c_off + adj_lens[cand] as usize];
+            let adjacent_ok = c_nbs.iter().any(|&nb_u32| {
+                let nb = nb_u32 as usize;
                 in_chart[nb] == chart_stamp && dot(geoms[nb].normal, cg.normal) >= cos_limit
             });
             if !adjacent_ok {
@@ -1734,7 +2181,8 @@ pub fn smart_unwrap_and_pack(
             chart_normals.push(cg.normal);
             min_dot_seed = min_dot_seed.min(dot_seed);
             n_sum = trial_sum;
-            for &nb in &adjacency[cand] {
+            for &nb_u32 in c_nbs {
+                let nb = nb_u32 as usize;
                 if !assigned[nb] && !in_frontier[nb] {
                     in_frontier[nb] = true;
                     frontier.push(std::cmp::Reverse(nb));
@@ -1744,9 +2192,70 @@ pub fn smart_unwrap_and_pack(
         raw_charts.push(chart_faces);
     }
 
+    let smart_geom = SmartMeshGeom {
+        v_pos_f32,
+        v_pos_f64,
+        geoms,
+        face_corners,
+        face_tris,
+        tri_world_areas,
+        hole_edges,
+    };
+
+    // Parallelize chart projection with dynamic index claiming so large early charts
+    // (from largest-area-first seed order) balance evenly across all worker threads.
+    let workers = std::thread::available_parallelism()
+        .map(usize::from)
+        .unwrap_or(1)
+        .clamp(1, 8);
     let mut charts: Vec<ProjectedChart> = Vec::with_capacity(raw_charts.len());
-    for raw in raw_charts {
-        project_chart_or_split(mesh, raw, &sorted_faces, &geoms, &mut charts)?;
+    if workers > 1 && raw_charts.len() >= 16 && face_count >= 256 {
+        let n_raw = raw_charts.len();
+        let active_workers = workers.min(n_raw);
+        let smart_ref = &smart_geom;
+        let sorted_ref = sorted_faces.as_slice();
+        let raw_slots: Vec<std::sync::Mutex<Option<Vec<usize>>>> = raw_charts
+            .into_iter()
+            .map(|v| std::sync::Mutex::new(Some(v)))
+            .collect();
+        let raw_slots_ref = raw_slots.as_slice();
+        type ChartProjectResult = Result<Vec<ProjectedChart>, ModelError>;
+        let out_slots: Vec<std::sync::Mutex<Option<ChartProjectResult>>> =
+            (0..n_raw).map(|_| std::sync::Mutex::new(None)).collect();
+        let out_slots_ref = out_slots.as_slice();
+        let next_idx = std::sync::atomic::AtomicUsize::new(0);
+        let next_idx_ref = &next_idx;
+
+        let run_worker = || loop {
+            let i = next_idx_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if i >= n_raw {
+                break;
+            }
+            let raw = raw_slots_ref[i]
+                .lock()
+                .expect("raw chart slot poisoned")
+                .take()
+                .unwrap();
+            let mut local = Vec::with_capacity(1);
+            let res =
+                project_chart_or_split(smart_ref, raw, sorted_ref, &mut local).map(|()| local);
+            *out_slots_ref[i].lock().expect("out chart slot poisoned") = Some(res);
+        };
+
+        std::thread::scope(|scope| {
+            for _ in 1..active_workers {
+                scope.spawn(run_worker);
+            }
+            run_worker();
+        });
+        for slot in out_slots {
+            let res = slot.into_inner().expect("out chart slot poisoned").unwrap();
+            charts.extend(res?);
+        }
+    } else {
+        for raw in raw_charts {
+            project_chart_or_split(&smart_geom, raw, &sorted_faces, &mut charts)?;
+        }
     }
 
     // Sort charts deterministically descending by height, then width, then first FaceId.
@@ -1757,16 +2266,25 @@ pub fn smart_unwrap_and_pack(
             .then(a.first_face.cmp(&b.first_face))
     });
 
+    let chart_dims: Vec<(f64, f64)> = charts.iter().map(|c| (c.width, c.height)).collect();
     let requested_margin = f64::from(options.margin);
-    let sum_bbox_area: f64 = charts.iter().map(|c| c.width * c.height).sum();
-    let max_any_dim: f64 = charts
-        .iter()
-        .map(|c| c.width.max(c.height))
-        .fold(0.0_f64, f64::max);
+    let mut suffix_area = vec![0.0_f64; chart_dims.len() + 1];
+    let mut suffix_perim = vec![0.0_f64; chart_dims.len() + 1];
+    let mut max_any_dim = 0.0_f64;
+    for i in (0..chart_dims.len()).rev() {
+        let (w, h) = chart_dims[i];
+        suffix_area[i] = suffix_area[i + 1] + w * h;
+        suffix_perim[i] = suffix_perim[i + 1] + (w + h);
+        max_any_dim = max_any_dim.max(w.max(h));
+    }
+    let sum_bbox_area = suffix_area[0];
+    let sum_perim = suffix_perim[0];
     if sum_bbox_area <= 0.0 || max_any_dim <= 0.0 || requested_margin >= 1.0 {
         return Err(invalid("degenerate UV charts or excessive margin"));
     }
 
+    let chart_count_f = chart_dims.len() as f64;
+    let area_eps = 1.0 + chart_count_f * 1e-8;
     let mut sky_scratch = SkylineScratch::default();
     let mut margin = requested_margin;
     let mut s_lo = 0.0_f64;
@@ -1778,7 +2296,7 @@ pub fn smart_unwrap_and_pack(
             // High-chart organic meshes can exceed 1x1 area at coarse default margins
             // (e.g. 0.02 across 1000+ islands); deterministically step down the gutter.
             margin = (margin * 0.5).max(1e-4);
-            let max_grid_margin = 0.35 / (charts.len() as f64).sqrt().max(1.0);
+            let max_grid_margin = 0.35 / chart_count_f.sqrt().max(1.0);
             if attempt == 1 && max_grid_margin < margin {
                 margin = max_grid_margin.max(1e-4);
             }
@@ -1789,10 +2307,25 @@ pub fn smart_unwrap_and_pack(
         if !s_hi.is_finite() || s_hi <= 0.0 {
             continue;
         }
+        let m_sq_area = chart_count_f * margin * margin;
         s_lo = 0.0;
         for _ in 0..32 {
             let mid = 0.5 * (s_lo + s_hi);
-            if pack_skyline_core(&charts, mid, margin, &mut sky_scratch, None) {
+            let padded_area = sum_bbox_area * mid * mid + sum_perim * mid * margin + m_sq_area;
+            let fits = if padded_area > area_eps {
+                false
+            } else {
+                pack_skyline_core(
+                    &chart_dims,
+                    &suffix_area,
+                    &suffix_perim,
+                    mid,
+                    margin,
+                    &mut sky_scratch,
+                    None,
+                )
+            };
+            if fits {
                 s_lo = mid;
             } else {
                 s_hi = mid;
@@ -1813,20 +2346,42 @@ pub fn smart_unwrap_and_pack(
         Some(td) => (f64::from(td) / f64::from(options.texture_size)).min(s_max),
         None => s_max,
     };
-    let placements = pack_skyline(&charts, packed_scale, margin, &mut sky_scratch)
-        .or_else(|| pack_skyline(&charts, s_lo, margin, &mut sky_scratch))
-        .ok_or_else(|| invalid("skyline UV packing failed at computed scale"))?;
+    let placements = pack_skyline(
+        &chart_dims,
+        &suffix_area,
+        &suffix_perim,
+        packed_scale,
+        margin,
+        &mut sky_scratch,
+    )
+    .or_else(|| {
+        pack_skyline(
+            &chart_dims,
+            &suffix_area,
+            &suffix_perim,
+            s_lo,
+            margin,
+            &mut sky_scratch,
+        )
+    })
+    .ok_or_else(|| invalid("skyline UV packing failed at computed scale"))?;
 
-    // Write packed corner_uvs.
+    // Write packed corner_uvs and record exact f32-rounded chart AABBs for overlap check.
     let mut chart_of: Vec<Option<usize>> = vec![None; face_count];
+    let mut chart_aabbs: Vec<([f64; 2], [f64; 2])> = Vec::with_capacity(charts.len());
+    let mut out_uvs_all: Vec<Vec<[f32; 2]>> = if all_mesh_faces {
+        vec![Vec::new(); face_count]
+    } else {
+        Vec::new()
+    };
     for (ci, (chart, place)) in charts.iter().zip(&placements).enumerate() {
-        for ((&fid, &fidx), src) in chart
-            .faces
-            .iter()
-            .zip(&chart.face_indices)
-            .zip(&chart.corner_uvs)
-        {
+        let mut clo = [f64::INFINITY; 2];
+        let mut chi = [f64::NEG_INFINITY; 2];
+        for (local_i, (&fid, &fidx)) in chart.faces.iter().zip(&chart.face_indices).enumerate() {
             chart_of[fidx] = Some(ci);
+            let s = chart.corner_offsets[local_i] as usize;
+            let e = chart.corner_offsets[local_i + 1] as usize;
+            let src = &chart.corner_uvs[s..e];
             let mut out_uv = Vec::with_capacity(src.len());
             for &[u, v] in src {
                 let (lu, lv) = if place.rotated {
@@ -1839,16 +2394,32 @@ pub fn smart_unwrap_and_pack(
                 if !fu.is_finite() || !fv.is_finite() {
                     return Err(invalid("nonfinite UV coordinate produced"));
                 }
+                let fu64 = f64::from(fu);
+                let fv64 = f64::from(fv);
+                clo[0] = clo[0].min(fu64);
+                clo[1] = clo[1].min(fv64);
+                chi[0] = chi[0].max(fu64);
+                chi[1] = chi[1].max(fv64);
                 out_uv.push([fu, fv]);
             }
-            mesh.faces.get_mut(&fid).unwrap().corner_uvs = out_uv;
+            if all_mesh_faces {
+                out_uvs_all[fidx] = out_uv;
+            } else {
+                mesh.faces.get_mut(&fid).unwrap().corner_uvs = out_uv;
+            }
+        }
+        chart_aabbs.push((clo, chi));
+    }
+    if all_mesh_faces {
+        for (f, uv) in mesh.faces.values_mut().zip(out_uvs_all) {
+            f.corner_uvs = uv;
         }
     }
 
     // Mark exact chart-boundary seams and clear interior seams.
-    let mut edge_seams: Vec<([VertexId; 2], bool)> =
-        Vec::with_capacity(edge_face_pairs.len() / 2 + 1);
-    if face_count == mesh.faces.len() {
+    let mut edge_seams =
+        crate::fast_hash::map_with_capacity::<u64, bool>(edge_face_pairs.len() / 2 + 1);
+    if all_mesh_faces {
         let mut i = 0usize;
         while i < edge_face_pairs.len() {
             let ek = edge_face_pairs[i].0;
@@ -1858,30 +2429,30 @@ pub fn smart_unwrap_and_pack(
                 i += 1;
             }
             let is_seam = if i - start == 2 {
-                let c0 = chart_of[edge_face_pairs[start].1];
-                let c1 = chart_of[edge_face_pairs[start + 1].1];
+                let c0 = chart_of[edge_face_pairs[start].1 as usize];
+                let c1 = chart_of[edge_face_pairs[start + 1].1 as usize];
                 c0.is_none() || c0 != c1
             } else {
                 true
             };
-            edge_seams.push((ek, is_seam));
+            edge_seams.insert(ek, is_seam);
         }
     } else {
-        let mut touched_edges: Vec<[VertexId; 2]> =
-            Vec::with_capacity(edge_face_pairs.len() / 2 + 1);
+        let mut touched_edges =
+            crate::fast_hash::set_with_capacity::<u64>(edge_face_pairs.len() / 2 + 1);
         for &(ek, _) in &edge_face_pairs {
-            if touched_edges.last() != Some(&ek) {
-                touched_edges.push(ek);
-            }
+            touched_edges.insert(ek);
         }
-        let mut incident_all: Vec<([VertexId; 2], Option<usize>)> =
+        let mut incident_all: Vec<(u64, Option<usize>)> =
             Vec::with_capacity(touched_edges.len() * 2);
         for (&fid, f) in &mesh.faces {
             let owner = face_idx_map.get(fid).and_then(|idx| chart_of[idx]);
-            f.for_each_boundary_edge(|e| {
-                let ek = key(e);
-                if touched_edges.binary_search(&ek).is_ok() {
-                    incident_all.push((ek, owner));
+            f.for_each_boundary_edge(|[va, vb]| {
+                if let (Some(ia), Some(ib)) = (v_lookup.get(va), v_lookup.get(vb)) {
+                    let ek = pack_edge_u32(ia, ib);
+                    if touched_edges.contains(&ek) {
+                        incident_all.push((ek, owner));
+                    }
                 }
             })?;
         }
@@ -1901,35 +2472,38 @@ pub fn smart_unwrap_and_pack(
             } else {
                 true
             };
-            edge_seams.push((ek, is_seam));
+            edge_seams.insert(ek, is_seam);
         }
     }
 
     let mut seam_edge_count = 0usize;
     for e in mesh.edges.values_mut() {
-        let ek = key(e.vertices);
-        if let Ok(pos) = edge_seams.binary_search_by_key(&ek, |x| x.0) {
-            let is_seam = edge_seams[pos].1;
-            e.seam = is_seam;
-            if is_seam {
-                seam_edge_count += 1;
+        if let (Some(ia), Some(ib)) = (v_lookup.get(e.vertices[0]), v_lookup.get(e.vertices[1])) {
+            let ek = pack_edge_u32(ia, ib);
+            if let Some(&is_seam) = edge_seams.get(&ek) {
+                e.seam = is_seam;
+                if is_seam {
+                    seam_edge_count += 1;
+                }
             }
         }
     }
 
     // Compute exact SmartUvReport directly from retained face triangulations & world areas.
     let tile = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    let mut uv_tris = Vec::<[[f64; 2]; 3]>::with_capacity(face_count * 2);
+    let charts_disjoint = faces_are_sorted && chart_aabbs_strictly_disjoint(&chart_aabbs);
+    let mut uv_tris = if charts_disjoint {
+        Vec::new()
+    } else {
+        Vec::<[[f64; 2]; 3]>::with_capacity(face_count * 2)
+    };
     let mut total_tile_area = 0.0_f64;
     let mut min_td = f64::INFINITY;
     let mut max_td = 0.0_f64;
     let mut out_of_tile_count = 0usize;
     let tex_f = f64::from(options.texture_size);
 
-    for &fid in faces {
-        let idx = face_idx_map.get(fid).unwrap();
-        let f = &mesh.faces[&fid];
-        let g = &geoms[idx];
+    let mut accum_face_metrics = |idx: usize, f: &PolyFace| {
         for &uv in &f.corner_uvs {
             if !uv[0].is_finite()
                 || !uv[1].is_finite()
@@ -1941,8 +2515,10 @@ pub fn smart_unwrap_and_pack(
                 out_of_tile_count += 1;
             }
         }
-        for (ti, &t) in g.tris.iter().enumerate() {
-            let w_area = g.tri_world_areas[ti];
+        let tris = smart_geom.tris(idx);
+        let areas = smart_geom.tri_areas(idx);
+        for (ti, &t) in tris.iter().enumerate() {
+            let w_area = areas[ti];
             let u = t.map(|i| f.corner_uvs[i].map(f64::from));
             let u_area = (turn2d(u[0], u[1], u[2]) * 0.5).abs();
             total_tile_area += tri_tile_area(u, u_area, &tile);
@@ -1951,11 +2527,41 @@ pub fn smart_unwrap_and_pack(
                 min_td = min_td.min(td);
                 max_td = max_td.max(td);
             }
-            uv_tris.push(u);
+            if !charts_disjoint {
+                uv_tris.push(u);
+            }
+        }
+    };
+
+    if all_mesh_faces && faces_are_sorted {
+        for (idx, f) in mesh.faces.values().enumerate() {
+            accum_face_metrics(idx, f);
+        }
+    } else {
+        for &fid in faces {
+            let idx = face_idx_map.get(fid).unwrap();
+            let f = &mesh.faces[&fid];
+            accum_face_metrics(idx, f);
         }
     }
 
-    let overlap_count = count_uv_overlaps(&uv_tris);
+    let overlap_count = if charts_disjoint {
+        let mut total_overlaps = 0usize;
+        let mut chart_tris: Vec<[[f64; 2]; 3]> = Vec::new();
+        for chart in &charts {
+            chart_tris.clear();
+            for (&fid, &fidx) in chart.faces.iter().zip(&chart.face_indices) {
+                let f = &mesh.faces[&fid];
+                for &t in smart_geom.tris(fidx) {
+                    chart_tris.push(t.map(|i| f.corner_uvs[i].map(f64::from)));
+                }
+            }
+            total_overlaps += count_uv_overlaps(&chart_tris);
+        }
+        total_overlaps
+    } else {
+        count_uv_overlaps(&uv_tris)
+    };
     let min_texel_density = if min_td.is_finite() {
         min_td as f32
     } else {

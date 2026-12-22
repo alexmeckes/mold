@@ -141,6 +141,7 @@ impl TexelHit {
 
 #[derive(Clone, Copy)]
 struct ProceduralTriData {
+    orig_ti: u32,
     p0: [f64; 3],
     p1: [f64; 3],
     p2: [f64; 3],
@@ -302,6 +303,7 @@ impl Bvh {
         idx
     }
 
+    #[inline]
     fn closest_hit(&self, origin: [f64; 3], dir: [f64; 3], t_min: f64, t_max: f64) -> Option<f64> {
         if self.nodes.is_empty() {
             return None;
@@ -311,21 +313,24 @@ impl Bvh {
             dir[1].abs() <= 1e-15,
             dir[2].abs() <= 1e-15,
         ];
-        let inv_dir = [
-            if par[0] { 0.0 } else { 1.0 / dir[0] },
-            if par[1] { 0.0 } else { 1.0 / dir[1] },
-            if par[2] { 0.0 } else { 1.0 / dir[2] },
-        ];
-        let neg = [inv_dir[0] < 0.0, inv_dir[1] < 0.0, inv_dir[2] < 0.0];
-        let any_par = par[0] || par[1] || par[2];
-
-        let root = &self.nodes[0];
-        let root_hit = if any_par {
-            aabb_hit_par(root.min, root.max, origin, inv_dir, par, neg, t_min, t_max)
+        if !(par[0] || par[1] || par[2]) {
+            self.closest_hit_fast(origin, dir, t_min, t_max)
         } else {
-            aabb_hit_fast(root.min, root.max, origin, inv_dir, neg, t_min, t_max)
-        };
-        root_hit?;
+            self.closest_hit_par(origin, dir, par, t_min, t_max)
+        }
+    }
+
+    fn closest_hit_fast(
+        &self,
+        origin: [f64; 3],
+        dir: [f64; 3],
+        t_min: f64,
+        t_max: f64,
+    ) -> Option<f64> {
+        let inv_dir = [1.0 / dir[0], 1.0 / dir[1], 1.0 / dir[2]];
+        let neg = [inv_dir[0] < 0.0, inv_dir[1] < 0.0, inv_dir[2] < 0.0];
+        let root = &self.nodes[0];
+        aabb_hit_fast(root.min, root.max, origin, inv_dir, neg, t_min, t_max)?;
 
         let mut best_t = t_max;
         let mut hit_any = false;
@@ -351,21 +356,100 @@ impl Bvh {
                 let r_idx = node.right_or_count;
                 let l_node = &self.nodes[l_idx as usize];
                 let r_node = &self.nodes[r_idx as usize];
-                let (l_hit, r_hit) = if any_par {
-                    (
-                        aabb_hit_par(
-                            l_node.min, l_node.max, origin, inv_dir, par, neg, t_min, best_t,
-                        ),
-                        aabb_hit_par(
-                            r_node.min, r_node.max, origin, inv_dir, par, neg, t_min, best_t,
-                        ),
-                    )
-                } else {
-                    (
-                        aabb_hit_fast(l_node.min, l_node.max, origin, inv_dir, neg, t_min, best_t),
-                        aabb_hit_fast(r_node.min, r_node.max, origin, inv_dir, neg, t_min, best_t),
-                    )
-                };
+                let l_hit =
+                    aabb_hit_fast(l_node.min, l_node.max, origin, inv_dir, neg, t_min, best_t);
+                let r_hit =
+                    aabb_hit_fast(r_node.min, r_node.max, origin, inv_dir, neg, t_min, best_t);
+                match (l_hit, r_hit) {
+                    (Some(lt), Some(rt)) => {
+                        if lt <= rt {
+                            if sp < stack.len() {
+                                stack[sp] = (r_idx, rt);
+                                sp += 1;
+                            }
+                            curr = l_idx;
+                            continue;
+                        } else {
+                            if sp < stack.len() {
+                                stack[sp] = (l_idx, lt);
+                                sp += 1;
+                            }
+                            curr = r_idx;
+                            continue;
+                        }
+                    }
+                    (Some(_), None) => {
+                        curr = l_idx;
+                        continue;
+                    }
+                    (None, Some(_)) => {
+                        curr = r_idx;
+                        continue;
+                    }
+                    (None, None) => {}
+                }
+            }
+            loop {
+                if sp == 0 {
+                    return hit_any.then_some(best_t);
+                }
+                sp -= 1;
+                let (next_idx, next_t) = stack[sp];
+                if next_t <= best_t {
+                    curr = next_idx;
+                    break;
+                }
+            }
+        }
+    }
+
+    fn closest_hit_par(
+        &self,
+        origin: [f64; 3],
+        dir: [f64; 3],
+        par: [bool; 3],
+        t_min: f64,
+        t_max: f64,
+    ) -> Option<f64> {
+        let inv_dir = [
+            if par[0] { 0.0 } else { 1.0 / dir[0] },
+            if par[1] { 0.0 } else { 1.0 / dir[1] },
+            if par[2] { 0.0 } else { 1.0 / dir[2] },
+        ];
+        let neg = [inv_dir[0] < 0.0, inv_dir[1] < 0.0, inv_dir[2] < 0.0];
+        let root = &self.nodes[0];
+        aabb_hit_par(root.min, root.max, origin, inv_dir, par, neg, t_min, t_max)?;
+
+        let mut best_t = t_max;
+        let mut hit_any = false;
+        let mut stack = [(0u32, 0.0_f64); 64];
+        let mut sp = 0usize;
+        let mut curr = 0u32;
+
+        loop {
+            let node = &self.nodes[curr as usize];
+            if node.is_leaf {
+                let start = node.left_or_first as usize;
+                let end = start + node.right_or_count as usize;
+                for tri in &self.tris[start..end] {
+                    if let Some((t, _, _)) = intersect_tri(tri, origin, dir, t_min, best_t)
+                        && (!hit_any || t < best_t)
+                    {
+                        best_t = t;
+                        hit_any = true;
+                    }
+                }
+            } else {
+                let l_idx = node.left_or_first;
+                let r_idx = node.right_or_count;
+                let l_node = &self.nodes[l_idx as usize];
+                let r_node = &self.nodes[r_idx as usize];
+                let l_hit = aabb_hit_par(
+                    l_node.min, l_node.max, origin, inv_dir, par, neg, t_min, best_t,
+                );
+                let r_hit = aabb_hit_par(
+                    r_node.min, r_node.max, origin, inv_dir, par, neg, t_min, best_t,
+                );
                 match (l_hit, r_hit) {
                     (Some(lt), Some(rt)) => {
                         if lt <= rt {
@@ -441,23 +525,29 @@ impl Bvh {
         root_hit?;
 
         let mut best_t = t_max;
+        let mut best_tri_pos = usize::MAX;
         let mut best_hit: Option<BvhHit> = None;
         let mut stack = [(0u32, 0.0_f64); 64];
         let mut sp = 0usize;
         let mut curr = 0u32;
 
-        // Preserve left-before-right DFS visitation order so exact equal-t shared-edge
-        // hits tie-break identically to the unpruned traversal.
+        // Near-child-first pruning with exact left-before-right DFS tie-breaking via `tri_pos`:
+        // since left-before-right DFS visits `self.tris` in strictly increasing index order,
+        // breaking exact `t == best_t` ties by smaller `tri_pos` is bit-exact identical.
         loop {
             let node = &self.nodes[curr as usize];
             if node.is_leaf {
                 let start = node.left_or_first as usize;
                 let end = start + node.right_or_count as usize;
-                for tri in &self.tris[start..end] {
+                for (offset, tri) in self.tris[start..end].iter().enumerate() {
+                    let tri_pos = start + offset;
                     if let Some((t, u, v)) = intersect_tri(tri, origin, dir, t_min, best_t)
-                        && (best_hit.is_none() || t < best_t)
+                        && (best_hit.is_none()
+                            || t < best_t
+                            || (t == best_t && tri_pos < best_tri_pos))
                     {
                         best_t = t;
+                        best_tri_pos = tri_pos;
                         best_hit = Some(BvhHit {
                             t,
                             u,
@@ -487,13 +577,22 @@ impl Bvh {
                     )
                 };
                 match (l_hit, r_hit) {
-                    (Some(_), Some(rt)) => {
-                        if sp < stack.len() {
-                            stack[sp] = (r_idx, rt);
-                            sp += 1;
+                    (Some(lt), Some(rt)) => {
+                        if lt <= rt {
+                            if sp < stack.len() {
+                                stack[sp] = (r_idx, rt);
+                                sp += 1;
+                            }
+                            curr = l_idx;
+                            continue;
+                        } else {
+                            if sp < stack.len() {
+                                stack[sp] = (l_idx, lt);
+                                sp += 1;
+                            }
+                            curr = r_idx;
+                            continue;
                         }
-                        curr = l_idx;
-                        continue;
                     }
                     (Some(_), None) => {
                         curr = l_idx;
@@ -1121,21 +1220,34 @@ fn encode_baked_pngs(
         + usize::from(norm_buf.is_some());
     if workers > 1 && enabled > 1 {
         std::thread::scope(|scope| {
-            let h_curv = curv_buf.map(|buf| scope.spawn(move || encode_rgb_png(resolution, buf)));
-            let h_norm = norm_buf.map(|buf| scope.spawn(move || encode_rgb_png(resolution, buf)));
-            let ao_png = match ao_buf {
-                Some(buf) => Some(encode_rgb_png(resolution, buf)?),
-                None => None,
-            };
-            let curvature_png = match h_curv {
-                Some(h) => Some(h.join().expect("curvature PNG encoder panicked")?),
-                None => None,
-            };
-            let normal_png = match h_norm {
-                Some(h) => Some(h.join().expect("normal PNG encoder panicked")?),
-                None => None,
-            };
-            Ok((ao_png, curvature_png, normal_png))
+            if let Some(ao) = ao_buf {
+                let h_curv =
+                    curv_buf.map(|buf| scope.spawn(move || encode_rgb_png(resolution, buf)));
+                let h_norm =
+                    norm_buf.map(|buf| scope.spawn(move || encode_rgb_png(resolution, buf)));
+                let ao_png = Some(encode_rgb_png(resolution, ao)?);
+                let curvature_png = match h_curv {
+                    Some(h) => Some(h.join().expect("curvature PNG encoder panicked")?),
+                    None => None,
+                };
+                let normal_png = match h_norm {
+                    Some(h) => Some(h.join().expect("normal PNG encoder panicked")?),
+                    None => None,
+                };
+                Ok((ao_png, curvature_png, normal_png))
+            } else {
+                let h_norm =
+                    norm_buf.map(|buf| scope.spawn(move || encode_rgb_png(resolution, buf)));
+                let curvature_png = match curv_buf {
+                    Some(buf) => Some(encode_rgb_png(resolution, buf)?),
+                    None => None,
+                };
+                let normal_png = match h_norm {
+                    Some(h) => Some(h.join().expect("normal PNG encoder panicked")?),
+                    None => None,
+                };
+                Ok((None, curvature_png, normal_png))
+            }
         })
     } else {
         let ao_png = match ao_buf {
@@ -1227,6 +1339,57 @@ fn build_mesh_bvh(triangulation: &Triangulation) -> Bvh {
     Bvh::build(bvh_tris)
 }
 
+fn shade_procedural_normal_chunk(
+    tri_data: &[ProceduralTriData],
+    tangents: &[[[f32; 4]; 3]],
+    hits: &[TexelHit],
+    norm_buf: &mut [u8],
+) {
+    for (idx, &hit) in hits.iter().enumerate() {
+        let off = idx * 3;
+        if hit.tri == u32::MAX {
+            norm_buf[off] = 128;
+            norm_buf[off + 1] = 128;
+            norm_buf[off + 2] = 255;
+            continue;
+        }
+        let td = &tri_data[hit.tri as usize];
+        let (b0, b1, b2) = (hit.b0, hit.b1, hit.b2);
+        let tri_tan = &tangents[td.orig_ti as usize];
+        let tan0 = tri_tan[0].map(f64::from);
+        let tan1 = tri_tan[1].map(f64::from);
+        let tan2 = tri_tan[2].map(f64::from);
+        let n_s = normalize64([
+            b0 * td.ns0[0] + b1 * td.ns1[0] + b2 * td.ns2[0],
+            b0 * td.ns0[1] + b1 * td.ns1[1] + b2 * td.ns2[1],
+            b0 * td.ns0[2] + b1 * td.ns1[2] + b2 * td.ns2[2],
+        ])
+        .unwrap_or(td.n_g);
+        let t_raw = [
+            b0 * tan0[0] + b1 * tan1[0] + b2 * tan2[0],
+            b0 * tan0[1] + b1 * tan1[1] + b2 * tan2[1],
+            b0 * tan0[2] + b1 * tan1[2] + b2 * tan2[2],
+        ];
+        let sign_raw = b0 * tan0[3] + b1 * tan1[3] + b2 * tan2[3];
+        let sign = if sign_raw < 0.0 { -1.0 } else { 1.0 };
+        let proj = dot(t_raw, td.n_g);
+        let t_orth = [
+            t_raw[0] - td.n_g[0] * proj,
+            t_raw[1] - td.n_g[1] * proj,
+            t_raw[2] - td.n_g[2] * proj,
+        ];
+        let t_vec = normalize64(t_orth).unwrap_or(td.basis_u);
+        let b_vec = scale64(cross(td.n_g, t_vec), sign);
+        let tx = dot(n_s, t_vec);
+        let ty = dot(n_s, b_vec);
+        let tz = dot(n_s, td.n_g).max(0.0);
+        let ts_n = normalize64([tx, ty, tz]).unwrap_or([0.0, 0.0, 1.0]);
+        norm_buf[off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
+        norm_buf[off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
+        norm_buf[off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
+    }
+}
+
 /// Bake deterministic procedural ambient occlusion, curvature, and tangent-space
 /// normal maps in UV0 space as RGB 8-bit PNG byte buffers.
 pub fn bake_procedural_maps(
@@ -1261,155 +1424,13 @@ fn bake_procedural_maps_with_workers(
     let ray_eps = 1e-4 * bbox_diag.max(1e-3);
 
     let workers = workers.clamp(1, 16);
-    let (tangents, bvh, vertex_curvatures) = if workers > 1 {
-        std::thread::scope(|scope| {
-            let h_tan = options.bake_normal.then(|| {
-                scope.spawn(|| tangents_for_triangulation(&triangulation, &corner_normals))
-            });
-            let h_curv = options
-                .bake_curvature
-                .then(|| scope.spawn(|| compute_vertex_curvatures(mesh, &triangulation)));
-            let bvh = options.bake_ao.then(|| build_mesh_bvh(&triangulation));
-            let tangents = match h_tan {
-                Some(h) => h.join().expect("tangent worker panicked")?,
-                None => Vec::new(),
-            };
-            let curv = match h_curv {
-                Some(h) => h.join().expect("curvature worker panicked")?,
-                None => Vec::new(),
-            };
-            Ok::<_, ModelError>((tangents, bvh, curv))
-        })?
-    } else {
-        let tangents = if options.bake_normal {
-            tangents_for_triangulation(&triangulation, &corner_normals)?
-        } else {
-            Vec::new()
-        };
-        let bvh = options.bake_ao.then(|| build_mesh_bvh(&triangulation));
-        let curv = if options.bake_curvature {
-            compute_vertex_curvatures(mesh, &triangulation)?
-        } else {
-            Vec::new()
-        };
-        (tangents, bvh, curv)
-    };
-    if options.bake_normal && tangents.len() != tri_count {
-        return Err(invalid("bake triangulation/attribute count mismatch"));
-    }
-
-    let hemi_dirs = if options.bake_ao {
-        cosine_hemisphere_samples(options.ao_samples)
-    } else {
-        Vec::new()
-    };
+    let defer_normal = options.bake_normal && options.bake_ao && workers > 1 && tri_count >= 64;
 
     let res = options.resolution as usize;
     let res_f = f64::from(options.resolution);
     let total_texels = res * res;
-    let rows_per_worker = res.div_ceil(workers);
-    let band_count = res.div_ceil(rows_per_worker);
-
-    let texel_coords: Vec<f64> = (0..res).map(|i| (i as f64 + 0.5) / res_f).collect();
-    let res_i = res as i64;
-    let mut raster_tris = Vec::with_capacity(tri_count);
-    let mut tri_data = Vec::with_capacity(tri_count);
-    let mut band_bins: Vec<Vec<u32>> = vec![Vec::new(); band_count];
-
-    for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
-        let idx0 = tri[0] as usize;
-        let idx1 = tri[1] as usize;
-        let idx2 = tri[2] as usize;
-        let p0 = triangulation.mesh.positions[idx0].map(f64::from);
-        let p1 = triangulation.mesh.positions[idx1].map(f64::from);
-        let p2 = triangulation.mesh.positions[idx2].map(f64::from);
-        let Some(n_g) = normalize64(cross(sub64(p1, p0), sub64(p2, p0))) else {
-            continue;
-        };
-
-        let uv = triangulation.mesh.corner_uvs[ti];
-        let uv0 = [f64::from(uv[0][0]), f64::from(uv[0][1])];
-        let uv1 = [f64::from(uv[1][0]), f64::from(uv[1][1])];
-        let uv2 = [f64::from(uv[2][0]), f64::from(uv[2][1])];
-
-        let du1 = uv1[0] - uv0[0];
-        let dv1 = uv1[1] - uv0[1];
-        let du2 = uv2[0] - uv0[0];
-        let dv2 = uv2[1] - uv0[1];
-        let denom = du1 * dv2 - dv1 * du2;
-        if denom.abs() <= 1e-14 {
-            continue;
-        }
-        let inv_denom = 1.0 / denom;
-
-        let min_u = uv0[0].min(uv1[0]).min(uv2[0]);
-        let max_u = uv0[0].max(uv1[0]).max(uv2[0]);
-        let min_v = uv0[1].min(uv1[1]).min(uv2[1]);
-        let max_v = uv0[1].max(uv1[1]).max(uv2[1]);
-        if max_u < 0.0 || min_u > 1.0 || max_v < 0.0 || min_v > 1.0 {
-            continue;
-        }
-
-        let x_min = ((min_u * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
-        let x_max = ((max_u * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
-        let y_min = ((min_v * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
-        let y_max = ((max_v * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
-
-        let (basis_u, basis_v) = orthonormal_basis(n_g);
-        let k = if options.bake_curvature {
-            [
-                vertex_curvatures[idx0],
-                vertex_curvatures[idx1],
-                vertex_curvatures[idx2],
-            ]
-        } else {
-            [0.0, 0.0, 0.0]
-        };
-        let (tan0, tan1, tan2) = if options.bake_normal {
-            (
-                tangents[ti][0].map(f64::from),
-                tangents[ti][1].map(f64::from),
-                tangents[ti][2].map(f64::from),
-            )
-        } else {
-            ([0.0; 4], [0.0; 4], [0.0; 4])
-        };
-
-        let slot = raster_tris.len() as u32;
-        raster_tris.push(RasterTri {
-            uv0,
-            du1,
-            dv1,
-            du2,
-            dv2,
-            inv_denom,
-            x_min,
-            x_max,
-            y_min,
-            y_max,
-        });
-        tri_data.push(ProceduralTriData {
-            p0,
-            p1,
-            p2,
-            n_g,
-            basis_u,
-            basis_v,
-            ns0: corner_normals[ti][0].map(f64::from),
-            ns1: corner_normals[ti][1].map(f64::from),
-            ns2: corner_normals[ti][2].map(f64::from),
-            tan0,
-            tan1,
-            tan2,
-            k,
-        });
-
-        let band_lo = y_min / rows_per_worker;
-        let band_hi = y_max / rows_per_worker;
-        for bin in &mut band_bins[band_lo..=band_hi] {
-            bin.push(slot);
-        }
-    }
+    let rows_per_band = if workers <= 1 { res } else { 4usize };
+    let band_count = res.div_ceil(rows_per_band);
 
     let mut filled = vec![false; total_texels];
     let mut ao_buf = options.bake_ao.then(|| vec![0u8; total_texels * 3]);
@@ -1417,239 +1438,527 @@ fn bake_procedural_maps_with_workers(
     let mut norm_buf = options.bake_normal.then(|| vec![0u8; total_texels * 3]);
     let mut row_ao_sums = vec![0.0_f64; res];
     let mut band_texel_counts = vec![0usize; band_count];
+    let mut deferred_hits = if defer_normal {
+        vec![TexelHit::EMPTY; total_texels]
+    } else {
+        Vec::new()
+    };
 
-    // Fused multi-core Pass 1 (deterministic UV rasterization per band) + Pass 2 (shading).
-    let bvh_ref = bvh.as_ref();
-    let hemi_dirs = hemi_dirs.as_slice();
-    let raster_tris = raster_tris.as_slice();
-    let tri_data = tri_data.as_slice();
-    let texel_coords = texel_coords.as_slice();
-    let row_texels = rows_per_worker * res;
-    let row_bytes = row_texels * 3;
-    let shade_any = options.bake_ao || options.bake_curvature || options.bake_normal;
+    // When both AO and normal baking are enabled on multi-core machines, run single-threaded
+    // MikkTSpace tangent generation concurrently with BVH build + UV rasterization + AO raycasting,
+    // then shade the normal buffer in parallel (~0.15 ms) once tangents finish!
+    let (tri_data, deferred_tangents) = std::thread::scope(|outer_scope| {
+        let h_deferred_tan = defer_normal.then(|| {
+            outer_scope.spawn(|| tangents_for_triangulation(&triangulation, &corner_normals))
+        });
 
-    #[allow(clippy::too_many_arguments)]
-    let process_band = |y_start: usize,
-                        band_tris: &[u32],
-                        filled_slice: &mut [bool],
-                        row_ao_chunk: &mut [f64],
-                        mut ao_slice: Option<&mut [u8]>,
-                        mut curv_slice: Option<&mut [u8]>,
-                        mut norm_slice: Option<&mut [u8]>|
-     -> usize {
-        let band_rows = row_ao_chunk.len();
-        let y_end = y_start + band_rows;
-        let mut band_hits = if shade_any {
-            vec![TexelHit::EMPTY; band_rows * res]
+        let (tangents, bvh, vertex_curvatures) = if defer_normal {
+            let (bvh, curv) = if options.bake_curvature {
+                std::thread::scope(|s| {
+                    let hc = s.spawn(|| compute_vertex_curvatures(mesh, &triangulation));
+                    let bvh = Some(build_mesh_bvh(&triangulation));
+                    let curv = hc.join().expect("curvature worker panicked")?;
+                    Ok::<_, ModelError>((bvh, curv))
+                })?
+            } else {
+                (Some(build_mesh_bvh(&triangulation)), Vec::new())
+            };
+            (Vec::new(), bvh, curv)
+        } else {
+            let prep_tasks = usize::from(options.bake_normal)
+                + usize::from(options.bake_curvature)
+                + usize::from(options.bake_ao);
+            if workers > 1 && prep_tasks > 1 && tri_count >= 64 {
+                std::thread::scope(|scope| {
+                    let h_tan = options.bake_normal.then(|| {
+                        scope.spawn(|| tangents_for_triangulation(&triangulation, &corner_normals))
+                    });
+                    let h_curv = options
+                        .bake_curvature
+                        .then(|| scope.spawn(|| compute_vertex_curvatures(mesh, &triangulation)));
+                    let bvh = options.bake_ao.then(|| build_mesh_bvh(&triangulation));
+                    let tangents = match h_tan {
+                        Some(h) => h.join().expect("tangent worker panicked")?,
+                        None => Vec::new(),
+                    };
+                    let curv = match h_curv {
+                        Some(h) => h.join().expect("curvature worker panicked")?,
+                        None => Vec::new(),
+                    };
+                    Ok::<_, ModelError>((tangents, bvh, curv))
+                })?
+            } else {
+                let tangents = if options.bake_normal {
+                    tangents_for_triangulation(&triangulation, &corner_normals)?
+                } else {
+                    Vec::new()
+                };
+                let bvh = options.bake_ao.then(|| build_mesh_bvh(&triangulation));
+                let curv = if options.bake_curvature {
+                    compute_vertex_curvatures(mesh, &triangulation)?
+                } else {
+                    Vec::new()
+                };
+                (tangents, bvh, curv)
+            }
+        };
+        if options.bake_normal && !defer_normal && tangents.len() != tri_count {
+            return Err(invalid("bake triangulation/attribute count mismatch"));
+        }
+
+        let hemi_dirs = if options.bake_ao {
+            cosine_hemisphere_samples(options.ao_samples)
         } else {
             Vec::new()
         };
-        let mut band_rasterized = 0usize;
 
-        for &slot in band_tris {
-            let rt = &raster_tris[slot as usize];
-            let y_lo = rt.y_min.max(y_start);
-            let y_hi = rt.y_max.min(y_end - 1);
-            for y in y_lo..=y_hi {
-                let pv = texel_coords[y];
-                let dv = pv - rt.uv0[1];
-                let dv_du2 = dv * rt.du2;
-                let du1_dv = rt.du1 * dv;
-                let local_row = (y - y_start) * res;
-                for (x, &pu) in texel_coords
-                    .iter()
-                    .enumerate()
-                    .take(rt.x_max + 1)
-                    .skip(rt.x_min)
-                {
-                    let local_idx = local_row + x;
-                    if filled_slice[local_idx] {
-                        continue;
-                    }
-                    let du = pu - rt.uv0[0];
-                    let w1 = (du * rt.dv2 - dv_du2) * rt.inv_denom;
-                    let w2 = (du1_dv - rt.dv1 * du) * rt.inv_denom;
-                    let w0 = 1.0 - w1 - w2;
-                    if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
-                        continue;
-                    }
-                    let c0 = w0.max(0.0);
-                    let c1 = w1.max(0.0);
-                    let c2 = w2.max(0.0);
-                    let w_sum = c0 + c1 + c2;
-                    let (b0, b1, b2) = if w_sum > 0.0 {
-                        (c0 / w_sum, c1 / w_sum, c2 / w_sum)
-                    } else {
-                        (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
-                    };
-                    filled_slice[local_idx] = true;
-                    band_rasterized += 1;
-                    if shade_any {
-                        band_hits[local_idx] = TexelHit {
-                            tri: slot,
-                            b0,
-                            b1,
-                            b2,
-                        };
-                    }
-                }
+        let texel_coords: Vec<f64> = (0..res).map(|i| (i as f64 + 0.5) / res_f).collect();
+        let res_i = res as i64;
+        let mut raster_tris = Vec::with_capacity(tri_count);
+        let mut tri_data = Vec::with_capacity(tri_count);
+        let mut band_bins: Vec<Vec<u32>> = vec![Vec::new(); band_count];
+        let need_basis = options.bake_ao || options.bake_normal;
+
+        for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
+            let idx0 = tri[0] as usize;
+            let idx1 = tri[1] as usize;
+            let idx2 = tri[2] as usize;
+            let p0 = triangulation.mesh.positions[idx0].map(f64::from);
+            let p1 = triangulation.mesh.positions[idx1].map(f64::from);
+            let p2 = triangulation.mesh.positions[idx2].map(f64::from);
+            let Some(n_g) = normalize64(cross(sub64(p1, p0), sub64(p2, p0))) else {
+                continue;
+            };
+
+            let uv = triangulation.mesh.corner_uvs[ti];
+            let uv0 = [f64::from(uv[0][0]), f64::from(uv[0][1])];
+            let uv1 = [f64::from(uv[1][0]), f64::from(uv[1][1])];
+            let uv2 = [f64::from(uv[2][0]), f64::from(uv[2][1])];
+
+            let du1 = uv1[0] - uv0[0];
+            let dv1 = uv1[1] - uv0[1];
+            let du2 = uv2[0] - uv0[0];
+            let dv2 = uv2[1] - uv0[1];
+            let denom = du1 * dv2 - dv1 * du2;
+            if denom.abs() <= 1e-14 {
+                continue;
+            }
+            let inv_denom = 1.0 / denom;
+
+            let min_u = uv0[0].min(uv1[0]).min(uv2[0]);
+            let max_u = uv0[0].max(uv1[0]).max(uv2[0]);
+            let min_v = uv0[1].min(uv1[1]).min(uv2[1]);
+            let max_v = uv0[1].max(uv1[1]).max(uv2[1]);
+            if max_u < 0.0 || min_u > 1.0 || max_v < 0.0 || min_v > 1.0 {
+                continue;
+            }
+
+            let x_min = ((min_u * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+            let x_max = ((max_u * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+            let y_min = ((min_v * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+            let y_max = ((max_v * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+
+            let (basis_u, basis_v) = if need_basis {
+                orthonormal_basis(n_g)
+            } else {
+                ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+            };
+            let k = if options.bake_curvature {
+                [
+                    vertex_curvatures[idx0],
+                    vertex_curvatures[idx1],
+                    vertex_curvatures[idx2],
+                ]
+            } else {
+                [0.0, 0.0, 0.0]
+            };
+            let (tan0, tan1, tan2) = if options.bake_normal && !defer_normal {
+                (
+                    tangents[ti][0].map(f64::from),
+                    tangents[ti][1].map(f64::from),
+                    tangents[ti][2].map(f64::from),
+                )
+            } else {
+                ([0.0; 4], [0.0; 4], [0.0; 4])
+            };
+
+            let slot = raster_tris.len() as u32;
+            raster_tris.push(RasterTri {
+                uv0,
+                du1,
+                dv1,
+                du2,
+                dv2,
+                inv_denom,
+                x_min,
+                x_max,
+                y_min,
+                y_max,
+            });
+            tri_data.push(ProceduralTriData {
+                orig_ti: ti as u32,
+                p0,
+                p1,
+                p2,
+                n_g,
+                basis_u,
+                basis_v,
+                ns0: corner_normals[ti][0].map(f64::from),
+                ns1: corner_normals[ti][1].map(f64::from),
+                ns2: corner_normals[ti][2].map(f64::from),
+                tan0,
+                tan1,
+                tan2,
+                k,
+            });
+
+            let band_lo = y_min / rows_per_band;
+            let band_hi = y_max / rows_per_band;
+            for bin in &mut band_bins[band_lo..=band_hi] {
+                bin.push(slot);
             }
         }
 
-        if !shade_any {
-            return band_rasterized;
-        }
+        // Fused multi-core Pass 1 (deterministic UV rasterization per band) + Pass 2 (shading)
+        // with dynamic work-stealing over L1-resident 4-row bands.
+        let bvh_ref = bvh.as_ref();
+        let hemi_dirs = hemi_dirs.as_slice();
+        let raster_tris = raster_tris.as_slice();
+        let tri_data_ref = tri_data.as_slice();
+        let texel_coords = texel_coords.as_slice();
+        let row_texels = rows_per_band * res;
+        let row_bytes = row_texels * 3;
+        let shade_any = options.bake_ao || options.bake_curvature || options.bake_normal;
 
-        for (local_y, row_ao_slot) in row_ao_chunk.iter_mut().enumerate() {
-            let y = y_start + local_y;
-            let local_row = local_y * res;
-            let mut row_ao_sum = 0.0_f64;
+        #[allow(clippy::too_many_arguments)]
+        let process_band = |y_start: usize,
+                            band_tris: &[u32],
+                            filled_slice: &mut [bool],
+                            row_ao_chunk: &mut [f64],
+                            mut ao_slice: Option<&mut [u8]>,
+                            mut curv_slice: Option<&mut [u8]>,
+                            mut norm_slice: Option<&mut [u8]>,
+                            mut out_hits: Option<&mut [TexelHit]>,
+                            scratch_hits: &mut Vec<TexelHit>|
+         -> usize {
+            let band_rows = row_ao_chunk.len();
+            let y_end = y_start + band_rows;
+            let needed_hits = band_rows * res;
+            let hits_slice: &mut [TexelHit] = if let Some(h) = out_hits.as_deref_mut() {
+                h
+            } else if shade_any {
+                scratch_hits.clear();
+                scratch_hits.resize(needed_hits, TexelHit::EMPTY);
+                scratch_hits.as_mut_slice()
+            } else {
+                &mut []
+            };
+            let mut band_rasterized = 0usize;
 
-            for x in 0..res {
-                let local_idx = local_row + x;
-                let local_off = local_idx * 3;
-                let hit = band_hits[local_idx];
-                if hit.tri == u32::MAX {
-                    if let Some(buf) = ao_slice.as_deref_mut() {
-                        buf[local_off] = 255;
-                        buf[local_off + 1] = 255;
-                        buf[local_off + 2] = 255;
-                    }
-                    if let Some(buf) = curv_slice.as_deref_mut() {
-                        buf[local_off] = 128;
-                        buf[local_off + 1] = 128;
-                        buf[local_off + 2] = 128;
-                    }
-                    if let Some(buf) = norm_slice.as_deref_mut() {
-                        buf[local_off] = 128;
-                        buf[local_off + 1] = 128;
-                        buf[local_off + 2] = 255;
-                    }
-                    continue;
-                }
-                let td = &tri_data[hit.tri as usize];
-                let (b0, b1, b2) = (hit.b0, hit.b1, hit.b2);
-
-                if let (Some(bvh_ref), Some(buf)) = (bvh_ref, ao_slice.as_deref_mut()) {
-                    let pos = [
-                        b0 * td.p0[0] + b1 * td.p1[0] + b2 * td.p2[0],
-                        b0 * td.p0[1] + b1 * td.p1[1] + b2 * td.p2[1],
-                        b0 * td.p0[2] + b1 * td.p1[2] + b2 * td.p2[2],
-                    ];
-                    let origin = add64(pos, scale64(td.n_g, ray_eps));
-                    let (sin_a, cos_a) = texel_angle(x as u32, y as u32).sin_cos();
-                    let u_rot = [
-                        td.basis_u[0] * cos_a + td.basis_v[0] * sin_a,
-                        td.basis_u[1] * cos_a + td.basis_v[1] * sin_a,
-                        td.basis_u[2] * cos_a + td.basis_v[2] * sin_a,
-                    ];
-                    let v_rot = [
-                        -td.basis_u[0] * sin_a + td.basis_v[0] * cos_a,
-                        -td.basis_u[1] * sin_a + td.basis_v[1] * cos_a,
-                        -td.basis_u[2] * sin_a + td.basis_v[2] * cos_a,
-                    ];
-                    let mut vis_sum = 0.0_f64;
-                    for &[lx, ly, lz] in hemi_dirs {
-                        let dir = [
-                            u_rot[0] * lx + v_rot[0] * ly + td.n_g[0] * lz,
-                            u_rot[1] * lx + v_rot[1] * ly + td.n_g[1] * lz,
-                            u_rot[2] * lx + v_rot[2] * ly + td.n_g[2] * lz,
-                        ];
-                        if let Some(hit_t) = bvh_ref.closest_hit(origin, dir, 1e-9, ao_radius) {
-                            let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
-                            vis_sum += 1.0 - atten;
+            for &slot in band_tris {
+                let rt = &raster_tris[slot as usize];
+                let y_lo = rt.y_min.max(y_start);
+                let y_hi = rt.y_max.min(y_end - 1);
+                for y in y_lo..=y_hi {
+                    let pv = texel_coords[y];
+                    let dv = pv - rt.uv0[1];
+                    let dv_du2 = dv * rt.du2;
+                    let du1_dv = rt.du1 * dv;
+                    let local_row = (y - y_start) * res;
+                    for (x, &pu) in texel_coords
+                        .iter()
+                        .enumerate()
+                        .take(rt.x_max + 1)
+                        .skip(rt.x_min)
+                    {
+                        let local_idx = local_row + x;
+                        if filled_slice[local_idx] {
+                            continue;
+                        }
+                        let du = pu - rt.uv0[0];
+                        let w1 = (du * rt.dv2 - dv_du2) * rt.inv_denom;
+                        let w2 = (du1_dv - rt.dv1 * du) * rt.inv_denom;
+                        let w0 = 1.0 - w1 - w2;
+                        if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
+                            continue;
+                        }
+                        let c0 = w0.max(0.0);
+                        let c1 = w1.max(0.0);
+                        let c2 = w2.max(0.0);
+                        let w_sum = c0 + c1 + c2;
+                        let (b0, b1, b2) = if w_sum > 0.0 {
+                            (c0 / w_sum, c1 / w_sum, c2 / w_sum)
                         } else {
-                            vis_sum += 1.0;
+                            (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+                        };
+                        filled_slice[local_idx] = true;
+                        band_rasterized += 1;
+                        if shade_any {
+                            hits_slice[local_idx] = TexelHit {
+                                tri: slot,
+                                b0,
+                                b1,
+                                b2,
+                            };
                         }
                     }
-                    let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
-                    row_ao_sum += ao;
-                    let v = float_to_u8(ao);
-                    buf[local_off] = v;
-                    buf[local_off + 1] = v;
-                    buf[local_off + 2] = v;
-                }
-
-                if let Some(buf) = curv_slice.as_deref_mut() {
-                    let k = (b0 * td.k[0] + b1 * td.k[1] + b2 * td.k[2]).clamp(-1.0, 1.0);
-                    let v = float_to_u8(0.5 + 0.5 * k);
-                    buf[local_off] = v;
-                    buf[local_off + 1] = v;
-                    buf[local_off + 2] = v;
-                }
-
-                if let Some(buf) = norm_slice.as_deref_mut() {
-                    let n_s = normalize64([
-                        b0 * td.ns0[0] + b1 * td.ns1[0] + b2 * td.ns2[0],
-                        b0 * td.ns0[1] + b1 * td.ns1[1] + b2 * td.ns2[1],
-                        b0 * td.ns0[2] + b1 * td.ns1[2] + b2 * td.ns2[2],
-                    ])
-                    .unwrap_or(td.n_g);
-                    let t_raw = [
-                        b0 * td.tan0[0] + b1 * td.tan1[0] + b2 * td.tan2[0],
-                        b0 * td.tan0[1] + b1 * td.tan1[1] + b2 * td.tan2[1],
-                        b0 * td.tan0[2] + b1 * td.tan1[2] + b2 * td.tan2[2],
-                    ];
-                    let sign_raw = b0 * td.tan0[3] + b1 * td.tan1[3] + b2 * td.tan2[3];
-                    let sign = if sign_raw < 0.0 { -1.0 } else { 1.0 };
-                    let proj = dot(t_raw, td.n_g);
-                    let t_orth = [
-                        t_raw[0] - td.n_g[0] * proj,
-                        t_raw[1] - td.n_g[1] * proj,
-                        t_raw[2] - td.n_g[2] * proj,
-                    ];
-                    let t_vec = normalize64(t_orth).unwrap_or(td.basis_u);
-                    let b_vec = scale64(cross(td.n_g, t_vec), sign);
-                    let tx = dot(n_s, t_vec);
-                    let ty = dot(n_s, b_vec);
-                    let tz = dot(n_s, td.n_g).max(0.0);
-                    let ts_n = normalize64([tx, ty, tz]).unwrap_or([0.0, 0.0, 1.0]);
-                    buf[local_off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
-                    buf[local_off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
-                    buf[local_off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
                 }
             }
 
-            *row_ao_slot = row_ao_sum;
-        }
+            if !shade_any {
+                return band_rasterized;
+            }
 
-        band_rasterized
-    };
+            for (local_y, row_ao_slot) in row_ao_chunk.iter_mut().enumerate() {
+                let y = y_start + local_y;
+                let local_row = local_y * res;
+                let mut row_ao_sum = 0.0_f64;
 
-    if band_count <= 1 {
-        band_texel_counts[0] = process_band(
-            0,
-            &band_bins[0],
-            &mut filled,
-            &mut row_ao_sums,
-            ao_buf.as_deref_mut(),
-            curv_buf.as_deref_mut(),
-            norm_buf.as_deref_mut(),
-        );
-    } else {
-        let process_band_ref = &process_band;
-        let mut ao_chunks = ao_buf.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
-        let mut curv_chunks = curv_buf.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
-        let mut norm_chunks = norm_buf.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
-        let mut filled_chunks = filled.chunks_mut(row_texels);
+                for x in 0..res {
+                    let local_idx = local_row + x;
+                    let local_off = local_idx * 3;
+                    let hit = hits_slice[local_idx];
+                    if hit.tri == u32::MAX {
+                        if let Some(buf) = ao_slice.as_deref_mut() {
+                            buf[local_off] = 255;
+                            buf[local_off + 1] = 255;
+                            buf[local_off + 2] = 255;
+                        }
+                        if let Some(buf) = curv_slice.as_deref_mut() {
+                            buf[local_off] = 128;
+                            buf[local_off + 1] = 128;
+                            buf[local_off + 2] = 128;
+                        }
+                        if let Some(buf) = norm_slice.as_deref_mut() {
+                            buf[local_off] = 128;
+                            buf[local_off + 1] = 128;
+                            buf[local_off + 2] = 255;
+                        }
+                        continue;
+                    }
+                    let td = &tri_data_ref[hit.tri as usize];
+                    let (b0, b1, b2) = (hit.b0, hit.b1, hit.b2);
 
-        std::thread::scope(|scope| {
+                    if let (Some(bvh_ref), Some(buf)) = (bvh_ref, ao_slice.as_deref_mut()) {
+                        let pos = [
+                            b0 * td.p0[0] + b1 * td.p1[0] + b2 * td.p2[0],
+                            b0 * td.p0[1] + b1 * td.p1[1] + b2 * td.p2[1],
+                            b0 * td.p0[2] + b1 * td.p1[2] + b2 * td.p2[2],
+                        ];
+                        let origin = add64(pos, scale64(td.n_g, ray_eps));
+                        let (sin_a, cos_a) = texel_angle(x as u32, y as u32).sin_cos();
+                        let u_rot = [
+                            td.basis_u[0] * cos_a + td.basis_v[0] * sin_a,
+                            td.basis_u[1] * cos_a + td.basis_v[1] * sin_a,
+                            td.basis_u[2] * cos_a + td.basis_v[2] * sin_a,
+                        ];
+                        let v_rot = [
+                            -td.basis_u[0] * sin_a + td.basis_v[0] * cos_a,
+                            -td.basis_u[1] * sin_a + td.basis_v[1] * cos_a,
+                            -td.basis_u[2] * sin_a + td.basis_v[2] * cos_a,
+                        ];
+                        let mut vis_sum = 0.0_f64;
+                        for &[lx, ly, lz] in hemi_dirs {
+                            let dir = [
+                                u_rot[0] * lx + v_rot[0] * ly + td.n_g[0] * lz,
+                                u_rot[1] * lx + v_rot[1] * ly + td.n_g[1] * lz,
+                                u_rot[2] * lx + v_rot[2] * ly + td.n_g[2] * lz,
+                            ];
+                            if let Some(hit_t) = bvh_ref.closest_hit(origin, dir, 1e-9, ao_radius) {
+                                let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
+                                vis_sum += 1.0 - atten;
+                            } else {
+                                vis_sum += 1.0;
+                            }
+                        }
+                        let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
+                        row_ao_sum += ao;
+                        let v = float_to_u8(ao);
+                        buf[local_off] = v;
+                        buf[local_off + 1] = v;
+                        buf[local_off + 2] = v;
+                    }
+
+                    if let Some(buf) = curv_slice.as_deref_mut() {
+                        let k = (b0 * td.k[0] + b1 * td.k[1] + b2 * td.k[2]).clamp(-1.0, 1.0);
+                        let v = float_to_u8(0.5 + 0.5 * k);
+                        buf[local_off] = v;
+                        buf[local_off + 1] = v;
+                        buf[local_off + 2] = v;
+                    }
+
+                    if let Some(buf) = norm_slice.as_deref_mut() {
+                        let n_s = normalize64([
+                            b0 * td.ns0[0] + b1 * td.ns1[0] + b2 * td.ns2[0],
+                            b0 * td.ns0[1] + b1 * td.ns1[1] + b2 * td.ns2[1],
+                            b0 * td.ns0[2] + b1 * td.ns1[2] + b2 * td.ns2[2],
+                        ])
+                        .unwrap_or(td.n_g);
+                        let t_raw = [
+                            b0 * td.tan0[0] + b1 * td.tan1[0] + b2 * td.tan2[0],
+                            b0 * td.tan0[1] + b1 * td.tan1[1] + b2 * td.tan2[1],
+                            b0 * td.tan0[2] + b1 * td.tan1[2] + b2 * td.tan2[2],
+                        ];
+                        let sign_raw = b0 * td.tan0[3] + b1 * td.tan1[3] + b2 * td.tan2[3];
+                        let sign = if sign_raw < 0.0 { -1.0 } else { 1.0 };
+                        let proj = dot(t_raw, td.n_g);
+                        let t_orth = [
+                            t_raw[0] - td.n_g[0] * proj,
+                            t_raw[1] - td.n_g[1] * proj,
+                            t_raw[2] - td.n_g[2] * proj,
+                        ];
+                        let t_vec = normalize64(t_orth).unwrap_or(td.basis_u);
+                        let b_vec = scale64(cross(td.n_g, t_vec), sign);
+                        let tx = dot(n_s, t_vec);
+                        let ty = dot(n_s, b_vec);
+                        let tz = dot(n_s, td.n_g).max(0.0);
+                        let ts_n = normalize64([tx, ty, tz]).unwrap_or([0.0, 0.0, 1.0]);
+                        buf[local_off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
+                        buf[local_off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
+                        buf[local_off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
+                    }
+                }
+
+                *row_ao_slot = row_ao_sum;
+            }
+
+            band_rasterized
+        };
+
+        if band_count <= 1 || workers <= 1 {
+            let mut band_hits = Vec::new();
+            band_texel_counts[0] = process_band(
+                0,
+                &band_bins[0],
+                &mut filled,
+                &mut row_ao_sums,
+                ao_buf.as_deref_mut(),
+                curv_buf.as_deref_mut(),
+                if defer_normal {
+                    None
+                } else {
+                    norm_buf.as_deref_mut()
+                },
+                if defer_normal {
+                    Some(deferred_hits.as_mut_slice())
+                } else {
+                    None
+                },
+                &mut band_hits,
+            );
+        } else {
+            let process_band_ref = &process_band;
+            let mut ao_chunks = ao_buf.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
+            let mut curv_chunks = curv_buf.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
+            let mut norm_chunks = if defer_normal {
+                None
+            } else {
+                norm_buf.as_deref_mut().map(|b| b.chunks_mut(row_bytes))
+            };
+            let mut hit_chunks = if defer_normal {
+                Some(deferred_hits.chunks_mut(row_texels))
+            } else {
+                None
+            };
+            let mut filled_chunks = filled.chunks_mut(row_texels);
+
+            let mut work_items = Vec::with_capacity(band_count);
             for (chunk_idx, ((row_ao_chunk, count_slot), band_tris)) in row_ao_sums
-                .chunks_mut(rows_per_worker)
+                .chunks_mut(rows_per_band)
                 .zip(band_texel_counts.iter_mut())
                 .zip(band_bins.iter())
                 .enumerate()
             {
-                let y_start = chunk_idx * rows_per_worker;
+                let y_start = chunk_idx * rows_per_band;
                 let Some(filled_slice) = filled_chunks.next() else {
                     continue;
                 };
                 let ao_slice = ao_chunks.as_mut().and_then(Iterator::next);
                 let curv_slice = curv_chunks.as_mut().and_then(Iterator::next);
                 let norm_slice = norm_chunks.as_mut().and_then(Iterator::next);
-                let band_tris = band_tris.as_slice();
+                let hit_slice = hit_chunks.as_mut().and_then(Iterator::next);
+                work_items.push((
+                    y_start,
+                    band_tris.as_slice(),
+                    filled_slice,
+                    row_ao_chunk,
+                    count_slot,
+                    ao_slice,
+                    curv_slice,
+                    norm_slice,
+                    hit_slice,
+                ));
+            }
 
-                scope.spawn(move || {
+            let active_workers = workers.min(work_items.len()).max(1);
+            let queue = std::sync::Mutex::new(work_items.into_iter());
+            let queue_ref = &queue;
+
+            std::thread::scope(|scope| {
+                for _ in 1..active_workers {
+                    scope.spawn(move || {
+                        let mut band_hits = Vec::with_capacity(if shade_any && !defer_normal {
+                            row_texels
+                        } else {
+                            0
+                        });
+                        loop {
+                            let next_item = {
+                                let mut guard = queue_ref.lock().expect("bake band queue poisoned");
+                                guard.next()
+                            };
+                            let Some((
+                                y_start,
+                                band_tris,
+                                filled_slice,
+                                row_ao_chunk,
+                                count_slot,
+                                ao_slice,
+                                curv_slice,
+                                norm_slice,
+                                hit_slice,
+                            )) = next_item
+                            else {
+                                break;
+                            };
+                            *count_slot = process_band_ref(
+                                y_start,
+                                band_tris,
+                                filled_slice,
+                                row_ao_chunk,
+                                ao_slice,
+                                curv_slice,
+                                norm_slice,
+                                hit_slice,
+                                &mut band_hits,
+                            );
+                        }
+                    });
+                }
+                let mut band_hits = Vec::with_capacity(if shade_any && !defer_normal {
+                    row_texels
+                } else {
+                    0
+                });
+                loop {
+                    let next_item = {
+                        let mut guard = queue_ref.lock().expect("bake band queue poisoned");
+                        guard.next()
+                    };
+                    let Some((
+                        y_start,
+                        band_tris,
+                        filled_slice,
+                        row_ao_chunk,
+                        count_slot,
+                        ao_slice,
+                        curv_slice,
+                        norm_slice,
+                        hit_slice,
+                    )) = next_item
+                    else {
+                        break;
+                    };
                     *count_slot = process_band_ref(
                         y_start,
                         band_tris,
@@ -1658,8 +1967,48 @@ fn bake_procedural_maps_with_workers(
                         ao_slice,
                         curv_slice,
                         norm_slice,
+                        hit_slice,
+                        &mut band_hits,
                     );
-                });
+                }
+            });
+        }
+
+        let deferred_tangents = match h_deferred_tan {
+            Some(h) => Some(h.join().expect("tangent worker panicked")?),
+            None => None,
+        };
+        Ok::<_, ModelError>((tri_data, deferred_tangents))
+    })?;
+
+    if let (Some(tangents), Some(buf)) = (deferred_tangents, norm_buf.as_deref_mut()) {
+        if tangents.len() != tri_count {
+            return Err(invalid("bake triangulation/attribute count mismatch"));
+        }
+        let tri_data_ref = tri_data.as_slice();
+        let tangents_ref = tangents.as_slice();
+        let hits_ref = deferred_hits.as_slice();
+        let norm_workers = workers.clamp(1, 8);
+        let chunk_texels = total_texels.div_ceil(norm_workers);
+        std::thread::scope(|scope| {
+            let mut norm_chunks = buf.chunks_mut(chunk_texels * 3);
+            let mut hit_chunks = hits_ref.chunks(chunk_texels);
+            let mut first = None;
+            let mut handles = Vec::with_capacity(norm_workers);
+            while let (Some(n_chunk), Some(h_chunk)) = (norm_chunks.next(), hit_chunks.next()) {
+                if first.is_none() {
+                    first = Some((n_chunk, h_chunk));
+                } else {
+                    handles.push(scope.spawn(move || {
+                        shade_procedural_normal_chunk(tri_data_ref, tangents_ref, h_chunk, n_chunk);
+                    }));
+                }
+            }
+            if let Some((n_chunk, h_chunk)) = first {
+                shade_procedural_normal_chunk(tri_data_ref, tangents_ref, h_chunk, n_chunk);
+            }
+            for h in handles {
+                h.join().expect("normal shade worker panicked");
             }
         });
     }
@@ -1739,23 +2088,84 @@ fn bake_high_to_low_with_workers(
             "bake_high_to_low requires a nonempty high-poly mesh",
         ));
     }
-    validate(low_poly)?;
-    validate(high_poly)?;
-
-    let (low_tri, low_corner_normals) = crate::shading::triangulate_with_corner_normals(low_poly)?;
+    let workers = workers.clamp(1, 16);
+    let (
+        (low_tri, low_corner_normals, low_tangents),
+        (high_tri, high_corner_normals, high_bvh, high_curvatures),
+    ) = if workers > 1 {
+        std::thread::scope(|scope| {
+            let bake_normal = options.bake.bake_normal;
+            let bake_curv = options.bake.bake_curvature;
+            let h_high = scope.spawn(move || {
+                validate(high_poly)?;
+                let (ht, hcn) = crate::shading::triangulate_with_corner_normals(high_poly)?;
+                if ht.mesh.triangles.is_empty() || hcn.len() != ht.mesh.triangles.len() {
+                    return Err(invalid(
+                        "bake_high_to_low high-poly triangulation/attribute count mismatch",
+                    ));
+                }
+                let (bvh, curv) = if bake_curv {
+                    std::thread::scope(|s2| {
+                        let hc = s2.spawn(|| compute_vertex_curvatures(high_poly, &ht));
+                        let bvh = build_mesh_bvh(&ht);
+                        let curv = hc.join().expect("curvature worker panicked")?;
+                        Ok::<_, ModelError>((bvh, curv))
+                    })?
+                } else {
+                    (build_mesh_bvh(&ht), Vec::new())
+                };
+                Ok::<_, ModelError>((ht, hcn, bvh, curv))
+            });
+            let low_res = (|| {
+                validate(low_poly)?;
+                let (lt, lcn) = crate::shading::triangulate_with_corner_normals(low_poly)?;
+                if lt.mesh.triangles.is_empty() || lcn.len() != lt.mesh.triangles.len() {
+                    return Err(invalid(
+                        "bake_high_to_low low-poly triangulation/attribute count mismatch",
+                    ));
+                }
+                let ltan = if bake_normal {
+                    tangents_for_triangulation(&lt, &lcn)?
+                } else {
+                    Vec::new()
+                };
+                Ok::<_, ModelError>((lt, lcn, ltan))
+            })();
+            let high_res = h_high.join().expect("high-poly prep worker panicked");
+            Ok::<_, ModelError>((low_res?, high_res?))
+        })?
+    } else {
+        validate(low_poly)?;
+        validate(high_poly)?;
+        let (lt, lcn) = crate::shading::triangulate_with_corner_normals(low_poly)?;
+        if lt.mesh.triangles.is_empty() || lcn.len() != lt.mesh.triangles.len() {
+            return Err(invalid(
+                "bake_high_to_low low-poly triangulation/attribute count mismatch",
+            ));
+        }
+        let (ht, hcn) = crate::shading::triangulate_with_corner_normals(high_poly)?;
+        if ht.mesh.triangles.is_empty() || hcn.len() != ht.mesh.triangles.len() {
+            return Err(invalid(
+                "bake_high_to_low high-poly triangulation/attribute count mismatch",
+            ));
+        }
+        let ltan = if options.bake.bake_normal {
+            tangents_for_triangulation(&lt, &lcn)?
+        } else {
+            Vec::new()
+        };
+        let bvh = build_mesh_bvh(&ht);
+        let curv = if options.bake.bake_curvature {
+            compute_vertex_curvatures(high_poly, &ht)?
+        } else {
+            Vec::new()
+        };
+        ((lt, lcn, ltan), (ht, hcn, bvh, curv))
+    };
     let low_tri_count = low_tri.mesh.triangles.len();
-    if low_tri_count == 0 || low_corner_normals.len() != low_tri_count {
+    if options.bake.bake_normal && low_tangents.len() != low_tri_count {
         return Err(invalid(
             "bake_high_to_low low-poly triangulation/attribute count mismatch",
-        ));
-    }
-
-    let (high_tri, high_corner_normals) =
-        crate::shading::triangulate_with_corner_normals(high_poly)?;
-    let high_tri_count = high_tri.mesh.triangles.len();
-    if high_tri_count == 0 || high_corner_normals.len() != high_tri_count {
-        return Err(invalid(
-            "bake_high_to_low high-poly triangulation/attribute count mismatch",
         ));
     }
 
@@ -1776,48 +2186,6 @@ fn bake_high_to_low_with_workers(
     let ray_eps = 1e-4 * bbox_diag.max(1e-3);
     let ray_max = cage_dist + max_ray_dist;
 
-    let workers = workers.clamp(1, 16);
-    let (low_tangents, high_bvh, high_curvatures) = if workers > 1 {
-        std::thread::scope(|scope| {
-            let h_tan = options
-                .bake
-                .bake_normal
-                .then(|| scope.spawn(|| tangents_for_triangulation(&low_tri, &low_corner_normals)));
-            let h_curv = options
-                .bake
-                .bake_curvature
-                .then(|| scope.spawn(|| compute_vertex_curvatures(high_poly, &high_tri)));
-            let high_bvh = build_mesh_bvh(&high_tri);
-            let low_tangents = match h_tan {
-                Some(h) => h.join().expect("tangent worker panicked")?,
-                None => Vec::new(),
-            };
-            let high_curvatures = match h_curv {
-                Some(h) => h.join().expect("curvature worker panicked")?,
-                None => Vec::new(),
-            };
-            Ok::<_, ModelError>((low_tangents, high_bvh, high_curvatures))
-        })?
-    } else {
-        let low_tangents = if options.bake.bake_normal {
-            tangents_for_triangulation(&low_tri, &low_corner_normals)?
-        } else {
-            Vec::new()
-        };
-        let high_bvh = build_mesh_bvh(&high_tri);
-        let high_curvatures = if options.bake.bake_curvature {
-            compute_vertex_curvatures(high_poly, &high_tri)?
-        } else {
-            Vec::new()
-        };
-        (low_tangents, high_bvh, high_curvatures)
-    };
-    if options.bake.bake_normal && low_tangents.len() != low_tri_count {
-        return Err(invalid(
-            "bake_high_to_low low-poly triangulation/attribute count mismatch",
-        ));
-    }
-
     let hemi_dirs = if options.bake.bake_ao {
         cosine_hemisphere_samples(options.bake.ao_samples)
     } else {
@@ -1827,8 +2195,8 @@ fn bake_high_to_low_with_workers(
     let res = options.bake.resolution as usize;
     let res_f = f64::from(options.bake.resolution);
     let total_texels = res * res;
-    let rows_per_worker = res.div_ceil(workers);
-    let band_count = res.div_ceil(rows_per_worker);
+    let rows_per_band = if workers <= 1 { res } else { 4usize };
+    let band_count = res.div_ceil(rows_per_band);
 
     let texel_coords: Vec<f64> = (0..res).map(|i| (i as f64 + 0.5) / res_f).collect();
     let res_i = res as i64;
@@ -1911,8 +2279,8 @@ fn bake_high_to_low_with_workers(
             tan2,
         });
 
-        let band_lo = y_min / rows_per_worker;
-        let band_hi = y_max / rows_per_worker;
+        let band_lo = y_min / rows_per_band;
+        let band_hi = y_max / rows_per_band;
         for bin in &mut band_bins[band_lo..=band_hi] {
             bin.push(slot);
         }
@@ -1931,7 +2299,8 @@ fn bake_high_to_low_with_workers(
     let mut row_ao_sums = vec![0.0_f64; res];
     let mut band_texel_counts = vec![0usize; band_count];
 
-    // Fused multi-core Pass 1 (low-poly UV rasterization per band) + Pass 2 (cage raycast & shade).
+    // Fused multi-core Pass 1 (low-poly UV rasterization per band) + Pass 2 (cage raycast & shade)
+    // with dynamic work-stealing over L1-resident 4-row bands.
     let high_bvh_ref = &high_bvh;
     let high_positions = high_tri.mesh.positions.as_slice();
     let high_triangles = high_tri.mesh.triangles.as_slice();
@@ -1941,7 +2310,7 @@ fn bake_high_to_low_with_workers(
     let raster_tris = raster_tris.as_slice();
     let tri_data = tri_data.as_slice();
     let texel_coords = texel_coords.as_slice();
-    let row_texels = rows_per_worker * res;
+    let row_texels = rows_per_band * res;
     let row_bytes = row_texels * 3;
     let shade_any = options.bake.bake_ao || options.bake.bake_curvature || options.bake.bake_normal;
 
@@ -1952,15 +2321,16 @@ fn bake_high_to_low_with_workers(
                         row_ao_chunk: &mut [f64],
                         mut ao_slice: Option<&mut [u8]>,
                         mut curv_slice: Option<&mut [u8]>,
-                        mut norm_slice: Option<&mut [u8]>|
+                        mut norm_slice: Option<&mut [u8]>,
+                        band_hits: &mut Vec<TexelHit>|
      -> usize {
         let band_rows = row_ao_chunk.len();
         let y_end = y_start + band_rows;
-        let mut band_hits = if shade_any {
-            vec![TexelHit::EMPTY; band_rows * res]
-        } else {
-            Vec::new()
-        };
+        let needed_hits = band_rows * res;
+        if shade_any {
+            band_hits.clear();
+            band_hits.resize(needed_hits, TexelHit::EMPTY);
+        }
         let mut band_rasterized = 0usize;
 
         for &slot in band_tris {
@@ -2103,28 +2473,34 @@ fn bake_high_to_low_with_workers(
                     (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
                 };
 
-                let hp0 = high_positions[h0].map(f64::from);
-                let hp1 = high_positions[h1].map(f64::from);
-                let hp2 = high_positions[h2].map(f64::from);
-                let p_high = [
-                    hb0 * hp0[0] + hb1 * hp1[0] + hb2 * hp2[0],
-                    hb0 * hp0[1] + hb1 * hp1[1] + hb2 * hp2[1],
-                    hb0 * hp0[2] + hb1 * hp1[2] + hb2 * hp2[2],
-                ];
-
-                let hns0 = high_corner_normals[hi][0].map(f64::from);
-                let hns1 = high_corner_normals[hi][1].map(f64::from);
-                let hns2 = high_corner_normals[hi][2].map(f64::from);
-                let h_geom =
-                    normalize64(cross(sub64(hp1, hp0), sub64(hp2, hp0))).unwrap_or(n_s_low);
-                let n_high = normalize64([
-                    hb0 * hns0[0] + hb1 * hns1[0] + hb2 * hns2[0],
-                    hb0 * hns0[1] + hb1 * hns1[1] + hb2 * hns2[1],
-                    hb0 * hns0[2] + hb1 * hns1[2] + hb2 * hns2[2],
-                ])
-                .unwrap_or(h_geom);
+                let n_high = if ao_slice.is_some() || norm_slice.is_some() {
+                    let hns0 = high_corner_normals[hi][0].map(f64::from);
+                    let hns1 = high_corner_normals[hi][1].map(f64::from);
+                    let hns2 = high_corner_normals[hi][2].map(f64::from);
+                    normalize64([
+                        hb0 * hns0[0] + hb1 * hns1[0] + hb2 * hns2[0],
+                        hb0 * hns0[1] + hb1 * hns1[1] + hb2 * hns2[1],
+                        hb0 * hns0[2] + hb1 * hns1[2] + hb2 * hns2[2],
+                    ])
+                    .unwrap_or_else(|| {
+                        let hp0 = high_positions[h0].map(f64::from);
+                        let hp1 = high_positions[h1].map(f64::from);
+                        let hp2 = high_positions[h2].map(f64::from);
+                        normalize64(cross(sub64(hp1, hp0), sub64(hp2, hp0))).unwrap_or(n_s_low)
+                    })
+                } else {
+                    n_s_low
+                };
 
                 if let Some(buf) = ao_slice.as_deref_mut() {
+                    let hp0 = high_positions[h0].map(f64::from);
+                    let hp1 = high_positions[h1].map(f64::from);
+                    let hp2 = high_positions[h2].map(f64::from);
+                    let p_high = [
+                        hb0 * hp0[0] + hb1 * hp1[0] + hb2 * hp2[0],
+                        hb0 * hp0[1] + hb1 * hp1[1] + hb2 * hp2[1],
+                        hb0 * hp0[2] + hb1 * hp1[2] + hb2 * hp2[2],
+                    ];
                     let origin = add64(p_high, scale64(n_high, ray_eps));
                     let (basis_u, basis_v) = orthonormal_basis(n_high);
                     let (sin_a, cos_a) = texel_angle(x as u32, y as u32).sin_cos();
@@ -2200,7 +2576,8 @@ fn bake_high_to_low_with_workers(
         band_rasterized
     };
 
-    if band_count <= 1 {
+    if band_count <= 1 || workers <= 1 {
+        let mut band_hits = Vec::new();
         band_texel_counts[0] = process_band(
             0,
             &band_bins[0],
@@ -2209,6 +2586,7 @@ fn bake_high_to_low_with_workers(
             ao_buf.as_deref_mut(),
             curv_buf.as_deref_mut(),
             norm_buf.as_deref_mut(),
+            &mut band_hits,
         );
     } else {
         let process_band_ref = &process_band;
@@ -2217,33 +2595,100 @@ fn bake_high_to_low_with_workers(
         let mut norm_chunks = norm_buf.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
         let mut filled_chunks = filled.chunks_mut(row_texels);
 
-        std::thread::scope(|scope| {
-            for (chunk_idx, ((row_ao_chunk, count_slot), band_tris)) in row_ao_sums
-                .chunks_mut(rows_per_worker)
-                .zip(band_texel_counts.iter_mut())
-                .zip(band_bins.iter())
-                .enumerate()
-            {
-                let y_start = chunk_idx * rows_per_worker;
-                let Some(filled_slice) = filled_chunks.next() else {
-                    continue;
-                };
-                let ao_slice = ao_chunks.as_mut().and_then(Iterator::next);
-                let curv_slice = curv_chunks.as_mut().and_then(Iterator::next);
-                let norm_slice = norm_chunks.as_mut().and_then(Iterator::next);
-                let band_tris = band_tris.as_slice();
+        let mut work_items = Vec::with_capacity(band_count);
+        for (chunk_idx, ((row_ao_chunk, count_slot), band_tris)) in row_ao_sums
+            .chunks_mut(rows_per_band)
+            .zip(band_texel_counts.iter_mut())
+            .zip(band_bins.iter())
+            .enumerate()
+        {
+            let y_start = chunk_idx * rows_per_band;
+            let Some(filled_slice) = filled_chunks.next() else {
+                continue;
+            };
+            let ao_slice = ao_chunks.as_mut().and_then(Iterator::next);
+            let curv_slice = curv_chunks.as_mut().and_then(Iterator::next);
+            let norm_slice = norm_chunks.as_mut().and_then(Iterator::next);
+            work_items.push((
+                y_start,
+                band_tris.as_slice(),
+                filled_slice,
+                row_ao_chunk,
+                count_slot,
+                ao_slice,
+                curv_slice,
+                norm_slice,
+            ));
+        }
 
+        let active_workers = workers.min(work_items.len()).max(1);
+        let queue = std::sync::Mutex::new(work_items.into_iter());
+        let queue_ref = &queue;
+
+        std::thread::scope(|scope| {
+            for _ in 1..active_workers {
                 scope.spawn(move || {
-                    *count_slot = process_band_ref(
-                        y_start,
-                        band_tris,
-                        filled_slice,
-                        row_ao_chunk,
-                        ao_slice,
-                        curv_slice,
-                        norm_slice,
-                    );
+                    let mut band_hits = Vec::with_capacity(if shade_any { row_texels } else { 0 });
+                    loop {
+                        let next_item = {
+                            let mut guard = queue_ref.lock().expect("bake band queue poisoned");
+                            guard.next()
+                        };
+                        let Some((
+                            y_start,
+                            band_tris,
+                            filled_slice,
+                            row_ao_chunk,
+                            count_slot,
+                            ao_slice,
+                            curv_slice,
+                            norm_slice,
+                        )) = next_item
+                        else {
+                            break;
+                        };
+                        *count_slot = process_band_ref(
+                            y_start,
+                            band_tris,
+                            filled_slice,
+                            row_ao_chunk,
+                            ao_slice,
+                            curv_slice,
+                            norm_slice,
+                            &mut band_hits,
+                        );
+                    }
                 });
+            }
+            let mut band_hits = Vec::with_capacity(if shade_any { row_texels } else { 0 });
+            loop {
+                let next_item = {
+                    let mut guard = queue_ref.lock().expect("bake band queue poisoned");
+                    guard.next()
+                };
+                let Some((
+                    y_start,
+                    band_tris,
+                    filled_slice,
+                    row_ao_chunk,
+                    count_slot,
+                    ao_slice,
+                    curv_slice,
+                    norm_slice,
+                )) = next_item
+                else {
+                    break;
+                };
+                *count_slot = process_band_ref(
+                    y_start,
+                    band_tris,
+                    filled_slice,
+                    row_ao_chunk,
+                    ao_slice,
+                    curv_slice,
+                    norm_slice,
+                    &mut band_hits,
+                );
             }
         });
     }

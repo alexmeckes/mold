@@ -3068,11 +3068,14 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         let skin = session.character_skin.as_ref().ok_or(
                             "render_preview(view='expression_sheet') requires an active character rig; run rig_and_skin(action='auto_rig') first",
                         )?;
-                        mesh_model::character_skin::validate(
-                            mesh.as_ref(),
-                            session.active_content_revision(),
-                            skin,
-                        )?;
+                        modeling::with_validated_session_mesh(session, || {
+                            mesh_model::character_skin::validate(
+                                mesh.as_ref(),
+                                session.active_content_revision(),
+                                skin,
+                            )?;
+                            Ok(())
+                        })?;
                         posed = true;
                         render_expression_sheet_png(
                             mesh.as_ref(),
@@ -3091,11 +3094,14 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         let skin = session.character_skin.as_ref().ok_or(
                             "render_preview(view='pose_sheet') requires an active character rig; run rig_and_skin(action='auto_rig') first",
                         )?;
-                        mesh_model::character_skin::validate(
-                            mesh.as_ref(),
-                            session.active_content_revision(),
-                            skin,
-                        )?;
+                        modeling::with_validated_session_mesh(session, || {
+                            mesh_model::character_skin::validate(
+                                mesh.as_ref(),
+                                session.active_content_revision(),
+                                skin,
+                            )?;
+                            Ok(())
+                        })?;
                         posed = true;
                         render_pose_sheet_png(mesh.as_ref(), skin, clip_name.as_deref(), &opts)?
                     }
@@ -3111,11 +3117,14 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         let skin = session.character_skin.as_ref().ok_or(
                             "render_preview with clip_name, clip_time, or morph_weights requires an active character rig; run rig_and_skin(action='auto_rig') first",
                         )?;
-                        mesh_model::character_skin::validate(
-                            mesh.as_ref(),
-                            session.active_content_revision(),
-                            skin,
-                        )?;
+                        modeling::with_validated_session_mesh(session, || {
+                            mesh_model::character_skin::validate(
+                                mesh.as_ref(),
+                                session.active_content_revision(),
+                                skin,
+                            )?;
+                            Ok(())
+                        })?;
                         let deformed =
                             mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
                                 mesh.as_ref(),

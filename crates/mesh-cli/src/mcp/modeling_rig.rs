@@ -348,7 +348,24 @@ fn animate_character_schema() -> Value {
         "morph_weights": { "type": "object", "additionalProperties": { "type": "number" } },
         "name": { "type": "string", "description": "Clip name for action=add_clip." },
         "keys": { "type": "array", "minItems": 1, "maxItems": character_skin::MAX_KEYS, "items": clip_key_schema() },
-        "anim_preset": { "type": "string", "enum": ["idle_breathe", "walk_cycle", "wind_sway", "hinge_swing", "attack_swing"] },
+        "anim_preset": {
+            "type": "string",
+            "enum": [
+                "idle_breathe",
+                "walk_cycle",
+                "wind_sway",
+                "hinge_swing",
+                "attack_swing",
+                "run_cycle",
+                "jump_land",
+                "crouch_idle",
+                "dodge_roll",
+                "sword_slash",
+                "bow_draw",
+                "hit_react",
+                "death_collapse"
+            ]
+        },
         "duration": { "type": "number", "exclusiveMinimum": 0.0, "default": DEFAULT_PROCEDURAL_DURATION },
         "amplitude": { "type": "number", "exclusiveMinimum": 0.0, "maximum": MAX_PROCEDURAL_AMPLITUDE, "default": DEFAULT_PROCEDURAL_AMPLITUDE },
         "clip_name": { "type": "string", "description": "Clip name for test_pose, extract_root_motion, bake_spring_chain, retarget_clip, blend_clips output, or add_procedural_clip." },
@@ -391,6 +408,9 @@ fn animate_character_schema() -> Value {
         "max_iters": { "type": "integer", "minimum": 1, "maximum": 256, "default": 32 },
         "tolerance": { "type": "number", "minimum": 0.0, "default": 0.001 },
         "source_glb_path": { "type": "string", "description": "Optional source rigged GLB path for action='retarget_clip'." },
+        "retarget_all": { "type": "boolean", "default": false, "description": "When true, retarget every animation clip in 'source_glb_path' in one call for action='retarget_clip'." },
+        "scale_root_translation": { "type": "boolean", "default": true, "description": "Scale root-bone translation deltas proportionally to target/source root height for action='retarget_clip' (default true)." },
+        "preserve_morph_weights": { "type": "boolean", "default": true, "description": "Copy morph target weight tracks whose names exist in the active rig for action='retarget_clip' (default true)." },
         "bone_map": {
             "type": "object",
             "additionalProperties": { "type": "string" },
@@ -512,6 +532,25 @@ fn parse_preset(name: &str) -> Result<character_skin::RigPreset> {
     }
 }
 
+fn session_has_alpha_mask_material(session: &Session) -> bool {
+    session
+        .materials
+        .values()
+        .any(|m| m.alpha_mode == Some(export::AlphaMode::Mask))
+}
+
+pub(in crate::mcp) fn with_validated_session_mesh<T>(
+    session: &Session,
+    f: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    mesh_model::spatial::with_intersection_audit_reuse(|| {
+        if !session_has_alpha_mask_material(session) {
+            mesh_model::spatial::remember_validated_mesh(session.document.mesh());
+        }
+        f()
+    })
+}
+
 fn parse_anim_preset(name: &str) -> Result<character_skin::AnimationPreset> {
     match name {
         "idle_breathe" => Ok(character_skin::AnimationPreset::IdleBreathe),
@@ -519,8 +558,16 @@ fn parse_anim_preset(name: &str) -> Result<character_skin::AnimationPreset> {
         "wind_sway" => Ok(character_skin::AnimationPreset::WindSway),
         "hinge_swing" => Ok(character_skin::AnimationPreset::HingeSwing),
         "attack_swing" => Ok(character_skin::AnimationPreset::AttackSwing),
+        "run_cycle" => Ok(character_skin::AnimationPreset::RunCycle),
+        "jump_land" => Ok(character_skin::AnimationPreset::JumpLand),
+        "crouch_idle" => Ok(character_skin::AnimationPreset::CrouchIdle),
+        "dodge_roll" => Ok(character_skin::AnimationPreset::DodgeRoll),
+        "sword_slash" => Ok(character_skin::AnimationPreset::SwordSlash),
+        "bow_draw" => Ok(character_skin::AnimationPreset::BowDraw),
+        "hit_react" => Ok(character_skin::AnimationPreset::HitReact),
+        "death_collapse" => Ok(character_skin::AnimationPreset::DeathCollapse),
         other => Err(format!(
-            "invalid rig_and_skin anim_preset {other:?}; expected \"idle_breathe\", \"walk_cycle\", \"wind_sway\", \"hinge_swing\", or \"attack_swing\""
+            "invalid rig_and_skin anim_preset {other:?}; expected \"idle_breathe\", \"walk_cycle\", \"wind_sway\", \"hinge_swing\", \"attack_swing\", \"run_cycle\", \"jump_land\", \"crouch_idle\", \"dodge_roll\", \"sword_slash\", \"bow_draw\", \"hit_react\", or \"death_collapse\""
         )
         .into()),
     }
@@ -4811,77 +4858,164 @@ fn call_solve_fabrik_ik(args: &Map<String, Value>) -> Result<ToolSuccess> {
     })))
 }
 
+fn parse_bone_map(args: &Map<String, Value>) -> Result<BTreeMap<String, String>> {
+    let Some(val) = args.get("bone_map").filter(|v| !v.is_null()) else {
+        return Ok(BTreeMap::new());
+    };
+    let obj = val.as_object().ok_or(
+        "rig_and_skin(action='retarget_clip') 'bone_map' must be an object mapping source bone names to target bone names",
+    )?;
+    let mut map = BTreeMap::new();
+    for (src_name, dst_val) in obj {
+        let src_trimmed = src_name.trim();
+        let dst_trimmed = dst_val
+            .as_str()
+            .ok_or_else(|| {
+                format!(
+                    "rig_and_skin(action='retarget_clip') bone_map[{src_name:?}] must be a string"
+                )
+            })?
+            .trim();
+        if src_trimmed.is_empty() || dst_trimmed.is_empty() {
+            return Err(
+                "rig_and_skin(action='retarget_clip') 'bone_map' keys and values must be non-empty"
+                    .into(),
+            );
+        }
+        map.insert(src_trimmed.to_owned(), dst_trimmed.to_owned());
+    }
+    Ok(map)
+}
+
+fn optional_non_empty_str(
+    args: &Map<String, Value>,
+    key: &str,
+    action: &str,
+) -> Result<Option<String>> {
+    match optional_str(args, key)? {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(
+                    format!("rig_and_skin(action='{action}') '{key}' must be non-empty").into(),
+                );
+            }
+            Ok(Some(trimmed.to_owned()))
+        }
+        None => Ok(None),
+    }
+}
+
 fn call_retarget_clip(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "animate_character")?;
-    let dst_skin = active_skin(session)?.clone();
+    let target_def = active_skin(session)?.clone();
     let mesh = session.document.mesh();
     let rev = session.active_content_revision();
-    character_skin::validate(mesh, rev, &dst_skin)?;
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(mesh, rev, &target_def)?)
+    })?;
 
-    let clip_name = require_str(args, "clip_name")?.trim().to_owned();
-    if clip_name.is_empty() {
+    let retarget_all = optional_bool(args, "retarget_all", false)?;
+    let clip_name = optional_non_empty_str(args, "clip_name", "retarget_clip")?;
+    let output_clip_name = optional_non_empty_str(args, "output_clip_name", "retarget_clip")?;
+    if retarget_all && clip_name.is_some() {
         return Err(
-            "animate_character(action='retarget_clip') 'clip_name' must be non-empty".into(),
+            "rig_and_skin(action='retarget_clip') cannot combine 'retarget_all=true' with 'clip_name'"
+                .into(),
         );
     }
-    let output_clip_name = optional_str(args, "output_clip_name")?
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(&clip_name)
-        .to_owned();
+    if retarget_all && output_clip_name.is_some() {
+        return Err(
+            "rig_and_skin(action='retarget_clip') cannot combine 'retarget_all=true' with 'output_clip_name'"
+                .into(),
+        );
+    }
 
-    let bone_map: BTreeMap<String, String> =
-        if let Some(raw_map) = args.get("bone_map").filter(|v| !v.is_null()) {
-            serde_json::from_value(raw_map.clone())
-                .map_err(|e| format!("retarget_clip invalid 'bone_map': {e}"))?
-        } else {
-            BTreeMap::new()
-        };
+    let scale_root_translation = optional_bool(args, "scale_root_translation", true)?;
+    let preserve_morph_weights = optional_bool(args, "preserve_morph_weights", true)?;
+    let bone_map = parse_bone_map(args)?;
 
-    let src_skin = if let Some(src_path) = optional_str(args, "source_glb_path")? {
-        let bytes = std::fs::read(src_path).map_err(|e| {
-            format!("retarget_clip failed to read source_glb_path {src_path:?}: {e}")
+    let source_glb_path = optional_non_empty_str(args, "source_glb_path", "retarget_clip")?;
+    let src_def = if let Some(ref src_path) = source_glb_path {
+        let src_bytes = std::fs::read(src_path).map_err(|e| {
+            format!("rig_and_skin(action='retarget_clip') failed to read {src_path:?}: {e}")
         })?;
-        let imported = import_glb(&bytes, &ImportOptions::default()).map_err(|e| {
-            format!("retarget_clip failed to import source_glb_path {src_path:?}: {e}")
-        })?;
-        imported.skin.ok_or_else(|| {
-            format!("retarget_clip source_glb_path {src_path:?} contains no character skin")
+        let src_import = import_glb(
+            &src_bytes,
+            &ImportOptions {
+                allow_self_intersections: true,
+                ..ImportOptions::default()
+            },
+        )?;
+        src_import.skin.ok_or_else(|| {
+            format!("source GLB {src_path:?} does not contain a skeletal skin definition")
         })?
     } else {
-        dst_skin.clone()
+        target_def.clone()
+    };
+    if src_def.clips.is_empty() {
+        return Err("retarget_clip source skin does not contain any animation clips".into());
+    }
+
+    let selected_clips: Vec<&character_skin::Clip> = if retarget_all {
+        src_def.clips.iter().collect()
+    } else if let Some(ref name) = clip_name {
+        let found = src_def
+            .clips
+            .iter()
+            .find(|c| c.name == *name)
+            .ok_or_else(|| {
+                let available: Vec<&str> = src_def.clips.iter().map(|c| c.name.as_str()).collect();
+                format!(
+                    "rig_and_skin(action='retarget_clip') unknown source clip {name:?} (available: {available:?})"
+                )
+            })?;
+        vec![found]
+    } else {
+        vec![&src_def.clips[0]]
     };
 
-    let src_clip = src_skin
-        .clips
-        .iter()
-        .find(|c| c.name == clip_name)
-        .ok_or_else(|| format!("retarget_clip unknown source clip {clip_name:?}"))?;
-
-    let mut retargeted = character_skin::retarget_clip(&src_skin, &dst_skin, src_clip, &bone_map)?;
-    retargeted.name = output_clip_name.clone();
-    let keyframes = retargeted.keys.len();
-
-    let mut updated = dst_skin;
-    if let Some(existing) = updated
-        .clips
-        .iter_mut()
-        .find(|c| c.name == output_clip_name)
-    {
-        *existing = retargeted;
-    } else {
-        updated.clips.push(retargeted);
+    let mut updated = target_def.clone();
+    let mut reports: Vec<character_skin::RetargetReport> = Vec::with_capacity(selected_clips.len());
+    for src_clip in selected_clips {
+        let opts = character_skin::RetargetOptions {
+            bone_map: bone_map.clone(),
+            scale_root_translation,
+            preserve_morph_weights,
+            output_clip_name: if retarget_all {
+                None
+            } else {
+                output_clip_name.clone()
+            },
+        };
+        let (retargeted, report) =
+            character_skin::retarget::retarget_clip(&src_def.bones, &target_def, src_clip, &opts)?;
+        if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == retargeted.name) {
+            *existing = retargeted;
+        } else {
+            updated.clips.push(retargeted);
+        }
+        reports.push(report);
     }
-    character_skin::validate(mesh, rev, &updated)?;
+
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(mesh, rev, &updated)?)
+    })?;
     let total_clips = updated.clips.len();
     commit_updated_skin(session, updated)?;
 
+    let first = &reports[0];
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
         "action": "retarget_clip",
-        "clip_name": output_clip_name,
-        "source_clip_name": clip_name,
-        "keyframes": keyframes,
+        "source_glb_path": source_glb_path,
+        "clip_name": first.clip_name,
+        "retargeted_clips": reports,
+        "matched_bones": first.matched_bones,
+        "skipped_source_bones": first.skipped_source_bones,
+        "root_height_scale": first.root_height_scale,
+        "keyframes": first.keyframes,
+        "copied_morph_tracks": first.copied_morph_tracks,
         "total_clips": total_clips,
     })))
 }

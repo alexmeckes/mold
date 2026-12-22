@@ -83,6 +83,12 @@ fn fallback_frame(normal: [f32; 3]) -> Result<[f32; 4], ModelError> {
     let t = unit(cross(axis, n))?;
     Ok([t[0] as f32, t[1] as f32, t[2] as f32, 1.])
 }
+fn mesh_vertex_table(m: &PolyMesh) -> (crate::fast_hash::VertexLookup, Vec<[f32; 3]>) {
+    (
+        crate::fast_hash::VertexLookup::from_vertices(&m.vertices),
+        m.vertices.values().copied().collect(),
+    )
+}
 /// MikkTSpace reference algorithm (mikktspace crate), using split normals and UV0.
 /// Degenerate UVs are rejected: normal-map frames require a defined parameterization.
 fn mikk_tangents_with(
@@ -90,19 +96,22 @@ fn mikk_tangents_with(
     normals: &[[[f32; 3]; 3]],
     face_tris: &[(FaceId, [usize; 3])],
 ) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
+    let (v_lookup, v_positions) = mesh_vertex_table(m);
     let triangles: Vec<ExportTriangle> = face_tris
         .iter()
         .enumerate()
         .map(|(index, &(id, tri))| (id, tri, index))
         .collect();
-    mikk_tangents_for(m, normals, &triangles)
+    mikk_tangents_for_indexed(m, &v_lookup, &v_positions, normals, &triangles)
 }
 pub(crate) type ExportTriangle = (FaceId, [usize; 3], usize);
 /// The caller supplies triangles and normals from the same immutable validated
 /// mesh. Material subsets retain their source triangle order and independent
 /// MikkTSpace domains.
-fn mikk_tangents_for(
+fn mikk_tangents_for_indexed(
     m: &PolyMesh,
+    v_lookup: &crate::fast_hash::VertexLookup,
+    v_positions: &[[f32; 3]],
     normals: &[[[f32; 3]; 3]],
     triangles: &[ExportTriangle],
 ) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
@@ -139,8 +148,16 @@ fn mikk_tangents_for(
         uvs: Vec::with_capacity(count),
         output: Vec::with_capacity(count),
     };
+    let mut cached_face: Option<(FaceId, &PolyFace)> = None;
     for &(id, t, ti) in triangles {
-        let f = &m.faces[&id];
+        let f = match cached_face {
+            Some((cid, cf)) if cid == id => cf,
+            _ => {
+                let cf = &m.faces[&id];
+                cached_face = Some((id, cf));
+                cf
+            }
+        };
         let n = normals[ti];
         g.normals.push(n);
         let uv = t.map(|i| f.corner_uvs[i]);
@@ -149,7 +166,10 @@ fn mikk_tangents_for(
         if det.abs() <= 1e-20 {
             return Err(invalid("MikkTSpace requires nondegenerate UV0 triangles"));
         }
-        g.positions.push(t.map(|i| m.vertices[&f.vertices[i]]));
+        g.positions.push(t.map(|i| {
+            let ord = v_lookup.get(f.vertices[i]).expect("validated face vertex");
+            v_positions[ord as usize]
+        }));
         g.uvs.push(uv);
         g.output.push([[f32::NAN; 4]; 3]);
     }
@@ -181,24 +201,33 @@ fn mikk_tangents_for(
     }
     Ok(g.output)
 }
-/// MikkTSpace frames for valid UVs; deterministic orthogonal frames for degenerate
-/// UVs or unsupported Mikk frames. Fallback frames are not normal-map compatible.
-pub fn tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
-    validate(m)?;
-    let (normals, face_tris) = shading::corner_normals_with_face_triangles(m)?;
-    match mikk_tangents_with(m, &normals, &face_tris) {
+/// Same as [`tangents`], reusing caller-validated `normals` and `face_tris`
+/// without repeating mesh validation or triangulation.
+pub(crate) fn tangents_with_normals(
+    m: &PolyMesh,
+    normals: &[[[f32; 3]; 3]],
+    face_tris: &[(FaceId, [usize; 3])],
+) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
+    match mikk_tangents_with(m, normals, face_tris) {
         Ok(t) => Ok(t),
         Err(_) => normals
-            .into_iter()
+            .iter()
             .map(|ns| {
                 let mut result = [[0.; 4]; 3];
-                for (i, n) in ns.into_iter().enumerate() {
+                for (i, &n) in ns.iter().enumerate() {
                     result[i] = fallback_frame(n)?;
                 }
                 Ok(result)
             })
             .collect(),
     }
+}
+/// MikkTSpace frames for valid UVs; deterministic orthogonal frames for degenerate
+/// UVs or unsupported Mikk frames. Fallback frames are not normal-map compatible.
+pub fn tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
+    validate(m)?;
+    let (normals, face_tris) = shading::corner_normals_with_face_triangles(m)?;
+    tangents_with_normals(m, &normals, &face_tris)
 }
 /// Per-material exporter frames; callers retain the immutable source normal indices.
 #[allow(clippy::type_complexity)]
@@ -208,7 +237,26 @@ pub(crate) fn material_tangent_frames(
     triangles: &[ExportTriangle],
     normal_map_required: bool,
 ) -> Result<(Vec<[[f32; 4]; 3]>, bool), ModelError> {
-    match mikk_tangents_for(m, normals, triangles) {
+    let (v_lookup, v_positions) = mesh_vertex_table(m);
+    material_tangent_frames_indexed(
+        m,
+        &v_lookup,
+        &v_positions,
+        normals,
+        triangles,
+        normal_map_required,
+    )
+}
+#[allow(clippy::type_complexity)]
+fn material_tangent_frames_indexed(
+    m: &PolyMesh,
+    v_lookup: &crate::fast_hash::VertexLookup,
+    v_positions: &[[f32; 3]],
+    normals: &[[[f32; 3]; 3]],
+    triangles: &[ExportTriangle],
+    normal_map_required: bool,
+) -> Result<(Vec<[[f32; 4]; 3]>, bool), ModelError> {
+    match mikk_tangents_for_indexed(m, v_lookup, v_positions, normals, triangles) {
         Ok(frames) => Ok((frames, true)),
         Err(error) if normal_map_required => Err(error),
         Err(_) => Ok((
@@ -231,12 +279,14 @@ pub(crate) fn material_tangent_frames(
 /// corners where Mikk's `f32` angle weighting degenerates with deterministic
 /// unit orthogonal frames.
 #[allow(clippy::type_complexity)]
-fn bundle_tangent_frames(
+fn bundle_tangent_frames_indexed(
     m: &PolyMesh,
+    v_lookup: &crate::fast_hash::VertexLookup,
+    v_positions: &[[f32; 3]],
     normals: &[[[f32; 3]; 3]],
     triangles: &[ExportTriangle],
 ) -> Result<(Vec<[[f32; 4]; 3]>, bool), ModelError> {
-    if let Ok(frames) = mikk_tangents_for(m, normals, triangles) {
+    if let Ok(frames) = mikk_tangents_for_indexed(m, v_lookup, v_positions, normals, triangles) {
         return Ok((frames, true));
     }
     struct Geometry {
@@ -272,10 +322,21 @@ fn bundle_tangent_frames(
         uvs: Vec::with_capacity(count),
         output: Vec::with_capacity(count),
     };
+    let mut cached_face: Option<(FaceId, &PolyFace)> = None;
     for &(id, t, ti) in triangles {
-        let f = &m.faces[&id];
+        let f = match cached_face {
+            Some((cid, cf)) if cid == id => cf,
+            _ => {
+                let cf = &m.faces[&id];
+                cached_face = Some((id, cf));
+                cf
+            }
+        };
         g.normals.push(normals[ti]);
-        g.positions.push(t.map(|i| m.vertices[&f.vertices[i]]));
+        g.positions.push(t.map(|i| {
+            let ord = v_lookup.get(f.vertices[i]).expect("validated face vertex");
+            v_positions[ord as usize]
+        }));
         g.uvs.push(t.map(|i| f.corner_uvs[i]));
         g.output.push([[f32::NAN; 4]; 3]);
     }
@@ -343,9 +404,55 @@ pub fn glb_with_textures_named(
     asset_name: &str,
 ) -> Result<Vec<u8>, ModelError> {
     validate_asset_name(asset_name)?;
+    if !textures.is_empty() && spatial::cached_parallelism() > 1 {
+        let (val_res, enc_res, tex_res) = std::thread::scope(|scope| {
+            let tex_handle = scope.spawn(|| validate_embedded_textures(m, options, textures));
+            let val_res = validate(m);
+            let enc_res = if val_res.is_ok() {
+                Some(glb_encoded_parts(m, options, textures, asset_name))
+            } else {
+                None
+            };
+            let tex_res = tex_handle
+                .join()
+                .expect("GLB texture validation worker panicked");
+            (val_res, enc_res, tex_res)
+        });
+        val_res?;
+        tex_res?;
+        let (root, data, _) = enc_res.expect("encoded parts after ok validation")?;
+        return pack_glb_container(&root, data);
+    }
     validate(m)?;
     validate_embedded_textures(m, options, textures)?;
     glb_encoded(m, options, textures, asset_name)
+}
+/// Same-call reuse for `character_skin::export` after it has already validated
+/// the immutable source mesh. Returns the glTF JSON root, 4-byte-aligned binary
+/// buffer, and computed base corner normals in one pass (avoiding redundant
+/// triangulation, JSON round-tripping, and binary buffer cloning).
+#[allow(clippy::type_complexity)]
+pub(crate) fn glb_parts_validated_with_textures(
+    m: &PolyMesh,
+    options: &Options,
+    textures: &EmbeddedTextures,
+    asset_name: &str,
+) -> Result<(Value, Vec<u8>, Vec<[[f32; 3]; 3]>), ModelError> {
+    validate_asset_name(asset_name)?;
+    if !textures.is_empty() && spatial::cached_parallelism() > 1 {
+        let (enc_res, tex_res) = std::thread::scope(|scope| {
+            let tex_handle = scope.spawn(|| validate_embedded_textures(m, options, textures));
+            let enc_res = glb_encoded_parts(m, options, textures, asset_name);
+            let tex_res = tex_handle
+                .join()
+                .expect("GLB texture validation worker panicked");
+            (enc_res, tex_res)
+        });
+        tex_res?;
+        return enc_res;
+    }
+    validate_embedded_textures(m, options, textures)?;
+    glb_encoded_parts(m, options, textures, asset_name)
 }
 /// Same-call reuse after an assembly exporter has validated its immutable part
 /// meshes. Public entry points always validate arbitrary caller-owned meshes.
@@ -670,6 +777,8 @@ fn pack_glb_container(root: &Value, mut data: Vec<u8>) -> Result<Vec<u8>, ModelE
 #[allow(clippy::too_many_arguments)]
 fn write_visual_primitive(
     m: &PolyMesh,
+    v_lookup: &crate::fast_hash::VertexLookup,
+    v_positions: &[[f32; 3]],
     options: &Options,
     normals: &[[[f32; 3]; 3]],
     tris: Vec<ExportTriangle>,
@@ -705,20 +814,42 @@ fn write_visual_primitive(
     let mut pos_min = [f32::INFINITY; 3];
     let mut pos_max = [f32::NEG_INFINITY; 3];
     let mut c_idx = 0usize;
+    struct CachedFace<'a> {
+        id: FaceId,
+        face: &'a PolyFace,
+        uv1: Option<&'a [[f32; 2]]>,
+        colors: Option<&'a [[f32; 4]]>,
+    }
+    let mut cached_face: Option<CachedFace<'_>> = None;
     for (local_ti, (id, tri, ti)) in tris.into_iter().enumerate() {
-        let f = &m.faces[&id];
-        let face_uv1 = if has_uv1 {
-            m.game_attributes.uv1.get(&id)
-        } else {
-            None
-        };
-        let face_colors = if has_colors {
-            m.game_attributes.colors.get(&id)
-        } else {
-            None
+        let (f, face_uv1, face_colors) = match cached_face {
+            Some(ref cf) if cf.id == id => (cf.face, cf.uv1, cf.colors),
+            _ => {
+                let face = &m.faces[&id];
+                let uv1 = if has_uv1 {
+                    m.game_attributes.uv1.get(&id).map(Vec::as_slice)
+                } else {
+                    None
+                };
+                let colors = if has_colors {
+                    m.game_attributes.colors.get(&id).map(Vec::as_slice)
+                } else {
+                    None
+                };
+                cached_face = Some(CachedFace {
+                    id,
+                    face,
+                    uv1,
+                    colors,
+                });
+                (face, uv1, colors)
+            }
         };
         for (k, corner) in tri.into_iter().enumerate() {
-            let raw_p = m.vertices[&f.vertices[corner]];
+            let ord = v_lookup
+                .get(f.vertices[corner])
+                .expect("validated face vertex");
+            let raw_p = v_positions[ord as usize];
             let p = [
                 raw_p[0] - options.pivot[0],
                 raw_p[1] - options.pivot[1],
@@ -848,46 +979,122 @@ fn glb_encoded(
     embedded: &EmbeddedTextures,
     asset_name: &str,
 ) -> Result<Vec<u8>, ModelError> {
+    let (root, data, _) = glb_encoded_parts(m, options, embedded, asset_name)?;
+    pack_glb_container(&root, data)
+}
+#[allow(clippy::type_complexity)]
+fn glb_encoded_parts(
+    m: &PolyMesh,
+    options: &Options,
+    embedded: &EmbeddedTextures,
+    asset_name: &str,
+) -> Result<(Value, Vec<u8>, Vec<[[f32; 3]; 3]>), ModelError> {
     validate_options(m, options)?;
     let (normals, face_tris) = shading::corner_normals_with_face_triangles(m)?;
     let total_corners = face_tris.len() * 3;
     let has_uv1 = !m.game_attributes.uv1.is_empty();
     let has_colors = !m.game_attributes.colors.is_empty();
     let mut groups = BTreeMap::<u32, Vec<ExportTriangle>>::new();
+    let mut cached_face: Option<(FaceId, u32)> = None;
     for (index, (id, tri)) in face_tris.into_iter().enumerate() {
-        groups
-            .entry(m.faces[&id].material)
-            .or_default()
-            .push((id, tri, index));
+        let material = match cached_face {
+            Some((cid, mat)) if cid == id => mat,
+            _ => {
+                let mat = m.faces[&id].material;
+                cached_face = Some((id, mat));
+                mat
+            }
+        };
+        groups.entry(material).or_default().push((id, tri, index));
     }
+    let (v_lookup, v_positions) = mesh_vertex_table(m);
+    let group_vec: Vec<(u32, Vec<ExportTriangle>, Material)> = groups
+        .into_iter()
+        .map(|(material, tris)| {
+            let mat = options
+                .materials
+                .get(&material)
+                .cloned()
+                .unwrap_or_default();
+            (material, tris, mat)
+        })
+        .collect();
+    let tangent_results: Vec<(Vec<[[f32; 4]; 3]>, bool)> =
+        if group_vec.len() >= 2 && spatial::cached_parallelism() > 1 {
+            std::thread::scope(|scope| {
+                let v_lookup_ref = &v_lookup;
+                let v_positions_ref = &v_positions;
+                let normals_ref = &normals;
+                let handles: Vec<_> = group_vec
+                    .iter()
+                    .skip(1)
+                    .map(|(_, tris, mat)| {
+                        let req = mat.normal_texture.is_some();
+                        scope.spawn(move || {
+                            material_tangent_frames_indexed(
+                                m,
+                                v_lookup_ref,
+                                v_positions_ref,
+                                normals_ref,
+                                tris,
+                                req,
+                            )
+                        })
+                    })
+                    .collect();
+                let first = material_tangent_frames_indexed(
+                    m,
+                    v_lookup_ref,
+                    v_positions_ref,
+                    normals_ref,
+                    &group_vec[0].1,
+                    group_vec[0].2.normal_texture.is_some(),
+                );
+                let mut out = Vec::with_capacity(group_vec.len());
+                out.push(first);
+                for h in handles {
+                    out.push(h.join().expect("GLB material tangent worker panicked"));
+                }
+                out
+            })
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?
+        } else {
+            group_vec
+                .iter()
+                .map(|(_, tris, mat)| {
+                    material_tangent_frames_indexed(
+                        m,
+                        &v_lookup,
+                        &v_positions,
+                        &normals,
+                        tris,
+                        mat.normal_texture.is_some(),
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        };
     let bytes_per_corner =
         12 + 12 + 8 + 16 + if has_uv1 { 8 } else { 0 } + if has_colors { 16 } else { 0 };
-    let mut data = Vec::with_capacity(total_corners * bytes_per_corner);
-    let mut views = vec![];
-    let mut accessors = vec![];
-    let mut primitives = vec![];
-    let mut materials = vec![];
-    let mut images = vec![];
-    let mut textures = vec![];
-    let mut embedded_images: Vec<(&[u8], usize)> = vec![];
+    let embedded_bytes: usize = embedded.values().map(|b| (b.len() + 3) & !3).sum();
+    let mut data = Vec::with_capacity(total_corners * bytes_per_corner + embedded_bytes);
+    let mut views = Vec::with_capacity(group_vec.len() * 6 + embedded.len());
+    let mut accessors = Vec::with_capacity(group_vec.len() * 6);
+    let mut primitives = Vec::with_capacity(group_vec.len());
+    let mut materials = Vec::with_capacity(group_vec.len());
+    let mut images = Vec::with_capacity(embedded.len());
+    let mut textures = Vec::with_capacity(embedded.len());
+    let mut embedded_images: Vec<(&[u8], usize)> = Vec::with_capacity(embedded.len());
     let mut extensions_used = BTreeSet::<&'static str>::new();
-    for (material, tris) in groups {
-        let mat = options
-            .materials
-            .get(&material)
-            .cloned()
-            .unwrap_or_default();
-        let (tangents, mikk_compatible) =
-            material_tangent_frames(m, &normals, &tris, mat.normal_texture.is_some())?;
+    for ((material, tris, mat), (tangents, mikk_compatible)) in
+        group_vec.into_iter().zip(tangent_results)
+    {
         let mat_index = materials.len();
         let has_transparent_vertex_color = has_colors
-            && m.faces.iter().any(|(id, f)| {
-                f.material == material
-                    && m.game_attributes
-                        .colors
-                        .get(id)
-                        .is_some_and(|c| c.iter().any(|v| v[3] < 1.))
-            });
+            && m.game_attributes
+                .colors
+                .iter()
+                .any(|(id, c)| m.faces[id].material == material && c.iter().any(|v| v[3] < 1.));
         let value = build_material_json(
             material,
             &mat,
@@ -903,6 +1110,8 @@ fn glb_encoded(
         materials.push(value);
         primitives.push(write_visual_primitive(
             m,
+            &v_lookup,
+            &v_positions,
             options,
             &normals,
             tris,
@@ -915,6 +1124,9 @@ fn glb_encoded(
             &mut views,
             &mut accessors,
         )?);
+    }
+    while !data.len().is_multiple_of(4) {
+        data.push(0);
     }
     let mut root = json!({
         "asset": {"version": "2.0", "generator": "geometry owned mesh kernel"},
@@ -938,7 +1150,7 @@ fn glb_encoded(
     if !extensions_used.is_empty() {
         root["extensionsUsed"] = json!(extensions_used.into_iter().collect::<Vec<_>>());
     }
-    pack_glb_container(&root, data)
+    Ok((root, data, normals))
 }
 
 /// Export an engine-ready GLB bundle containing LOD0, optional additional LODs,
@@ -1068,18 +1280,74 @@ pub fn glb_bundle(
         let has_uv1 = !mesh.game_attributes.uv1.is_empty();
         let has_colors = !mesh.game_attributes.colors.is_empty();
         let mut groups = BTreeMap::<u32, Vec<ExportTriangle>>::new();
+        let mut cached_face: Option<(FaceId, u32)> = None;
         for (index, (id, tri)) in face_tris.into_iter().enumerate() {
-            groups
-                .entry(mesh.faces[&id].material)
-                .or_default()
-                .push((id, tri, index));
+            let material = match cached_face {
+                Some((cid, mat)) if cid == id => mat,
+                _ => {
+                    let mat = mesh.faces[&id].material;
+                    cached_face = Some((id, mat));
+                    mat
+                }
+            };
+            groups.entry(material).or_default().push((id, tri, index));
         }
-        let mut primitives = Vec::with_capacity(groups.len());
-        for (mat_id, tris) in groups {
-            let (tangents, mikk_compatible) = bundle_tangent_frames(mesh, &normals, &tris)?;
+        let (v_lookup, v_positions) = mesh_vertex_table(mesh);
+        let group_vec: Vec<(u32, Vec<ExportTriangle>)> = groups.into_iter().collect();
+        let tangent_results: Vec<(Vec<[[f32; 4]; 3]>, bool)> =
+            if group_vec.len() >= 2 && spatial::cached_parallelism() > 1 {
+                std::thread::scope(|scope| {
+                    let v_lookup_ref = &v_lookup;
+                    let v_positions_ref = &v_positions;
+                    let normals_ref = &normals;
+                    let handles: Vec<_> = group_vec
+                        .iter()
+                        .skip(1)
+                        .map(|(_, tris)| {
+                            scope.spawn(move || {
+                                bundle_tangent_frames_indexed(
+                                    mesh,
+                                    v_lookup_ref,
+                                    v_positions_ref,
+                                    normals_ref,
+                                    tris,
+                                )
+                            })
+                        })
+                        .collect();
+                    let first = bundle_tangent_frames_indexed(
+                        mesh,
+                        v_lookup_ref,
+                        v_positions_ref,
+                        normals_ref,
+                        &group_vec[0].1,
+                    );
+                    let mut out = Vec::with_capacity(group_vec.len());
+                    out.push(first);
+                    for h in handles {
+                        out.push(h.join().expect("GLB bundle tangent worker panicked"));
+                    }
+                    out
+                })
+                .into_iter()
+                .collect::<Result<Vec<_>, _>>()?
+            } else {
+                group_vec
+                    .iter()
+                    .map(|(_, tris)| {
+                        bundle_tangent_frames_indexed(mesh, &v_lookup, &v_positions, &normals, tris)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+        let mut primitives = Vec::with_capacity(group_vec.len());
+        for ((mat_id, tris), (tangents, mikk_compatible)) in
+            group_vec.into_iter().zip(tangent_results)
+        {
             let mat_index = material_indices[&mat_id];
             primitives.push(write_visual_primitive(
                 mesh,
+                &v_lookup,
+                &v_positions,
                 options,
                 &normals,
                 tris,
@@ -1133,10 +1401,22 @@ pub fn glb_bundle(
         let mut pos_min = [f32::INFINITY; 3];
         let mut pos_max = [f32::NEG_INFINITY; 3];
         let mut c_idx = 0usize;
+        let (v_lookup, v_positions) = mesh_vertex_table(collider.mesh);
+        let mut cached_face: Option<(FaceId, &PolyFace)> = None;
         for (ti, (id, tri)) in face_tris.into_iter().enumerate() {
-            let f = &collider.mesh.faces[&id];
+            let f = match cached_face {
+                Some((cid, cf)) if cid == id => cf,
+                _ => {
+                    let cf = &collider.mesh.faces[&id];
+                    cached_face = Some((id, cf));
+                    cf
+                }
+            };
             for (k, corner) in tri.into_iter().enumerate() {
-                let raw_p = collider.mesh.vertices[&f.vertices[corner]];
+                let ord = v_lookup
+                    .get(f.vertices[corner])
+                    .expect("validated collider vertex");
+                let raw_p = v_positions[ord as usize];
                 let p = [
                     raw_p[0] - options.pivot[0],
                     raw_p[1] - options.pivot[1],

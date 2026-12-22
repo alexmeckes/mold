@@ -37,15 +37,15 @@ jobs:
           cargo build --locked --release -p mesh-cli
           cargo check --locked --release -p mold --examples
 
-      - name: Upload mesh-cli binary
+      - name: Upload mold & mesh-cli binaries
         uses: actions/upload-artifact@v4
         with:
           name: mesh-cli-${{ matrix.os }}
           path: |
-            target/release/mesh-cli
-            target/release/mesh-cli.exe
             target/release/mold
             target/release/mold.exe
+            target/release/mesh-cli
+            target/release/mesh-cli.exe
           if-no-files-found: error
 
   wasm32-check:
