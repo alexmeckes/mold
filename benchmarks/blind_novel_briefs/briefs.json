@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "coordinate_convention": "glTF 2.0 standard right-handed Y-up, meters (1 unit = 1 m).",
   "briefs": [
     {
@@ -136,6 +136,328 @@
         "check_zero_cross_limb_bleed": true,
         "cross_limb_x_threshold": 0.05,
         "max_cross_limb_weight": 0.05
+      }
+    },
+    {
+      "id": "b07_armored_paladin_character",
+      "title": "Rigged Armored Paladin with Layered Pauldrons, Breastplate & Multi-Clip Skinning",
+      "category": "rigged_character_armor",
+      "prompt": "Author a heroic armored paladin character (~0.95 m wide X across pauldrons, 1.90 m tall Y in [0, 1.90], 0.55 m deep Z in glTF Y-up meters) featuring distinct layered shoulder pauldrons, sculpted breastplate with riveted trim, belt/tassets, and greaves over an articulated biped silhouette. Rig to >= 15 joints with *_l / *_r naming, zero cross-limb bleed, >= 2 animation clips, >= 2 distinct PBR materials for value contrast (burnished steel vs dark under-tunic), and embedded PBR maps.",
+      "why_non_preset": "Tests layered armor silhouette readability, multi-material value contrast, and clean voxel-heat/geodesic skinning without cross-limb bleed on bulky shoulder/leg plates.",
+      "constraints": {
+        "expected_extents": [0.95, 1.90, 0.55],
+        "extent_tolerance": 0.22,
+        "min_triangles": 500,
+        "max_triangles": 45000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "min_materials": 2,
+        "min_images": 3,
+        "require_skin": true,
+        "min_joints": 15,
+        "min_animations": 2,
+        "require_normalized_weights": true,
+        "check_zero_cross_limb_bleed": true,
+        "cross_limb_x_threshold": 0.05,
+        "max_cross_limb_weight": 0.05,
+        "min_silhouette_complexity": 1.35,
+        "min_proportion_ratio": 1.5,
+        "max_proportion_ratio": 2.6
+      }
+    },
+    {
+      "id": "b08_modular_trim_wall_corner",
+      "title": "Modular Trim-Sheet Castle Wall L-Corner with Cornice, Plinth & Dual UVs",
+      "category": "trim_sheet_architecture",
+      "prompt": "Author a modular 90-degree L-corner stone fortification wall (3.0 m X, 3.0 m tall Y in [0, 3.0], 3.0 m Z in glTF Y-up meters, wall thickness ~0.60 m) featuring a stepped stone plinth, beveled ashlar courses, projecting cornice molding, and parapet crenellations. Map UV0 to a clean trim-sheet strip layout (<= 2% overlap or tiled bands) plus non-overlapping UV1 lightmaps and embedded PBR textures using 1 shared architectural material.",
+      "why_non_preset": "Tests concave L-shaped architectural modularity, stepped cornice molding geometry, and dual UV0/UV1 lightmap hygiene.",
+      "constraints": {
+        "expected_extents": [3.0, 3.0, 3.0],
+        "extent_tolerance": 0.20,
+        "min_triangles": 160,
+        "max_triangles": 30000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "require_uv1": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "min_images": 3,
+        "required_material_textures": ["baseColorTexture", "normalTexture", "metallicRoughnessTexture"],
+        "min_silhouette_complexity": 1.25
+      }
+    },
+    {
+      "id": "b09_runed_broadsword_weapon",
+      "title": "Forged Runed Broadsword with Fuller, Curved Crossguard & Faceted Pommel",
+      "category": "weapon",
+      "prompt": "Author a heroic fantasy broadsword oriented upright along +Y (~0.28 m crossguard width X, 1.15 m total length Y, 0.06 m thickness Z in glTF Y-up meters). Include a tapered double-edged blade with central fuller groove, curved sculpted crossguard, leather-wrapped grip with rings, and faceted pommel. Use distinct metal/leather materials for crisp silhouette and value contrast, manifold geometry, and clean UV0.",
+      "why_non_preset": "Tests extreme aspect-ratio thin-feature topology (blade edge + fuller + crossguard overhang) and strong weapon silhouette readability.",
+      "constraints": {
+        "expected_extents": [0.28, 1.15, 0.06],
+        "extent_tolerance": 0.06,
+        "min_triangles": 200,
+        "max_triangles": 20000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "min_materials": 2,
+        "min_silhouette_complexity": 1.65,
+        "min_proportion_ratio": 3.0,
+        "max_proportion_ratio": 6.0
+      }
+    },
+    {
+      "id": "b10_kite_shield_heraldic",
+      "title": "Curved Heraldic Kite Shield with Raised Boss, Rim Molding & Rivet Trim",
+      "category": "weapon_shield",
+      "prompt": "Author a curved medieval kite shield (~0.62 m wide X, 1.05 m tall Y, 0.18 m curved depth Z in glTF Y-up meters) featuring a convex curved face, raised metallic rim molding, central domed boss, and perimeter rivet details stamped tangent to the curved shield face, plus rear grip/arm straps. Export watertight manifold geometry with clean UV0 and >= 2 materials.",
+      "why_non_preset": "Requires curved surface lofting/bending combined with tangent-aligned perimeter rivets, raised boss, and distinct rim/field value separation.",
+      "constraints": {
+        "expected_extents": [0.62, 1.05, 0.18],
+        "extent_tolerance": 0.08,
+        "min_triangles": 240,
+        "max_triangles": 25000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "min_materials": 2,
+        "min_shading_contrast": 0.04
+      }
+    },
+    {
+      "id": "b11_stylized_dungeon_brazier",
+      "title": "Iron Tripod Dungeon Brazier with Ornate Bowl & Glowing Embers",
+      "category": "dungeon_prop",
+      "prompt": "Author a stylized dungeon floor brazier (~0.75 m X, 1.10 m tall Y in [0, 1.10], 0.75 m Z in glTF Y-up meters) supported on 3 splayed forged-iron legs connected by a ring brace, cradling a scalloped fire bowl with riveted band and an emissive bed of glowing coals using `KHR_materials_emissive_strength` (> 1.0). Export manifold geometry with distinct silhouette legs and PBR textures.",
+      "why_non_preset": "Combines open negative-space tripod silhouette, concave fire bowl, riveted metal trim, and high-dynamic-range emissive coal core.",
+      "constraints": {
+        "expected_extents": [0.75, 1.10, 0.75],
+        "extent_tolerance": 0.10,
+        "min_triangles": 220,
+        "max_triangles": 30000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "required_extensions": ["KHR_materials_emissive_strength"],
+        "require_emissive_strength_gt_one": true,
+        "min_silhouette_complexity": 1.35
+      }
+    },
+    {
+      "id": "b12_ancient_treasure_chest",
+      "title": "Arched-Lid Iron-Banded Treasure Chest with Straps, Rivets & Lock Hasps",
+      "category": "dungeon_prop",
+      "prompt": "Author a stylized dungeon treasure chest (~0.90 m wide X, 0.65 m tall Y, 0.55 m deep Z in glTF Y-up meters) featuring a tapered timber body, vaulted arched lid, wrapped iron strap bands with perimeter rivets, corner brackets, and a front lock plate/buckle clasp. Include >= 2 distinct mesh nodes (body and lid) or clear multi-material contrast (aged timber vs dark iron/brass) and embedded PBR maps.",
+      "why_non_preset": "Tests curved vaulted lid construction with tangent-following iron straps, rivets, lock clasp hardware, and clear material value hierarchy.",
+      "constraints": {
+        "expected_extents": [0.90, 0.65, 0.55],
+        "extent_tolerance": 0.08,
+        "min_triangles": 250,
+        "max_triangles": 30000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "min_materials": 2,
+        "min_images": 3,
+        "min_shading_contrast": 0.05
+      }
+    },
+    {
+      "id": "b13_oak_foliage_cluster",
+      "title": "Stylized Gnarled Oak Tree with Root Flare, Branching Limbs & Layered Canopy",
+      "category": "foliage",
+      "prompt": "Author a stylized game-ready oak tree (~3.6 m canopy width X, 4.8 m tall Y in [0, 4.8], 3.6 m depth Z in glTF Y-up meters) with a tapered gnarled trunk, flared roots, >= 3 primary diverging branches, and layered canopy foliage clusters/cards with clean UV0 and embedded bark/leaf textures. Canopy silhouette must show organic irregularity and distinct crown vs trunk separation.",
+      "why_non_preset": "Tests organic branching trunk sweep/loft geometry combined with layered foliage crown readability and bounded game triangle budgets.",
+      "constraints": {
+        "expected_extents": [3.6, 4.8, 3.6],
+        "extent_tolerance": 0.60,
+        "min_triangles": 300,
+        "max_triangles": 35000,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "min_materials": 2,
+        "min_silhouette_complexity": 1.35
+      }
+    },
+    {
+      "id": "b14_fern_groundcover_clump",
+      "title": "Arched Woodland Fern Groundcover Clump with Curved Fronds & Vertex Shading",
+      "category": "foliage",
+      "prompt": "Author a low-budget woodland fern groundcover cluster (~1.10 m X, 0.55 m tall Y in [0, 0.55], 1.10 m Z in glTF Y-up meters) composed of 7–14 radially arranged arched fronds arching outward from a central crown with organic leaf silhouette tapering. Keep total budget <= 6,000 triangles with valid normals and UV0 in [0, 1].",
+      "why_non_preset": "Tests radial curved frond geometry under strict game-engine foliage triangle budgets and spiky organic negative-space silhouettes.",
+      "constraints": {
+        "expected_extents": [1.10, 0.55, 1.10],
+        "extent_tolerance": 0.20,
+        "min_triangles": 80,
+        "max_triangles": 6000,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "min_silhouette_complexity": 1.40
+      }
+    },
+    {
+      "id": "b15_tracked_scout_mech",
+      "title": "Bipedal Hard-Surface Scout Mech with Armored Cockpit, Twin Pods & Reverse-Joint Legs",
+      "category": "vehicle_mech",
+      "prompt": "Author a hard-surface bipedal scout mech (~2.2 m wide X, 3.2 m tall Y in [0, 3.2], 2.0 m deep Z in glTF Y-up meters) composed of >= 4 distinct mesh nodes: armored cockpit hull with angled visor, twin side weapon pods, hip chassis, and articulated left/right reverse-joint leg assemblies with wide foot pads. All parts closed, manifold, UV0-mapped, with crisp beveled armor panels and >= 2 materials.",
+      "why_non_preset": "Tests complex multi-node mechanical assembly, reverse-joint leg silhouette negative space, and hard-surface panel/bevel craftsmanship.",
+      "constraints": {
+        "expected_extents": [2.2, 3.2, 2.0],
+        "extent_tolerance": 0.35,
+        "min_triangles": 400,
+        "max_triangles": 50000,
+        "min_mesh_nodes": 4,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "min_materials": 2,
+        "min_silhouette_complexity": 1.40
+      }
+    },
+    {
+      "id": "b16_hover_cargo_skiff",
+      "title": "Curved Sci-Fi Hover Cargo Skiff with Twin Thruster Nacelles & Open Cargo Deck",
+      "category": "vehicle_mech",
+      "prompt": "Author a sci-fi hover cargo skiff (~2.4 m wide X, 1.2 m tall Y, 4.6 m long Z in glTF Y-up meters) featuring a sleek beveled bow hull, recessed open cargo bay deck with perimeter rails, raised aft helm console, and twin flanking cylindrical thruster nacelles with glowing exhaust cores (`KHR_materials_emissive_strength` > 1.0). Export >= 3 mesh nodes, watertight manifold geometry, and clean UV0.",
+      "why_non_preset": "Combines elongated aerodynamic hull lofting, recessed cargo deck, twin mounted nacelles, and emissive engine glow.",
+      "constraints": {
+        "expected_extents": [2.4, 1.2, 4.6],
+        "extent_tolerance": 0.35,
+        "min_triangles": 350,
+        "max_triangles": 45000,
+        "min_mesh_nodes": 3,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "required_extensions": ["KHR_materials_emissive_strength"],
+        "require_emissive_strength_gt_one": true,
+        "min_silhouette_complexity": 1.30
+      }
+    },
+    {
+      "id": "b17_stone_well_courtyard_minizone",
+      "title": "Courtyard Mini-Zone: Cobblestone Plinth, Roofed Stone Well & Perimeter Wall Gate",
+      "category": "mini_zone",
+      "prompt": "Author a compact playable courtyard mini-zone (~6.0 m X, 3.2 m tall Y in [0, 3.2], 6.0 m Z in glTF Y-up meters) containing >= 4 distinct mesh nodes: cobblestone ground plinth, central circular stone well with timber roof canopy, and a low perimeter stone wall along the front/sides with a clear navigable entrance gap spanning X in [-0.8, 0.8], Y in [0.15, 2.2], Z in [2.2, 3.0]. Include clean UV0/UV1 and embedded PBR maps.",
+      "why_non_preset": "Tests multi-asset spatial composition, navigable courtyard gate clearance, and consistent world-scale architectural proportions.",
+      "constraints": {
+        "expected_extents": [6.0, 3.2, 6.0],
+        "extent_tolerance": 0.50,
+        "min_triangles": 400,
+        "max_triangles": 60000,
+        "min_mesh_nodes": 4,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "min_images": 3,
+        "clearance_corridors": [
+          {
+            "name": "courtyard_gate",
+            "min": [-0.75, 0.20, 2.25],
+            "max": [0.75, 2.10, 2.95],
+            "require_surrounding_frame": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "b18_dungeon_shrine_alcove_minizone",
+      "title": "Dungeon Shrine Alcove Mini-Zone: Stepped Dais, Twin Pillars & Glowing Relic Altar",
+      "category": "mini_zone",
+      "prompt": "Author a playable dungeon shrine alcove (~5.0 m wide X, 3.6 m tall Y in [0, 3.6], 4.0 m deep Z in glTF Y-up meters) with >= 4 distinct mesh nodes: 3-tier stepped stone dais, twin flanking carved columns, rear recessed shrine wall, and a central stone altar topped with a floating/mounted glowing crystal relic (`KHR_materials_emissive_strength` > 1.0). Maintain an unobstructed approach corridor in front of the altar (X in [-0.7, 0.7], Y in [0.55, 2.3], Z in [0.8, 2.0]).",
+      "why_non_preset": "Tests tiered spatial staging, focal emissive landmark hierarchy, multi-node composition, and navigable approach clearance.",
+      "constraints": {
+        "expected_extents": [5.0, 3.6, 4.0],
+        "extent_tolerance": 0.45,
+        "min_triangles": 350,
+        "max_triangles": 55000,
+        "min_mesh_nodes": 4,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "required_extensions": ["KHR_materials_emissive_strength"],
+        "require_emissive_strength_gt_one": true,
+        "clearance_corridors": [
+          {
+            "name": "altar_approach",
+            "min": [-0.65, 0.60, 0.85],
+            "max": [0.65, 2.25, 1.95],
+            "require_surrounding_frame": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "b19_ornate_column_capital",
+      "title": "Fluted Classical Stone Column with Molded Plinth, Torus Base & Stepped Capital",
+      "category": "trim_sheet_architecture",
+      "prompt": "Author a classical architectural stone column (~0.85 m base footprint X/Z, 3.40 m tall Y in [0, 3.40] in glTF Y-up meters) combining a square stepped plinth, double-torus Attic base, subtly tapered fluted/faceted shaft, astragal collar ring, and flared stepped echinus/abacus capital. Export closed manifold geometry with clean UV0, UV1 lightmaps, and embedded stone PBR maps.",
+      "why_non_preset": "Tests precision revolved/lofted profile transitions (square plinth -> round torus -> fluted shaft -> square capital) with architectural molding sharpness.",
+      "constraints": {
+        "expected_extents": [0.85, 3.40, 0.85],
+        "extent_tolerance": 0.12,
+        "min_triangles": 260,
+        "max_triangles": 30000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "require_uv1": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.04,
+        "min_images": 3,
+        "required_material_textures": ["baseColorTexture", "normalTexture", "metallicRoughnessTexture"],
+        "min_proportion_ratio": 3.0,
+        "max_proportion_ratio": 5.0
+      }
+    },
+    {
+      "id": "b20_rigged_goblin_raider",
+      "title": "Stylized Short-Proportioned Goblin Raider Rig with Asymmetric Gear & 2 Clips",
+      "category": "rigged_character_armor",
+      "prompt": "Author a stylized short-proportioned goblin raider (~0.72 m wide X, 1.15 m tall Y in [0, 1.15], 0.45 m deep Z in glTF Y-up meters) with oversized pointed ears, hunched torso, separated legs and arms, strapped shoulder pad, and >= 12-joint skeleton with *_l / *_r naming, normalized skin weights, zero cross-limb bleed across X=0, and >= 2 distinct animation clips. Export watertight manifold skinned .glb.",
+      "why_non_preset": "Tests non-humanoid character proportions (compact 1.15 m stature, distinct ear/shoulder silhouette) with strict zero-cross-limb rigging hygiene.",
+      "constraints": {
+        "expected_extents": [0.72, 1.15, 0.45],
+        "extent_tolerance": 0.18,
+        "min_triangles": 320,
+        "max_triangles": 35000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "require_skin": true,
+        "min_joints": 12,
+        "min_animations": 2,
+        "require_normalized_weights": true,
+        "check_zero_cross_limb_bleed": true,
+        "cross_limb_x_threshold": 0.04,
+        "max_cross_limb_weight": 0.05,
+        "min_silhouette_complexity": 1.35,
+        "min_proportion_ratio": 1.1,
+        "max_proportion_ratio": 2.1
       }
     }
   ]

@@ -80,6 +80,11 @@ pub use zone_compiler::{
     ZonePoiSpec, ZoneScatterSpec, ZoneSightlineCheck, ZoneSightlineSpec, ZoneStructurePlacement,
     ZoneTerrainSpec, ZoneValidationReport, ZoneValidationSpec, compile_zone, validate_zone_spatial,
 };
+pub mod surface_detail;
+pub use surface_detail::{
+    DetailPlacementMode, DetailStampKind, FaceBarycentricAnchor, StampedTangentFrame,
+    SurfaceDetailReport, SurfaceDetailSpec, stamp_surface_details,
+};
 pub mod sculpt;
 pub use sculpt::{SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry};
 mod build;

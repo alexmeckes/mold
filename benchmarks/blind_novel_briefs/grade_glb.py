@@ -496,6 +496,7 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
     bmin = [math.inf, math.inf, math.inf]
     bmax = [-math.inf, -math.inf, -math.inf]
     world_tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]] = []
+    world_tris_shaded: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float]] = []
     uv0_groups: list[list[tuple[tuple[float, float], ...]]] = []
     uv1_groups: list[list[tuple[tuple[float, float], ...]]] = []
 
@@ -582,6 +583,19 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
                 failures.append(f"mesh {m_idx} index count {len(indices)} not divisible by 3")
                 continue
 
+            prim_mat_idx = prim.get("material")
+            mat_luma = 0.65
+            if prim_mat_idx is not None and 0 <= int(prim_mat_idx) < len(materials):
+                mat_obj = materials[int(prim_mat_idx)]
+                pbr = mat_obj.get("pbrMetallicRoughness") or {}
+                bc = pbr.get("baseColorFactor") or [0.75, 0.75, 0.75, 1.0]
+                em = mat_obj.get("emissiveFactor") or [0.0, 0.0, 0.0]
+                ext_es = (mat_obj.get("extensions") or {}).get("KHR_materials_emissive_strength")
+                es = float(ext_es.get("emissiveStrength", 1.0)) if isinstance(ext_es, dict) else 1.0
+                base_l = 0.2126 * float(bc[0]) + 0.7152 * float(bc[1]) + 0.0722 * float(bc[2])
+                em_l = (0.2126 * float(em[0]) + 0.7152 * float(em[1]) + 0.0722 * float(em[2])) * min(es, 2.0)
+                mat_luma = max(0.05, min(1.0, base_l + 0.45 * em_l))
+
             for t in range(0, len(indices), 3):
                 i0, i1, i2 = indices[t], indices[t + 1], indices[t + 2]
                 if max(i0, i1, i2) >= len(w_pos) or min(i0, i1, i2) < 0:
@@ -590,6 +604,7 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
                 total_triangles += 1
                 p0, p1, p2 = w_pos[i0], w_pos[i1], w_pos[i2]
                 world_tris.append((p0, p1, p2))
+                world_tris_shaded.append((p0, p1, p2, mat_luma))
 
                 # Degenerate triangle area check
                 e1 = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
@@ -862,6 +877,40 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
             f"bleed_vertices={cross_limb_bleed_verts}, max_opp_weight={max_observed_bleed:.4f}",
         )
 
+    if "min_materials" in constraints:
+        min_mats = int(constraints["min_materials"])
+        record(
+            "min_materials",
+            len(materials) >= min_mats,
+            f"materials={len(materials)} < {min_mats}",
+        )
+
+    # Perceptual silhouette, shading contrast, and proportion checks
+    perceptual = compute_perceptual_metrics(world_tris_shaded, bmin, bmax, extents)
+    if "min_silhouette_complexity" in constraints:
+        min_sc = float(constraints["min_silhouette_complexity"])
+        record(
+            "perceptual_silhouette_complexity",
+            perceptual["silhouette_complexity"] >= min_sc,
+            f"silhouette_complexity={perceptual['silhouette_complexity']:.3f} < {min_sc}",
+        )
+    if "min_shading_contrast" in constraints:
+        min_sh = float(constraints["min_shading_contrast"])
+        record(
+            "perceptual_shading_contrast",
+            perceptual["shading_contrast"] >= min_sh,
+            f"shading_contrast={perceptual['shading_contrast']:.4f} < {min_sh}",
+        )
+    if "min_proportion_ratio" in constraints or "max_proportion_ratio" in constraints:
+        lo_p = float(constraints.get("min_proportion_ratio", 0.0))
+        hi_p = float(constraints.get("max_proportion_ratio", 1e9))
+        pr = perceptual["height_to_footprint_ratio"]
+        record(
+            "perceptual_proportions",
+            lo_p <= pr <= hi_p,
+            f"height_to_footprint_ratio={pr:.3f} not in [{lo_p}, {hi_p}]",
+        )
+
     return {
         "brief_id": brief_id,
         "passed": len(failures) == 0,
@@ -881,10 +930,214 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
             "uv0_overlap_ratio": round(uv0_overlap, 5),
             "uv1_overlap_ratio": round(uv1_overlap, 5),
             "valid_embedded_images": valid_images,
+            "materials": len(materials),
             "skins": len(skins),
             "animations": len(animations),
             "max_cross_limb_weight": round(max_observed_bleed, 5),
+            "perceptual": perceptual,
         },
+    }
+
+
+def _rasterize_perceptual_view(
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float]],
+    center: tuple[float, float, float],
+    right: tuple[float, float, float],
+    up: tuple[float, float, float],
+    fwd: tuple[float, float, float],
+    half_extent: float,
+    grid: int = 64,
+) -> dict[str, float]:
+    """Orthographic software z-buffer rasterizer returning silhouette & shading contrast metrics."""
+    inv_span = (grid - 4) / max(2.0 * half_extent, 1e-6)
+    cx = grid * 0.5
+    cy = grid * 0.5
+    zbuf = [-1e30] * (grid * grid)
+    luma = [-1.0] * (grid * grid)
+    key_light = (0.45, 0.72, 0.53)
+    kl_len = math.sqrt(sum(c * c for c in key_light))
+    key_light = (key_light[0] / kl_len, key_light[1] / kl_len, key_light[2] / kl_len)
+
+    # Cap sampled triangles deterministically for huge meshes so pure-Python grading stays <30 ms.
+    step = max(1, len(tris) // 4000)
+    for idx in range(0, len(tris), step):
+        p0, p1, p2, mat_l = tris[idx]
+        e1 = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
+        e2 = (p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2])
+        nx = e1[1] * e2[2] - e1[2] * e2[1]
+        ny = e1[2] * e2[0] - e1[0] * e2[2]
+        nz = e1[0] * e2[1] - e1[1] * e2[0]
+        nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if nlen <= 1e-12:
+            continue
+        nx /= nlen
+        ny /= nlen
+        nz /= nlen
+        ndotl = max(0.0, abs(nx * key_light[0] + ny * key_light[1] + nz * key_light[2]))
+        tri_luma = max(0.0, min(1.0, mat_l * (0.25 + 0.75 * ndotl)))
+
+        pts = []
+        for p in (p0, p1, p2):
+            dx, dy, dz = p[0] - center[0], p[1] - center[1], p[2] - center[2]
+            u = dx * right[0] + dy * right[1] + dz * right[2]
+            v = dx * up[0] + dy * up[1] + dz * up[2]
+            z = dx * fwd[0] + dy * fwd[1] + dz * fwd[2]
+            pts.append((cx + u * inv_span, cy - v * inv_span, z))
+        s0, s1, s2 = pts
+        area = (s1[0] - s0[0]) * (s2[1] - s0[1]) - (s2[0] - s0[0]) * (s1[1] - s0[1])
+        if abs(area) < 1e-6:
+            continue
+        inv_a = 1.0 / area
+        x0 = max(0, int(math.floor(min(s0[0], s1[0], s2[0]))))
+        x1 = min(grid - 1, int(math.ceil(max(s0[0], s1[0], s2[0]))))
+        y0 = max(0, int(math.floor(min(s0[1], s1[1], s2[1]))))
+        y1 = min(grid - 1, int(math.ceil(max(s0[1], s1[1], s2[1]))))
+        for py in range(y0, y1 + 1):
+            fy = py + 0.5
+            row = py * grid
+            for px in range(x0, x1 + 1):
+                fx = px + 0.5
+                w0 = ((s1[0] - fx) * (s2[1] - fy) - (s2[0] - fx) * (s1[1] - fy)) * inv_a
+                w1 = ((s2[0] - fx) * (s0[1] - fy) - (s0[0] - fx) * (s2[1] - fy)) * inv_a
+                w2 = 1.0 - w0 - w1
+                if w0 >= -1e-4 and w1 >= -1e-4 and w2 >= -1e-4:
+                    z = w0 * s0[2] + w1 * s1[2] + w2 * s2[2]
+                    ci = row + px
+                    if z > zbuf[ci]:
+                        zbuf[ci] = z
+                        luma[ci] = tri_luma
+
+    fg_indices = [i for i, v in enumerate(luma) if v >= 0.0]
+    fg_count = len(fg_indices)
+    if fg_count == 0:
+        return {
+            "coverage": 0.0,
+            "isoperimetric": 0.0,
+            "pockets": 0,
+            "complexity": 0.0,
+            "contrast": 0.0,
+        }
+
+    xs = [i % grid for i in fg_indices]
+    ys = [i // grid for i in fg_indices]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+
+    perim = 0
+    for i in fg_indices:
+        x = i % grid
+        y = i // grid
+        if x == 0 or luma[i - 1] < 0.0:
+            perim += 1
+        if x + 1 == grid or luma[i + 1] < 0.0:
+            perim += 1
+        if y == 0 or luma[i - grid] < 0.0:
+            perim += 1
+        if y + 1 == grid or luma[i + grid] < 0.0:
+            perim += 1
+    isoperimetric = (perim * perim) / (4.0 * math.pi * fg_count)
+
+    # Count non-trivial concave negative-space pockets (background pixels inside row/col foreground span).
+    bw = max_x - min_x + 1
+    bh = max_y - min_y + 1
+    row_lo = [bw] * bh
+    row_hi = [-1] * bh
+    col_lo = [bh] * bw
+    col_hi = [-1] * bw
+    for i in fg_indices:
+        lx = (i % grid) - min_x
+        ly = (i // grid) - min_y
+        if lx < row_lo[ly]:
+            row_lo[ly] = lx
+        if lx > row_hi[ly]:
+            row_hi[ly] = lx
+        if ly < col_lo[lx]:
+            col_lo[lx] = ly
+        if ly > col_hi[lx]:
+            col_hi[lx] = ly
+    bay = [False] * (bw * bh)
+    for ly in range(bh):
+        for lx in range(bw):
+            if luma[(min_y + ly) * grid + (min_x + lx)] < 0.0:
+                if (row_lo[ly] < lx < row_hi[ly]) or (col_lo[lx] < ly < col_hi[lx]):
+                    bay[ly * bw + lx] = True
+    seen = [False] * (bw * bh)
+    pockets = 0
+    for start in range(bw * bh):
+        if not bay[start] or seen[start]:
+            continue
+        stack = [start]
+        seen[start] = True
+        area = 0
+        while stack:
+            cur = stack.pop()
+            area += 1
+            cx_l = cur % bw
+            cy_l = cur // bw
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = cx_l + dx, cy_l + dy
+                if 0 <= nx < bw and 0 <= ny < bh:
+                    ni = ny * bw + nx
+                    if bay[ni] and not seen[ni]:
+                        seen[ni] = True
+                        stack.append(ni)
+        if area >= 3:
+            pockets += 1
+
+    mean_l = sum(luma[i] for i in fg_indices) / fg_count
+    var_l = sum((luma[i] - mean_l) ** 2 for i in fg_indices) / fg_count
+    contrast = math.sqrt(max(0.0, var_l))
+    # Normalize out pure rectangular elongation so a flat plank decoy scores ~1.0 while
+    # true silhouette cutouts, crossguards, limbs, and negative-space bays score much higher.
+    rect_area = max(1.0, float(bw * bh))
+    rect_iso = ((2.0 * (bw + bh)) ** 2) / (4.0 * math.pi * rect_area)
+    norm_iso = isoperimetric / max(rect_iso, 1e-6)
+    fill_sparsity = rect_area / max(float(fg_count), 1.0)
+    complexity = 0.5 * norm_iso + 0.5 * fill_sparsity + 0.35 * pockets
+    return {
+        "coverage": fg_count / (grid * grid),
+        "isoperimetric": isoperimetric,
+        "pockets": pockets,
+        "complexity": complexity,
+        "contrast": contrast,
+    }
+
+
+def compute_perceptual_metrics(
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float]],
+    bmin: list[float],
+    bmax: list[float],
+    extents: list[float],
+) -> dict[str, Any]:
+    """Compute deterministic multi-view perceptual silhouette, shading contrast & proportion metrics."""
+    footprint = max(extents[0], extents[2], 1e-6)
+    h_to_fp = extents[1] / footprint if extents[1] > 0.0 else 0.0
+    if not tris or not all(math.isfinite(v) for v in bmin + bmax):
+        return {
+            "silhouette_coverage": 0.0,
+            "silhouette_complexity": 0.0,
+            "negative_space_pockets": 0,
+            "shading_contrast": 0.0,
+            "height_to_footprint_ratio": round(h_to_fp, 4),
+        }
+    center = (0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1]), 0.5 * (bmin[2] + bmax[2]))
+    half_ext = 0.5 * math.sqrt(extents[0] ** 2 + extents[1] ** 2 + extents[2] ** 2)
+    s45 = math.sqrt(0.5)
+    views = [
+        # Front (Y-up, looking from +Z)
+        ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+        # Side (looking from +X)
+        ((0.0, 0.0, -1.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)),
+        # Three-quarter
+        ((s45, 0.0, -s45), (0.0, 1.0, 0.0), (s45, 0.0, s45)),
+    ]
+    res = [_rasterize_perceptual_view(tris, center, r, u, f, half_ext, grid=64) for r, u, f in views]
+    return {
+        "silhouette_coverage": round(sum(v["coverage"] for v in res) / len(res), 5),
+        "silhouette_complexity": round(sum(v["complexity"] for v in res) / len(res), 4),
+        "negative_space_pockets": int(sum(v["pockets"] for v in res)),
+        "shading_contrast": round(sum(v["contrast"] for v in res) / len(res), 5),
+        "height_to_footprint_ratio": round(h_to_fp, 4),
     }
 
 
