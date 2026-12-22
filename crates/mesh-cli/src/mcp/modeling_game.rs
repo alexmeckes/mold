@@ -157,14 +157,22 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "unwrap_and_pack_uvs",
-            "Generate and pack clean, non-overlapping UV0 or lightmap UV1 coordinates via smart angle-based unwrap+pack (default), seam-aware sparse CG LSCM + multi-angle raster packing ('lscm'), box/planar/cylindrical projection, bounded conformal unwrap, or pack_only, and return a uv_report on commit.",
+            "Generate and pack clean, non-overlapping UV0 or lightmap UV1 coordinates via smart angle-based unwrap+pack (default), seam-aware sparse CG LSCM + multi-angle raster packing ('lscm'), modular trim-sheet strip unwrapping ('trim_sheet'), box/planar/cylindrical projection, bounded conformal unwrap, or pack_only, and return a uv_report on commit.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["smart", "lscm", "box", "planar", "cylindrical", "conformal", "pack_only"],
+                        "enum": ["smart", "lscm", "trim_sheet", "box", "planar", "cylindrical", "conformal", "pack_only"],
                         "default": "smart"
+                    },
+                    "trim_sheet": {
+                        "type": "object",
+                        "description": "Optional TrimSheetSpec JSON object for mode='trim_sheet' (defaults to TrimSheetSpec::medieval_stone_kit())."
+                    },
+                    "band": {
+                        "type": "string",
+                        "description": "Optional TrimBand name for mode='trim_sheet' (auto-assigns architectural bands by height/orientation when omitted)."
                     },
                     "channel": {
                         "type": "integer",
@@ -1475,9 +1483,50 @@ fn compile_unwrap_and_pack_uvs(
                 output_prefix: None,
             });
         }
+        "trim_sheet" => {
+            if channel != 0 {
+                return Err(
+                    "unwrap_and_pack_uvs(mode='trim_sheet') only supports channel=0 (UV0)".into(),
+                );
+            }
+            let spec: mesh_model::game::TrimSheetSpec = match args.get("trim_sheet") {
+                Some(v) if !v.is_null() => serde_json::from_value(v.clone())
+                    .map_err(|e| format!("invalid trim_sheet spec: {e}"))?,
+                _ => mesh_model::game::TrimSheetSpec::medieval_stone_kit(),
+            };
+            spec.validate().map_err(|e| e.to_string())?;
+            let default_band = optional_str(args, "band")?
+                .unwrap_or_else(|| spec.bands[0].name.as_str())
+                .to_owned();
+            let face_bands = if let Some(explicit_band) = optional_str(args, "band")? {
+                faces
+                    .iter()
+                    .copied()
+                    .map(|fid| (fid, explicit_band.to_owned()))
+                    .collect()
+            } else {
+                mesh_model::game::auto_assign_architectural_bands(&content.mesh, &spec)
+            };
+            let (unwrapped, trim_rep) = mesh_model::game::unwrap_to_trim_sheet(
+                &content.mesh,
+                &spec,
+                &face_bands,
+                &default_band,
+            )
+            .map_err(|e| e.to_string())?;
+            lscm_report_json = Some(serde_json::to_value(&trim_rep)?);
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(unwrapped),
+                    replace: true,
+                    allow_self_intersections: true,
+                }),
+                output_prefix: None,
+            });
+        }
         other => {
             return Err(format!(
-                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, lscm, box, planar, cylindrical, conformal, or pack_only"
+                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, lscm, trim_sheet, box, planar, cylindrical, conformal, or pack_only"
             )
             .into());
         }

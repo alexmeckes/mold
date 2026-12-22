@@ -63,10 +63,22 @@ pub mod character_compose;
 pub use character_compose::{
     CharacterPartInput, ComposeCharacterOptions, ComposedCharacterResult, compose_skinned_character,
 };
+pub mod trim_sheet;
+pub use trim_sheet::{
+    TrimBand, TrimSheetReport, TrimSheetSpec, auto_assign_architectural_bands, unwrap_to_trim_sheet,
+};
 pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
     TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
+};
+pub mod zone_compiler;
+pub use zone_compiler::{
+    CompiledZone, ResolvedStructureTransform, ScatterPropKind, SocketSnapSpec,
+    TerrainFoundationSpec, TerrainOpeningSpec, TerrainRoadSpec, TerrainTerraceSpec,
+    ZoneCompileReport, ZoneManifest, ZoneModularKitSpec, ZoneOffMeshLinkSpec, ZonePoiCheck,
+    ZonePoiSpec, ZoneScatterSpec, ZoneSightlineCheck, ZoneSightlineSpec, ZoneStructurePlacement,
+    ZoneTerrainSpec, ZoneValidationReport, ZoneValidationSpec, compile_zone, validate_zone_spatial,
 };
 pub mod sculpt;
 pub use sculpt::{SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry};

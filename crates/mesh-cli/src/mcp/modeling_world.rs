@@ -7,8 +7,8 @@ use mesh_model::{
     game::{
         CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
         GameOperation, HeightfieldDiagonal, MaterialPreset, ModularKitOptions, ModularPieceKind,
-        Surface, TiledTerrainOptions, TopCoatKind, build_catenary_cable, build_foliage_cards,
-        build_modular_kit, build_tiled_terrain,
+        Surface, TiledTerrainOptions, TopCoatKind, ZoneManifest, build_catenary_cable,
+        build_foliage_cards, build_modular_kit, build_tiled_terrain, compile_zone,
     },
     leaf_blade::{LeafBladeParams, LeafStation, LeafTip},
     moldpack::{MOLDPAK_FLAG_INDEXED, MoldPack},
@@ -52,7 +52,7 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "build_terrain",
-            "Create a 'heightfield' terrain mesh (flat, rolling_hills, ridge, valley, or explicit heights), generate seam-matched N x M streaming 'tiled_heightfield' chunks (shared continuous noise, optional spline carving, continuous border normals & COLOR_0 splat weights, shared PBR textures, LODs/colliders, and optional indexed MOLDPAK1 export), or apply terrain site operations ('strip', 'grade', 'corridor', 'footprint', or 'carve_path' for road/river/plateau carving with optional vertex color painting).",
+            "Create a 'heightfield' terrain mesh (flat, rolling_hills, ridge, valley, or explicit heights), generate seam-matched N x M streaming 'tiled_heightfield' chunks, compile a full declarative ZoneManifest ('compile_zone' with carved roads/foundations/terraces/openings, trim-sheet modular kits, socket snapping, TrimeshBvh, NavMesh, KTX2, and Stage-A validation), or apply terrain site operations ('strip', 'grade', 'corridor', 'footprint', or 'carve_path').",
             terrain_tool_schema(),
             false,
         ),
@@ -370,8 +370,8 @@ fn terrain_tool_schema() -> Value {
     let part_a = json!({
         "kind": {
             "type": "string",
-            "enum": ["heightfield", "tiled_heightfield", "strip", "grade", "corridor", "footprint", "carve_path"],
-            "description": "Terrain creation or site-work operation."
+            "enum": ["heightfield", "tiled_heightfield", "compile_zone", "strip", "grade", "corridor", "footprint", "carve_path"],
+            "description": "Terrain creation, declarative zone compilation ('compile_zone'), or site-work operation."
         },
         "target": {
             "type": "string",
@@ -546,6 +546,14 @@ fn terrain_tool_schema() -> Value {
         "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
     });
     let part_c = json!({
+        "zone_manifest": {
+            "type": "object",
+            "description": "Optional declarative ZoneManifest JSON object for kind='compile_zone' (defaults to ZoneManifest::ribstone_reach_sample() when omitted)."
+        },
+        "export_report_path": {
+            "type": "string",
+            "description": "Optional filesystem path to write the JSON ZoneCompileReport for kind='compile_zone'."
+        },
         "tiles_x": {
             "type": "integer",
             "minimum": 1,
@@ -2656,8 +2664,12 @@ fn write_world_moldpack(pack: &MoldPack, path: &str) -> Result<Value> {
 }
 
 fn call_build_terrain(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
-    let is_tiled = optional_str(args, "kind")? == Some("tiled_heightfield");
+    let kind = optional_str(args, "kind")?;
     let prepare_only = optional_bool(args, "prepare_only", false)?;
+    if kind == Some("compile_zone") && !prepare_only {
+        return call_compile_zone(session, args);
+    }
+    let is_tiled = kind == Some("tiled_heightfield");
     if !is_tiled || prepare_only {
         return execute_compiled_verb(session, "build_terrain", args);
     }
@@ -2736,6 +2748,81 @@ fn call_build_terrain(session: &mut Session, args: &Map<String, Value>) -> Resul
         }
     }
 
+    Ok(ToolSuccess::Json(res))
+}
+
+fn call_compile_zone(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "build_terrain")?;
+    let detail = parse_world_detail(args)?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("build_terrain"));
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    let manifest: ZoneManifest = match args.get("zone_manifest") {
+        Some(v) if !v.is_null() => serde_json::from_value(v.clone())
+            .map_err(|e| format!("invalid zone_manifest JSON: {e}"))?,
+        _ => ZoneManifest::ribstone_reach_sample(),
+    };
+    let compiled = compile_zone(&manifest)?;
+
+    let pack_path = optional_str(args, "export_moldpack_path")?.map(str::to_owned);
+    if let Some(ref path) = pack_path {
+        let p = Path::new(path);
+        if let Some(parent) = p.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(p, &compiled.pack_bytes)?;
+    }
+    let report_path = optional_str(args, "export_report_path")?.map(str::to_owned);
+    if let Some(ref path) = report_path {
+        let p = Path::new(path);
+        if let Some(parent) = p.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(p, serde_json::to_string_pretty(&compiled.report)?)?;
+    }
+
+    let report_val = serde_json::to_value(&compiled.report)?;
+    let mut res = session
+        .apply_or_prepare_commands_with_assets(
+            request_id,
+            expected_revision,
+            vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(compiled.preview_mesh),
+                    replace: true,
+                    allow_self_intersections: true,
+                }),
+                output_prefix,
+            }],
+            false,
+            detail,
+            |_mesh, _rev, assets| {
+                assets.clear();
+                Ok(())
+            },
+        )
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    if let Some(obj) = res.as_object_mut() {
+        obj.insert("status".into(), json!("ok"));
+        obj.insert("kind".into(), json!("compile_zone"));
+        obj.insert("zone_report".into(), report_val);
+        if let Some(path) = pack_path {
+            obj.insert("export_moldpack_path".into(), json!(path));
+        }
+        if let Some(path) = report_path {
+            obj.insert("export_report_path".into(), json!(path));
+        }
+    }
     Ok(ToolSuccess::Json(res))
 }
 
