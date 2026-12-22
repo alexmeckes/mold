@@ -6,11 +6,13 @@ use mesh_model::{
     character_weights::{WeightNormalization, WeightSmooth, smooth_weights},
     game::{
         CharacterArchetype, CharacterBaseOptions, CharacterPartInput, CharacterPose,
-        CharacterSocket, ComposeCharacterOptions, GameOperation, GarmentShellOptions,
-        HairGeometryMode, HairOptions, HairStyle, QuadRetopoOptions, SdfBlendOptions, SdfBoolOp,
-        SdfNode, SdfPrimitiveKind, build_character_base, build_character_hair,
-        build_sdf_blend_mesh, compose_skinned_character, export, extract_garment_shell,
-        quad_retopo_mesh,
+        CharacterSocket, ComposeCharacterOptions, EquipmentSlot, FitEquipmentOptions,
+        GameOperation, GarmentShellOptions, HairGeometryMode, HairOptions, HairStyle,
+        MaskBodyRegionsOptions, PoseClippingOptions, QuadRetopoOptions, ResolveClippingOptions,
+        SdfBlendOptions, SdfBoolOp, SdfNode, SdfPrimitiveKind, SkinningEvalMode,
+        audit_pose_clipping, build_character_base, build_character_hair, build_sdf_blend_mesh,
+        compose_skinned_character, export, extract_garment_shell, fit_equipment_to_body,
+        mask_body_regions, quad_retopo_mesh, resolve_pose_clipping,
     },
     import::{ImportOptions, import_glb},
     moldpack::{
@@ -152,9 +154,13 @@ fn character_sculpt_schema() -> Value {
                 "quad_retopo",
                 "extract_garment_shell",
                 "add_hair",
-                "compose_character"
+                "compose_character",
+                "mask_body_regions",
+                "fit_equipment",
+                "audit_pose_clipping",
+                "resolve_pose_clipping"
             ],
-            "description": "Character sculpting, garment, hair, retopo, or multi-part composition action."
+            "description": "Character sculpting, garment, hair, retopo, wardrobe fitting/masking, pose-swept clipping audit/pushout, or multi-part composition action."
         },
         "archetype": { "type": "string", "enum": ["heroic", "stylized", "athletic", "stout", "quadruped"], "default": "heroic" },
         "pose": { "type": "string", "enum": ["a_pose", "t_pose"], "default": "a_pose" },
@@ -215,7 +221,28 @@ fn character_sculpt_schema() -> Value {
         "export_glb_path": { "type": "string" },
         "export_moldpack_path": { "type": "string" }
     });
-    for part in [base_and_sdf, garment_hair_retopo_compose] {
+    let wardrobe_clipping_props = json!({
+        "occupied_slots": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Occupied equipment slots for action='mask_body_regions' (e.g. 'chest', 'shins', 'forearms', 'feet', 'head')."
+        },
+        "min_clearance": { "type": "number", "minimum": 0.0, "default": 0.008 },
+        "max_shrinkwrap_distance": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.25 },
+        "shrinkwrap_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.65 },
+        "skinning": { "type": "string", "enum": ["lbs", "dqs"], "default": "lbs" },
+        "penetration_tolerance": { "type": "number", "minimum": 0.0, "default": 0.001 },
+        "max_search_distance": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.15 },
+        "clip_names": { "type": "array", "items": { "type": "string" } },
+        "max_iterations": { "type": "integer", "minimum": 1, "maximum": 16, "default": 6 },
+        "safety_margin": { "type": "number", "minimum": 0.0, "default": 0.003 },
+        "max_pushout_per_vertex": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.08 }
+    });
+    for part in [
+        base_and_sdf,
+        garment_hair_retopo_compose,
+        wardrobe_clipping_props,
+    ] {
         if let Value::Object(m) = part {
             props.extend(m);
         }
@@ -5043,6 +5070,358 @@ fn call_test_morph(session: &mut Session, args: &Map<String, Value>) -> Result<T
     Ok(res)
 }
 
+fn parse_equipment_slot(raw: &str) -> EquipmentSlot {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "head" => EquipmentSlot::Head,
+        "chest" | "torso" => EquipmentSlot::Chest,
+        "shoulders" => EquipmentSlot::Shoulders,
+        "forearms" => EquipmentSlot::Forearms,
+        "hands" => EquipmentSlot::Hands,
+        "waist" => EquipmentSlot::Waist,
+        "legs" | "thighs" => EquipmentSlot::Legs,
+        "shins" => EquipmentSlot::Shins,
+        "feet" => EquipmentSlot::Feet,
+        "back" => EquipmentSlot::Back,
+        other => EquipmentSlot::Custom(other.to_string()),
+    }
+}
+
+fn parse_skinning_eval_mode(args: &Map<String, Value>) -> Result<SkinningEvalMode> {
+    match optional_str(args, "skinning")?.unwrap_or("lbs") {
+        "lbs" => Ok(SkinningEvalMode::Lbs),
+        "dqs" => Ok(SkinningEvalMode::Dqs),
+        other => {
+            Err(format!("invalid 'skinning' mode {other:?}; expected \"lbs\" or \"dqs\"").into())
+        }
+    }
+}
+
+fn parse_pose_clipping_options(args: &Map<String, Value>) -> Result<PoseClippingOptions> {
+    let mut opts = PoseClippingOptions {
+        skinning: parse_skinning_eval_mode(args)?,
+        ..PoseClippingOptions::default()
+    };
+    if let Some(v) = optional_f64(args, "penetration_tolerance")? {
+        opts.penetration_tolerance = v as f32;
+    }
+    if let Some(v) = optional_f64(args, "max_search_distance")? {
+        opts.max_search_distance = v as f32;
+    }
+    if let Some(raw_clips) = args.get("clip_names") {
+        opts.clip_names = serde_json::from_value(raw_clips.clone())
+            .map_err(|e| format!("'clip_names' must be an array of strings: {e}"))?;
+    }
+    Ok(opts)
+}
+
+fn call_mask_body_regions(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let body_mesh = session.document.mesh().clone();
+    let body_rev = session.active_content_revision();
+    let body_skin = active_skin(session)?.clone();
+    character_skin::validate(&body_mesh, body_rev, &body_skin)?;
+
+    let mut masked_roles: Vec<String> = Vec::new();
+    if let Some(raw_roles) = args.get("roles") {
+        masked_roles = serde_json::from_value(raw_roles.clone()).map_err(|e| {
+            format!(
+                "character_sculpt(action='mask_body_regions') 'roles' must be string array: {e}"
+            )
+        })?;
+    }
+    let mut occupied_slots = Vec::new();
+    if let Some(raw_slots) = args.get("occupied_slots") {
+        let slot_strs: Vec<String> = serde_json::from_value(raw_slots.clone()).map_err(|e| {
+            format!(
+                "character_sculpt(action='mask_body_regions') 'occupied_slots' must be string array: {e}"
+            )
+        })?;
+        occupied_slots = slot_strs.iter().map(|s| parse_equipment_slot(s)).collect();
+    }
+    if masked_roles.is_empty() && occupied_slots.is_empty() {
+        return Err(
+            "character_sculpt(action='mask_body_regions') requires 'roles' and/or 'occupied_slots'"
+                .into(),
+        );
+    }
+
+    let content = session.document.content();
+    let mut role_faces: BTreeMap<String, Vec<FaceId>> = BTreeMap::new();
+    let mut lookup_names: BTreeSet<String> = BTreeSet::new();
+    for r in &masked_roles {
+        lookup_names.insert(r.trim().trim_start_matches('$').to_string());
+    }
+    for slot in &occupied_slots {
+        for r in slot.default_masked_regions() {
+            lookup_names.insert(r);
+        }
+    }
+    for name in lookup_names {
+        let tref = ensure_dollar(&name)?;
+        if let Ok(resolved) = content.resolve_faces(&tref)
+            && !resolved.is_empty()
+        {
+            role_faces.insert(name, resolved);
+        }
+    }
+
+    let opts = MaskBodyRegionsOptions {
+        masked_roles,
+        occupied_slots,
+        target_revision: body_rev,
+    };
+    let masked = mask_body_regions(&body_mesh, &body_skin, &role_faces, &opts)?;
+    let report = masked.report.clone();
+    let masked_skin_template = masked.skin;
+
+    let expected_revision = session.document.revision();
+    let request_id = session.next_mcp_request_id("mask_body_regions");
+    session
+        .apply_or_prepare_commands_with_assets(
+            request_id,
+            expected_revision,
+            vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(masked.mesh),
+                    replace: true,
+                    allow_self_intersections: true,
+                }),
+                output_prefix: None,
+            }],
+            false,
+            ResponseDetail::Compact,
+            |new_mesh, new_rev, assets| {
+                assets.lods.clear();
+                assets.colliders.clear();
+                let mut rebound = character_skin::bind(
+                    new_mesh,
+                    new_rev,
+                    masked_skin_template.bones.clone(),
+                    masked_skin_template.weights.clone(),
+                )?;
+                rebound.morph_targets = masked_skin_template.morph_targets.clone();
+                rebound.clips = masked_skin_template.clips.clone();
+                assets.character_skin = Some(rebound);
+                Ok(())
+            },
+        )
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "mask_body_regions",
+        "report": report,
+    })))
+}
+
+fn call_fit_equipment(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let body_glb_path = require_str(args, "body_glb_path")?;
+    let body_bytes = std::fs::read(body_glb_path).map_err(|e| {
+        format!("character_sculpt(action='fit_equipment') failed to read {body_glb_path:?}: {e}")
+    })?;
+    let body_import = import_glb(
+        &body_bytes,
+        &ImportOptions {
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        },
+    )?;
+    let body_skin = body_import.skin.ok_or_else(|| {
+        format!("body GLB {body_glb_path:?} does not contain a skeletal skin definition")
+    })?;
+
+    let mut opts = FitEquipmentOptions::default();
+    if let Some(v) = optional_f64(args, "min_clearance")? {
+        opts.min_clearance = v as f32;
+    }
+    if let Some(v) = optional_f64(args, "max_shrinkwrap_distance")? {
+        opts.max_shrinkwrap_distance = v as f32;
+    }
+    if let Some(v) = optional_f64(args, "shrinkwrap_strength")? {
+        opts.shrinkwrap_strength = v as f32;
+    }
+    if let Some(v) = optional_u32(args, "smooth_iterations")? {
+        opts.smooth_iterations = v;
+    }
+
+    let eq_mesh = session.document.mesh().clone();
+    let fitted = fit_equipment_to_body(&eq_mesh, &body_import.mesh, &body_skin, &opts)?;
+    let report = fitted.report.clone();
+    let fitted_skin_template = fitted.skin;
+
+    let expected_revision = session.document.revision();
+    let request_id = session.next_mcp_request_id("fit_equipment");
+    session
+        .apply_or_prepare_commands_with_assets(
+            request_id,
+            expected_revision,
+            vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(fitted.mesh),
+                    replace: true,
+                    allow_self_intersections: true,
+                }),
+                output_prefix: None,
+            }],
+            false,
+            ResponseDetail::Compact,
+            |new_mesh, new_rev, assets| {
+                assets.lods.clear();
+                assets.colliders.clear();
+                let mut rebound = character_skin::bind(
+                    new_mesh,
+                    new_rev,
+                    fitted_skin_template.bones.clone(),
+                    fitted_skin_template.weights.clone(),
+                )?;
+                rebound.morph_targets = fitted_skin_template.morph_targets.clone();
+                rebound.clips = fitted_skin_template.clips.clone();
+                assets.character_skin = Some(rebound);
+                Ok(())
+            },
+        )
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "fit_equipment",
+        "report": report,
+    })))
+}
+
+fn call_audit_pose_clipping(session: &Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let body_glb_path = require_str(args, "body_glb_path")?;
+    let body_bytes = std::fs::read(body_glb_path).map_err(|e| {
+        format!(
+            "character_sculpt(action='audit_pose_clipping') failed to read {body_glb_path:?}: {e}"
+        )
+    })?;
+    let body_import = import_glb(
+        &body_bytes,
+        &ImportOptions {
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        },
+    )?;
+    let body_skin = body_import.skin.ok_or_else(|| {
+        format!("body GLB {body_glb_path:?} does not contain a skeletal skin definition")
+    })?;
+
+    let garm_mesh = session.document.mesh();
+    let garm_skin = active_skin(session)?;
+    let opts = parse_pose_clipping_options(args)?;
+    let report = audit_pose_clipping(
+        &body_import.mesh,
+        &body_skin,
+        garm_mesh,
+        garm_skin,
+        &body_skin.clips,
+        &opts,
+    )?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "audit_pose_clipping",
+        "report": report,
+    })))
+}
+
+fn call_resolve_pose_clipping(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    let body_glb_path = require_str(args, "body_glb_path")?;
+    let body_bytes = std::fs::read(body_glb_path).map_err(|e| {
+        format!(
+            "character_sculpt(action='resolve_pose_clipping') failed to read {body_glb_path:?}: {e}"
+        )
+    })?;
+    let body_import = import_glb(
+        &body_bytes,
+        &ImportOptions {
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        },
+    )?;
+    let body_skin = body_import.skin.ok_or_else(|| {
+        format!("body GLB {body_glb_path:?} does not contain a skeletal skin definition")
+    })?;
+
+    let garm_mesh = session.document.mesh().clone();
+    let garm_skin = active_skin(session)?.clone();
+
+    let mut opts = ResolveClippingOptions {
+        audit: parse_pose_clipping_options(args)?,
+        ..ResolveClippingOptions::default()
+    };
+    if let Some(v) = optional_u32(args, "max_iterations")? {
+        opts.max_iterations = v;
+    }
+    if let Some(v) = optional_f64(args, "safety_margin")? {
+        opts.safety_margin = v as f32;
+    }
+    if let Some(v) = optional_f64(args, "max_pushout_per_vertex")? {
+        opts.max_pushout_per_vertex = v as f32;
+    }
+
+    let resolved = resolve_pose_clipping(
+        &body_import.mesh,
+        &body_skin,
+        &garm_mesh,
+        &garm_skin,
+        &body_skin.clips,
+        &opts,
+    )?;
+    let before = resolved.before;
+    let after = resolved.after;
+    let iterations_run = resolved.iterations_run;
+    let vertices_adjusted = resolved.vertices_adjusted;
+    let max_vertex_pushout = resolved.max_vertex_pushout;
+    let resolved_skin_template = resolved.skin;
+
+    let expected_revision = session.document.revision();
+    let request_id = session.next_mcp_request_id("resolve_pose_clipping");
+    session
+        .apply_or_prepare_commands_with_assets(
+            request_id,
+            expected_revision,
+            vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(resolved.mesh),
+                    replace: true,
+                    allow_self_intersections: true,
+                }),
+                output_prefix: None,
+            }],
+            false,
+            ResponseDetail::Compact,
+            |new_mesh, new_rev, assets| {
+                assets.lods.clear();
+                assets.colliders.clear();
+                let mut rebound = character_skin::bind(
+                    new_mesh,
+                    new_rev,
+                    resolved_skin_template.bones.clone(),
+                    resolved_skin_template.weights.clone(),
+                )?;
+                rebound.morph_targets = resolved_skin_template.morph_targets.clone();
+                rebound.clips = resolved_skin_template.clips.clone();
+                assets.character_skin = Some(rebound);
+                Ok(())
+            },
+        )
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "resolve_pose_clipping",
+        "iterations_run": iterations_run,
+        "vertices_adjusted": vertices_adjusted,
+        "max_vertex_pushout": max_vertex_pushout,
+        "before": before,
+        "after": after,
+    })))
+}
+
 pub(super) fn call_rig_tool(
     session: &mut Session,
     name: &str,
@@ -5057,8 +5436,12 @@ pub(super) fn call_rig_tool(
             "extract_garment_shell" => call_extract_garment_shell(session, args),
             "add_hair" => call_add_hair(session, args),
             "compose_character" => call_compose_character(session, args),
+            "mask_body_regions" => call_mask_body_regions(session, args),
+            "fit_equipment" => call_fit_equipment(session, args),
+            "audit_pose_clipping" => call_audit_pose_clipping(session, args),
+            "resolve_pose_clipping" => call_resolve_pose_clipping(session, args),
             other => Err(format!(
-                "invalid character_sculpt action {other:?}; expected \"build_character_base\", \"sdf_sculpt\", \"quad_retopo\", \"extract_garment_shell\", \"add_hair\", or \"compose_character\""
+                "invalid character_sculpt action {other:?}; expected \"build_character_base\", \"sdf_sculpt\", \"quad_retopo\", \"extract_garment_shell\", \"add_hair\", \"compose_character\", \"mask_body_regions\", \"fit_equipment\", \"audit_pose_clipping\", or \"resolve_pose_clipping\""
             )
             .into()),
         },
@@ -5116,6 +5499,10 @@ pub(super) fn call_rig_tool(
             "sdf_sculpt" => call_sdf_sculpt(session, args),
             "quad_retopo" => call_quad_retopo(session, args),
             "compose_character" => call_compose_character(session, args),
+            "mask_body_regions" => call_mask_body_regions(session, args),
+            "fit_equipment" => call_fit_equipment(session, args),
+            "audit_pose_clipping" => call_audit_pose_clipping(session, args),
+            "resolve_pose_clipping" => call_resolve_pose_clipping(session, args),
             "bake_spring_chain" => call_bake_spring_chain(session, args),
             other => Err(format!(
                 "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"transfer_weights\", \"attach_rigid\", \"mirror_weights\", \"add_socket\", \"fit_ragdoll\", \"inspect_rig\", \"export_skinned_glb\", \"export_skinned_moldpack\", or \"clear\""

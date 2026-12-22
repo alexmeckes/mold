@@ -63,6 +63,16 @@ pub mod character_compose;
 pub use character_compose::{
     CharacterPartInput, ComposeCharacterOptions, ComposedCharacterResult, compose_skinned_character,
 };
+pub mod wardrobe;
+pub use wardrobe::{
+    BodyMaskReport, ClipFrameClippingSample, EquipmentFitReport, EquipmentPieceInput,
+    EquipmentSetValidationReport, EquipmentSlot, EquipmentValidationOptions, FitEquipmentOptions,
+    FittedEquipmentResult, MaskBodyRegionsOptions, MaskedBodyResult, PieceTexelDensity,
+    PoseClippingOptions, PoseClippingReport, ResolveClippingOptions, ResolveClippingResult,
+    SkinningEvalMode, SocketAlignmentCheck, audit_pose_clipping, fit_equipment_to_body,
+    kiln_to_mold_position, mask_body_regions, mold_to_kiln_position, resolve_pose_clipping,
+    validate_equipment_set,
+};
 pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
