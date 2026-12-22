@@ -638,6 +638,7 @@ fn character_skin_supports_over_2000_animation_keyframes_up_to_16384() {
         def.clips.push(Clip {
             name: format!("clip_{clip_idx}"),
             keys,
+            events: Vec::new(),
         });
     }
 
@@ -672,6 +673,7 @@ fn character_skin_supports_over_2000_animation_keyframes_up_to_16384() {
     overflow_def.clips.push(Clip {
         name: "overflow".into(),
         keys: extra_keys,
+        events: Vec::new(),
     });
     assert!(character_skin::validate(&mesh, 1, &overflow_def).is_err());
 }

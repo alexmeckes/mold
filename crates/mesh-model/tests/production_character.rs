@@ -590,6 +590,7 @@ fn cubicspline_hermite_velocity_and_additive_pose_layering() {
     let clip = Clip {
         name: "spline_test".into(),
         keys,
+        events: Vec::new(),
     };
 
     // Compare finite-difference left vs right velocity across interior keyframe t = 1.0.

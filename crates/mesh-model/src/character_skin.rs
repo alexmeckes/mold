@@ -41,7 +41,7 @@ pub struct MorphTarget {
     pub name: String,
     pub deltas: Vec<MorphDelta>,
 }
-pub use mold_runtime::{Clip, Pose, PoseKey};
+pub use mold_runtime::{Clip, ClipEvent, ClipEventKind, Pose, PoseKey};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
@@ -528,6 +528,20 @@ pub(crate) fn validate_definition_with_binding(
         }
         if c.keys.windows(2).any(|k| k[0].time >= k[1].time) {
             return Err(invalid("clip times must increase strictly"));
+        }
+        for ev in &c.events {
+            valid_name(&ev.name)?;
+            if !ev.time.is_finite() || ev.time < 0. || !ev.weight.is_finite() {
+                return Err(invalid(
+                    "clip events require finite nonnegative time and finite weight",
+                ));
+            }
+            if let Some(ref b) = ev.bone {
+                valid_name(b)?;
+            }
+            if let ClipEventKind::Custom(ref tag) = ev.kind {
+                valid_name(tag)?;
+            }
         }
     }
     Ok(())
@@ -1920,8 +1934,12 @@ pub fn transfer_weights(
 }
 mod auto_rig;
 pub use auto_rig::*;
+pub mod cloth_sim;
+pub use cloth_sim::*;
 mod export;
 pub use export::{glb, glb_with_textures};
+pub mod foot_ik;
+pub use foot_ik::*;
 mod physics;
 pub use physics::*;
 pub mod retarget;
