@@ -531,6 +531,8 @@ pub enum PackTextureFormat {
     Ktx2Bc1 = 1,
     Ktx2Bc4 = 2,
     Ktx2Bc5 = 3,
+    Ktx2Bc7Unorm = 4,
+    Ktx2Bc7Srgb = 5,
 }
 
 impl PackTextureFormat {
@@ -541,6 +543,8 @@ impl PackTextureFormat {
             1 => Ok(Self::Ktx2Bc1),
             2 => Ok(Self::Ktx2Bc4),
             3 => Ok(Self::Ktx2Bc5),
+            4 => Ok(Self::Ktx2Bc7Unorm),
+            5 => Ok(Self::Ktx2Bc7Srgb),
             other => Err(invalid(format!(
                 "unknown MOLDPAK1 PackTextureFormat tag {other}"
             ))),
@@ -552,7 +556,7 @@ impl PackTextureFormat {
         match self {
             Self::Png => None,
             Self::Ktx2Bc1 | Self::Ktx2Bc4 => Some(8),
-            Self::Ktx2Bc5 => Some(16),
+            Self::Ktx2Bc5 | Self::Ktx2Bc7Unorm | Self::Ktx2Bc7Srgb => Some(16),
         }
     }
 }
