@@ -880,7 +880,11 @@ pub fn blend_clips_to_clip(
         keys.push(PoseKey { time, pose });
     }
 
-    Ok(Clip { name, keys })
+    Ok(Clip {
+        name,
+        keys,
+        events: Vec::new(),
+    })
 }
 
 /// Extracts root-bone displacement across `clip` and returns an in-place clip with the root
@@ -948,6 +952,7 @@ pub fn extract_root_motion(
         in_place_clip: Clip {
             name: clip.name.clone(),
             keys: in_place_keys,
+            events: clip.events.clone(),
         },
         motion: RootMotionDelta {
             total_translation,
@@ -2277,6 +2282,7 @@ mod tests {
                     pose: pose_m1.clone(),
                 },
             ],
+            events: Vec::new(),
         };
         let mid_pose = evaluate_clip_pose(&def.bones, &morph_clip, 0.5, false).unwrap();
         assert!((mid_pose.morph_weights["smile"] - 0.5).abs() < 1e-6);
@@ -2376,6 +2382,7 @@ mod tests {
         let clip = Clip {
             name: "walk_forward".into(),
             keys,
+            events: Vec::new(),
         };
 
         let result = extract_root_motion(&clip, 0).unwrap();
@@ -2519,6 +2526,7 @@ mod tests {
                     },
                 },
             ],
+            events: Vec::new(),
         };
         let walk_clip = procedural_clip(
             &def,

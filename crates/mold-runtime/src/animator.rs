@@ -5,7 +5,9 @@
 use crate::error::{Result as RuntimeResult, RuntimeError, invalid};
 use crate::ik::{TwoBoneIkResult, solve_two_bone_ik};
 use crate::moldpack::{MoldPack, PackBone, PackSkin};
-use crate::types::{Clip, Frame, MAX_BONES, Pose, PoseKey, cross, dot, valid_name};
+use crate::types::{
+    Clip, ClipEvent, ClipEventKind, Frame, MAX_BONES, Pose, PoseKey, cross, dot, valid_name,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
@@ -252,6 +254,21 @@ pub struct CharacterAnimator {
     /// Per-clip, per-keyframe pre-baked translations and unit quaternions for zero-alloc evaluation.
     #[serde(default)]
     prebaked_clips: Vec<PrebakedClip>,
+    /// Per-clip deterministically time-sorted animation events.
+    #[serde(default)]
+    clip_events: Vec<Vec<ClipEvent>>,
+    /// Pre-allocated event scratch pool (with pre-sized `String` buffers) for zero-alloc event firing.
+    #[serde(default)]
+    fired_events_buf: Vec<ClipEvent>,
+    /// Number of active events fired during the most recent `tick`/`advance` call.
+    #[serde(default)]
+    fired_events_len: usize,
+    /// Tracks whether the active primary playback just started (so t == first_time events fire cleanly once).
+    #[serde(default)]
+    playback_just_started: bool,
+    /// Tracks whether the active overlay just started.
+    #[serde(default)]
+    overlay_just_started: bool,
     /// Pre-converted local socket frames aligned 1:1 with `skin.sockets`.
     socket_local_frames: Vec<Frame>,
     ragdoll_world: Vec<WorldCapsule>,
@@ -991,6 +1008,11 @@ impl CharacterAnimator {
         let mut clip_index_by_name = BTreeMap::new();
         let mut clip_key_morphs = Vec::with_capacity(skin.clips.len());
         let mut prebaked_clips = Vec::with_capacity(skin.clips.len());
+        let mut clip_events = Vec::with_capacity(skin.clips.len());
+        let mut max_event_name_len = 0usize;
+        let mut max_event_bone_len = 0usize;
+        let mut max_event_custom_len = 0usize;
+        let mut max_events_per_clip = 0usize;
         for (ci, clip) in skin.clips.iter().enumerate() {
             if clip.name.is_empty() {
                 return Err(invalid("PackSkin clip name must be non-empty"));
@@ -1074,6 +1096,40 @@ impl CharacterAnimator {
                 duration: (last_time - first_time).max(0.0),
                 keys: prebaked_keys,
             });
+            let mut sorted_events = Vec::with_capacity(clip.events.len());
+            for ev in &clip.events {
+                if !ev.time.is_finite() || ev.time < 0.0 {
+                    return Err(invalid(format!(
+                        "PackSkin clip '{}' has invalid event time {}",
+                        clip.name, ev.time
+                    )));
+                }
+                if !ev.weight.is_finite() {
+                    return Err(invalid(format!(
+                        "PackSkin clip '{}' event '{}' has non-finite weight",
+                        clip.name, ev.name
+                    )));
+                }
+                valid_name(&ev.name)?;
+                max_event_name_len = max_event_name_len.max(ev.name.len());
+                if let Some(ref b) = ev.bone {
+                    valid_name(b)?;
+                    max_event_bone_len = max_event_bone_len.max(b.len());
+                }
+                if let ClipEventKind::Custom(ref tag) = ev.kind {
+                    valid_name(tag)?;
+                    max_event_custom_len = max_event_custom_len.max(tag.len());
+                }
+                sorted_events.push(ev.clone());
+            }
+            sorted_events.sort_by(|a, b| {
+                a.time
+                    .total_cmp(&b.time)
+                    .then_with(|| a.kind.cmp(&b.kind))
+                    .then_with(|| a.name.cmp(&b.name))
+            });
+            max_events_per_clip = max_events_per_clip.max(sorted_events.len());
+            clip_events.push(sorted_events);
             clip_key_morphs.push(per_key_morphs);
         }
 
@@ -1163,6 +1219,30 @@ impl CharacterAnimator {
         let blend_quats_b = rest_local_quats.clone();
         let spring_base_local_frames = rest_local_frames.clone();
 
+        let event_pool_cap = if max_events_per_clip == 0 {
+            0
+        } else {
+            (max_events_per_clip * 4).max(16)
+        };
+        let mut fired_events_buf = Vec::with_capacity(event_pool_cap);
+        for _ in 0..event_pool_cap {
+            fired_events_buf.push(ClipEvent {
+                time: 0.0,
+                kind: if max_event_custom_len > 0 {
+                    ClipEventKind::Custom(String::with_capacity(max_event_custom_len))
+                } else {
+                    ClipEventKind::HitFrame
+                },
+                name: String::with_capacity(max_event_name_len),
+                bone: if max_event_bone_len > 0 {
+                    Some(String::with_capacity(max_event_bone_len))
+                } else {
+                    None
+                },
+                weight: 1.0,
+            });
+        }
+
         let mut animator = Self {
             skin,
             rest_local_frames,
@@ -1182,6 +1262,11 @@ impl CharacterAnimator {
             morph_overrides: vec![None; morph_count],
             clip_key_morphs,
             prebaked_clips,
+            clip_events,
+            fired_events_buf,
+            fired_events_len: 0,
+            playback_just_started: false,
+            overlay_just_started: false,
             socket_local_frames,
             ragdoll_world,
             bone_ragdoll_capsules,
@@ -1413,6 +1498,8 @@ impl CharacterAnimator {
             },
             clip_index,
         };
+        self.fired_events_len = 0;
+        self.playback_just_started = true;
         self.evaluate();
         Ok(())
     }
@@ -1493,6 +1580,8 @@ impl CharacterAnimator {
             from_clip_index,
             to_clip_index: Some(to_clip_index),
         };
+        self.fired_events_len = 0;
+        self.playback_just_started = true;
         self.evaluate();
         Ok(())
     }
@@ -1663,6 +1752,7 @@ impl CharacterAnimator {
             weight,
             looping,
         });
+        self.overlay_just_started = true;
         self.evaluate();
         Ok(())
     }
@@ -1712,19 +1802,167 @@ impl CharacterAnimator {
         Ok(())
     }
 
-    /// Advances playback / crossfade time by `dt_sec`, runs deterministic zero-allocation
-    /// secondary-motion spring-bone substeps (if any spring chains are registered), and
-    /// re-evaluates all bone, skinning, morph, and ragdoll outputs in-place with zero heap
-    /// allocations.
+    /// Zero-allocation slice of [`ClipEvent`]s that fired during the most recent
+    /// [`CharacterAnimator::tick`] / [`CharacterAnimator::advance`] call.
+    pub fn fired_events(&self) -> &[ClipEvent] {
+        &self.fired_events_buf[..self.fired_events_len]
+    }
+
+    /// Appends all [`ClipEvent`]s fired since the last drain into `out` and clears the internal
+    /// fired-event cursor (keeping pre-allocated `String` capacities intact).
+    pub fn take_fired_events(&mut self, out: &mut Vec<ClipEvent>) {
+        out.extend_from_slice(&self.fired_events_buf[..self.fired_events_len]);
+        self.fired_events_len = 0;
+    }
+
+    /// Alias for [`CharacterAnimator::tick`]: advances playback by `dt_sec`, records crossed
+    /// [`ClipEvent`]s into the zero-alloc event buffer, steps spring chains, and evaluates poses.
+    pub fn advance(&mut self, dt_sec: f32) {
+        self.tick(dt_sec);
+    }
+
+    fn record_fired_event_zero_alloc(buf: &mut Vec<ClipEvent>, len: &mut usize, ev: &ClipEvent) {
+        if *len < buf.len() {
+            let slot = &mut buf[*len];
+            slot.time = ev.time;
+            slot.weight = ev.weight;
+            slot.name.clear();
+            slot.name.push_str(&ev.name);
+            match (&mut slot.kind, &ev.kind) {
+                (ClipEventKind::Custom(dst), ClipEventKind::Custom(src)) => {
+                    dst.clear();
+                    dst.push_str(src);
+                }
+                (dst, src) => {
+                    *dst = src.clone();
+                }
+            }
+            match (&mut slot.bone, &ev.bone) {
+                (Some(dst), Some(src)) => {
+                    dst.clear();
+                    dst.push_str(src);
+                }
+                (dst, src) => {
+                    *dst = src.clone();
+                }
+            }
+            *len += 1;
+        } else {
+            buf.push(ev.clone());
+            *len += 1;
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect_clip_events_in_window(
+        events: &[ClipEvent],
+        clip: &PrebakedClip,
+        prev_time: f32,
+        speed: f32,
+        looping: bool,
+        dt_sec: f32,
+        include_start: bool,
+        buf: &mut Vec<ClipEvent>,
+        len: &mut usize,
+    ) {
+        if events.is_empty() || dt_sec <= 0.0 || speed <= 0.0 {
+            return;
+        }
+        let start = f64::from(prev_time);
+        let delta = f64::from(dt_sec) * f64::from(speed);
+        let raw_end = start + delta;
+        let first = clip.first_time;
+        let last = clip.last_time;
+        let dur = clip.duration;
+
+        if !looping || dur <= 0.0 {
+            let clamped_end = raw_end.clamp(first, last);
+            for ev in events {
+                let t = f64::from(ev.time);
+                let after_start = if include_start { t >= start } else { t > start };
+                if after_start && t <= clamped_end {
+                    Self::record_fired_event_zero_alloc(buf, len, ev);
+                }
+            }
+            return;
+        }
+
+        // Looping playback: handle single non-wrapping advance, single wrap, or multi-loop dt.
+        if raw_end <= last {
+            for ev in events {
+                let t = f64::from(ev.time);
+                let after_start = if include_start { t >= start } else { t > start };
+                if after_start && t <= raw_end {
+                    Self::record_fired_event_zero_alloc(buf, len, ev);
+                }
+            }
+            return;
+        }
+
+        // 1. Tail of current cycle: (start, last] (or [start, last] on first frame).
+        for ev in events {
+            let t = f64::from(ev.time);
+            let after_start = if include_start { t >= start } else { t > start };
+            if after_start && t <= last {
+                Self::record_fired_event_zero_alloc(buf, len, ev);
+            }
+        }
+
+        // 2. Any full extra cycles strictly inside dt.
+        let overflow = raw_end - last;
+        let extra_full_loops = (overflow / dur).floor() as usize;
+        for _ in 0..extra_full_loops.min(8) {
+            for ev in events {
+                let t = f64::from(ev.time);
+                if t >= first && t <= last {
+                    Self::record_fired_event_zero_alloc(buf, len, ev);
+                }
+            }
+        }
+
+        // 3. Wrapped head of the new cycle: [first, wrapped_end] (excluding exact `last`
+        //    only if `wrapped_end < last`, naturally satisfied).
+        let wrapped_end = first + (raw_end - first).rem_euclid(dur);
+        for ev in events {
+            let t = f64::from(ev.time);
+            if t >= first && t <= wrapped_end {
+                Self::record_fired_event_zero_alloc(buf, len, ev);
+            }
+        }
+    }
+
+    /// Advances playback / crossfade time by `dt_sec`, records crossed [`ClipEvent`]s, runs
+    /// deterministic zero-allocation secondary-motion spring-bone substeps (if any spring chains
+    /// are registered), and re-evaluates all bone, skinning, morph, and ragdoll outputs in-place
+    /// with zero heap allocations.
     pub fn tick(&mut self, dt_sec: f32) {
         if !dt_sec.is_finite() || dt_sec < 0.0 {
             return;
+        }
+        self.fired_events_len = 0;
+        let just_started = self.playback_just_started;
+        if dt_sec > 0.0 {
+            self.playback_just_started = false;
         }
         let mut completed_crossfade = false;
         match &mut self.playback {
             ActivePlayback::Rest => {}
             ActivePlayback::Playing { state, clip_index } => {
                 if let Some(clip) = self.prebaked_clips.get(*clip_index) {
+                    let prev_time = state.time_sec;
+                    if let Some(events) = self.clip_events.get(*clip_index) {
+                        Self::collect_clip_events_in_window(
+                            events,
+                            clip,
+                            prev_time,
+                            state.speed,
+                            state.looping,
+                            dt_sec,
+                            just_started,
+                            &mut self.fired_events_buf,
+                            &mut self.fired_events_len,
+                        );
+                    }
                     advance_playback(state, clip, dt_sec);
                 }
             }
@@ -1736,11 +1974,39 @@ impl CharacterAnimator {
                 if let Some(from_ci) = *from_clip_index
                     && let Some(clip) = self.prebaked_clips.get(from_ci)
                 {
+                    let prev_time = cf.from.time_sec;
+                    if let Some(events) = self.clip_events.get(from_ci) {
+                        Self::collect_clip_events_in_window(
+                            events,
+                            clip,
+                            prev_time,
+                            cf.from.speed,
+                            cf.from.looping,
+                            dt_sec,
+                            false,
+                            &mut self.fired_events_buf,
+                            &mut self.fired_events_len,
+                        );
+                    }
                     advance_playback(&mut cf.from, clip, dt_sec);
                 }
                 if let Some(to_ci) = *to_clip_index
                     && let Some(clip) = self.prebaked_clips.get(to_ci)
                 {
+                    let prev_time = cf.to.time_sec;
+                    if let Some(events) = self.clip_events.get(to_ci) {
+                        Self::collect_clip_events_in_window(
+                            events,
+                            clip,
+                            prev_time,
+                            cf.to.speed,
+                            cf.to.looping,
+                            dt_sec,
+                            just_started,
+                            &mut self.fired_events_buf,
+                            &mut self.fired_events_len,
+                        );
+                    }
                     advance_playback(&mut cf.to, clip, dt_sec);
                 }
                 cf.elapsed_sec += dt_sec;
@@ -1778,9 +2044,29 @@ impl CharacterAnimator {
                 clip_index,
             };
         }
+        let ov_just_started = self.overlay_just_started;
+        if dt_sec > 0.0 {
+            self.overlay_just_started = false;
+        }
         if let Some(ref mut ov) = self.overlay
             && let Some(clip) = self.prebaked_clips.get(ov.clip_index)
         {
+            let prev_time = ov.time_sec;
+            if ov.weight > 0.0
+                && let Some(events) = self.clip_events.get(ov.clip_index)
+            {
+                Self::collect_clip_events_in_window(
+                    events,
+                    clip,
+                    prev_time,
+                    ov.speed,
+                    ov.looping,
+                    dt_sec,
+                    ov_just_started,
+                    &mut self.fired_events_buf,
+                    &mut self.fired_events_len,
+                );
+            }
             advance_clip_time(&mut ov.time_sec, ov.speed, ov.looping, clip, dt_sec);
         }
         self.evaluate_animation_local();
@@ -2876,6 +3162,7 @@ pub fn bake_spring_chain_to_clip_for_bones(
                     morph_weights: clip.keys[0].pose.morph_weights.clone(),
                 },
             }],
+            events: clip.events.clone(),
         });
     }
 
@@ -2970,6 +3257,7 @@ pub fn bake_spring_chain_to_clip_for_bones(
     Ok(Clip {
         name: clip.name.clone(),
         keys: out_keys,
+        events: clip.events.clone(),
     })
 }
 
@@ -3055,6 +3343,7 @@ mod tests {
                     pose: Pose::default(),
                 },
             ],
+            events: Vec::new(),
         };
         PackSkin {
             bones,

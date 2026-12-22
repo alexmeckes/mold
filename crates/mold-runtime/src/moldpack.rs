@@ -12,6 +12,7 @@ use crate::types::{
     AlphaMode, BoneCapsule, ClearcoatSpec, Clip, Frame, JointLimit, Material, Pose, PoseKey,
     TextureReference, UvTransform,
 };
+pub use crate::types::{ClipEvent, ClipEventKind};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 #[cfg(feature = "fs")]
@@ -29,12 +30,14 @@ pub const MOLDPAK_FLAG_EXTENDED_SKIN: u32 = 1 << 1;
 pub const MOLDPAK_FLAG_EXTENDED_MATERIALS: u32 = 1 << 2;
 pub const MOLDPAK_FLAG_WORLD_PHYSICS_NAV: u32 = 1 << 3;
 pub const MOLDPAK_FLAG_COMPRESSED_TEXTURES: u32 = 1 << 4;
+pub const MOLDPAK_FLAG_CLIP_EVENTS: u32 = 1 << 5;
 
 const MOLDPAK_KNOWN_FLAGS: u32 = MOLDPAK_FLAG_INDEXED
     | MOLDPAK_FLAG_EXTENDED_SKIN
     | MOLDPAK_FLAG_EXTENDED_MATERIALS
     | MOLDPAK_FLAG_WORLD_PHYSICS_NAV
-    | MOLDPAK_FLAG_COMPRESSED_TEXTURES;
+    | MOLDPAK_FLAG_COMPRESSED_TEXTURES
+    | MOLDPAK_FLAG_CLIP_EVENTS;
 
 const FNV1A64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A64_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -54,6 +57,7 @@ const MAX_BONES: usize = 1_024;
 const MAX_MORPH_TARGETS: usize = 256;
 const MAX_CLIPS: usize = 256;
 const MAX_CLIP_KEYS: usize = 16_384;
+const MAX_CLIP_EVENTS: usize = 4_096;
 const MAX_RAGDOLL_CAPSULES: usize = MAX_BONES;
 const MAX_SOCKETS: usize = 1_024;
 const MAX_SCENE_INSTANCES: usize = 1_000_000;
@@ -68,6 +72,7 @@ const MIN_BONE_BYTES: usize = 121;
 const MIN_MORPH_TARGET_BYTES: usize = 12;
 const MIN_CLIP_BYTES: usize = 8;
 const MIN_CLIP_KEY_BYTES: usize = 12;
+const MIN_CLIP_EVENT_BYTES: usize = 14;
 const MIN_FRAME_BYTES: usize = 48;
 const MIN_MORPH_WEIGHT_BYTES: usize = 8;
 const MIN_RAGDOLL_CAPSULE_BYTES: usize = 62;
@@ -118,6 +123,11 @@ impl MoldPackIndex {
     /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_COMPRESSED_TEXTURES`].
     pub fn compressed_textures(&self) -> bool {
         (self.header.flags & MOLDPAK_FLAG_COMPRESSED_TEXTURES) != 0
+    }
+
+    /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_CLIP_EVENTS`].
+    pub fn clip_events(&self) -> bool {
+        (self.header.flags & MOLDPAK_FLAG_CLIP_EVENTS) != 0
     }
 
     /// Look up an asset directory entry by exact name.
@@ -886,7 +896,11 @@ fn write_collider(
     Ok(())
 }
 
-fn write_clip(out: &mut Vec<u8>, clip: &Clip) -> std::result::Result<(), RuntimeError> {
+fn write_clip(
+    out: &mut Vec<u8>,
+    clip: &Clip,
+    clip_events: bool,
+) -> std::result::Result<(), RuntimeError> {
     write_str(out, &clip.name, "clip name")?;
     write_len(out, clip.keys.len(), MAX_CLIP_KEYS, "clip keys")?;
     for key in &clip.keys {
@@ -913,6 +927,32 @@ fn write_clip(out: &mut Vec<u8>, clip: &Clip) -> std::result::Result<(), Runtime
             write_f32(out, weight);
         }
     }
+    if clip_events {
+        write_len(out, clip.events.len(), MAX_CLIP_EVENTS, "clip events")?;
+        for ev in &clip.events {
+            write_f32(out, ev.time);
+            match &ev.kind {
+                ClipEventKind::HitFrame => write_u8(out, 0),
+                ClipEventKind::FootstepLeft => write_u8(out, 1),
+                ClipEventKind::FootstepRight => write_u8(out, 2),
+                ClipEventKind::VfxTrigger => write_u8(out, 3),
+                ClipEventKind::SoundCue => write_u8(out, 4),
+                ClipEventKind::Custom(tag) => {
+                    write_u8(out, 5);
+                    write_str(out, tag, "clip event custom kind")?;
+                }
+            }
+            write_str(out, &ev.name, "clip event name")?;
+            match &ev.bone {
+                Some(b) => {
+                    write_u8(out, 1);
+                    write_str(out, b, "clip event bone")?;
+                }
+                None => write_u8(out, 0),
+            }
+            write_f32(out, ev.weight);
+        }
+    }
     Ok(())
 }
 
@@ -920,6 +960,7 @@ fn write_skin(
     out: &mut Vec<u8>,
     skin: &PackSkin,
     extended_skin: bool,
+    clip_events: bool,
 ) -> std::result::Result<(), RuntimeError> {
     write_len(out, skin.bones.len(), MAX_BONES, "skin bones")?;
     for bone in &skin.bones {
@@ -973,7 +1014,7 @@ fn write_skin(
 
     write_len(out, skin.clips.len(), MAX_CLIPS, "skin clips")?;
     for clip in &skin.clips {
-        write_clip(out, clip)?;
+        write_clip(out, clip, clip_events)?;
     }
 
     if extended_skin {
@@ -1016,6 +1057,7 @@ fn write_asset(
     asset: &PackAsset,
     extended_skin: bool,
     extended_materials: bool,
+    clip_events: bool,
 ) -> std::result::Result<(), RuntimeError> {
     write_str(out, &asset.name, "asset name")?;
 
@@ -1050,7 +1092,7 @@ fn write_asset(
         None => write_u8(out, 0),
         Some(skin) => {
             write_u8(out, 1);
-            write_skin(out, skin, extended_skin)?;
+            write_skin(out, skin, extended_skin, clip_events)?;
         }
     }
     Ok(())
@@ -1426,7 +1468,7 @@ impl<'a> Reader<'a> {
         })
     }
 
-    fn read_clip(&mut self) -> std::result::Result<Clip, RuntimeError> {
+    fn read_clip(&mut self, clip_events: bool) -> std::result::Result<Clip, RuntimeError> {
         let name = self.read_str("clip name")?;
         let key_count = self.read_count(MAX_CLIP_KEYS, MIN_CLIP_KEY_BYTES, "clip keys")?;
         let mut keys = Vec::with_capacity(key_count);
@@ -1466,10 +1508,54 @@ impl<'a> Reader<'a> {
                 },
             });
         }
-        Ok(Clip { name, keys })
+        let events = if clip_events {
+            let event_count =
+                self.read_count(MAX_CLIP_EVENTS, MIN_CLIP_EVENT_BYTES, "clip events")?;
+            let mut events = Vec::with_capacity(event_count);
+            for _ in 0..event_count {
+                let time = self.read_f32()?;
+                let kind_tag = self.read_u8()?;
+                let kind = match kind_tag {
+                    0 => ClipEventKind::HitFrame,
+                    1 => ClipEventKind::FootstepLeft,
+                    2 => ClipEventKind::FootstepRight,
+                    3 => ClipEventKind::VfxTrigger,
+                    4 => ClipEventKind::SoundCue,
+                    5 => ClipEventKind::Custom(self.read_str("clip event custom kind")?),
+                    other => {
+                        return Err(invalid(format!(
+                            "unknown MOLDPAK1 clip event kind tag {other}"
+                        )));
+                    }
+                };
+                let ev_name = self.read_str("clip event name")?;
+                let has_bone = self.read_bool("clip event has_bone")?;
+                let bone = if has_bone {
+                    Some(self.read_str("clip event bone")?)
+                } else {
+                    None
+                };
+                let weight = self.read_f32()?;
+                events.push(ClipEvent {
+                    time,
+                    kind,
+                    name: ev_name,
+                    bone,
+                    weight,
+                });
+            }
+            events
+        } else {
+            Vec::new()
+        };
+        Ok(Clip { name, keys, events })
     }
 
-    fn read_skin(&mut self, extended_skin: bool) -> std::result::Result<PackSkin, RuntimeError> {
+    fn read_skin(
+        &mut self,
+        extended_skin: bool,
+        clip_events: bool,
+    ) -> std::result::Result<PackSkin, RuntimeError> {
         let bone_count = self.read_count(MAX_BONES, MIN_BONE_BYTES, "skin bones")?;
         let mut bones = Vec::with_capacity(bone_count);
         for _ in 0..bone_count {
@@ -1522,7 +1608,7 @@ impl<'a> Reader<'a> {
         let clip_count = self.read_count(MAX_CLIPS, MIN_CLIP_BYTES, "skin clips")?;
         let mut clips = Vec::with_capacity(clip_count);
         for _ in 0..clip_count {
-            clips.push(self.read_clip()?);
+            clips.push(self.read_clip(clip_events)?);
         }
 
         let (ragdoll_capsules, sockets) = if extended_skin {
@@ -1599,6 +1685,7 @@ impl<'a> Reader<'a> {
         &mut self,
         extended_skin: bool,
         extended_materials: bool,
+        clip_events: bool,
     ) -> std::result::Result<PackAsset, RuntimeError> {
         let name = self.read_str("asset name")?;
 
@@ -1630,7 +1717,7 @@ impl<'a> Reader<'a> {
         }
 
         let skin = if self.read_bool("asset has_skin")? {
-            Some(self.read_skin(extended_skin)?)
+            Some(self.read_skin(extended_skin, clip_events)?)
         } else {
             None
         };
@@ -1912,7 +1999,7 @@ fn estimate_collider_bytes(collider: &PackCollider) -> usize {
     size.saturating_add(24)
 }
 
-fn estimate_clip_bytes(clip: &Clip) -> usize {
+fn estimate_clip_bytes(clip: &Clip, clip_events: bool) -> usize {
     let mut size = 8usize.saturating_add(clip.name.len());
     for key in &clip.keys {
         size = size.saturating_add(12);
@@ -1921,10 +2008,22 @@ fn estimate_clip_bytes(clip: &Clip) -> usize {
             size = size.saturating_add(8usize.saturating_add(morph_name.len()));
         }
     }
+    if clip_events {
+        size = size.saturating_add(4);
+        for ev in &clip.events {
+            size = size.saturating_add(14usize.saturating_add(ev.name.len()));
+            if let ClipEventKind::Custom(tag) = &ev.kind {
+                size = size.saturating_add(4usize.saturating_add(tag.len()));
+            }
+            if let Some(b) = &ev.bone {
+                size = size.saturating_add(4usize.saturating_add(b.len()));
+            }
+        }
+    }
     size
 }
 
-fn estimate_skin_bytes(skin: &PackSkin, extended_skin: bool) -> usize {
+fn estimate_skin_bytes(skin: &PackSkin, extended_skin: bool, clip_events: bool) -> usize {
     let mut size = 4usize;
     for bone in &skin.bones {
         size = size.saturating_add(120usize.saturating_add(bone.name.len()));
@@ -1940,7 +2039,7 @@ fn estimate_skin_bytes(skin: &PackSkin, extended_skin: bool) -> usize {
     }
     size = size.saturating_add(4);
     for clip in &skin.clips {
-        size = size.saturating_add(estimate_clip_bytes(clip));
+        size = size.saturating_add(estimate_clip_bytes(clip, clip_events));
     }
     if extended_skin {
         size = size.saturating_add(4);
@@ -1964,6 +2063,7 @@ fn estimate_asset_encoded_bytes(
     asset: &PackAsset,
     extended_skin: bool,
     extended_materials: bool,
+    clip_events: bool,
 ) -> usize {
     let mut size = 4usize.saturating_add(asset.name.len());
     size = size.saturating_add(4);
@@ -1988,7 +2088,7 @@ fn estimate_asset_encoded_bytes(
     }
     size = size.saturating_add(1);
     if let Some(skin) = &asset.skin {
-        size = size.saturating_add(estimate_skin_bytes(skin, extended_skin));
+        size = size.saturating_add(estimate_skin_bytes(skin, extended_skin, clip_events));
     }
     size
 }
@@ -2010,6 +2110,7 @@ fn encode_assets_sequential(
     assets: &[PackAsset],
     extended_skin: bool,
     extended_materials: bool,
+    clip_events: bool,
 ) -> std::result::Result<Vec<Vec<u8>>, RuntimeError> {
     let mut encoded = Vec::with_capacity(assets.len());
     for asset in assets {
@@ -2017,8 +2118,15 @@ fn encode_assets_sequential(
             asset,
             extended_skin,
             extended_materials,
+            clip_events,
         ));
-        write_asset(&mut entry_buf, asset, extended_skin, extended_materials)?;
+        write_asset(
+            &mut entry_buf,
+            asset,
+            extended_skin,
+            extended_materials,
+            clip_events,
+        )?;
         encoded.push(entry_buf);
     }
     Ok(encoded)
@@ -2028,10 +2136,11 @@ fn encode_assets_parallel(
     assets: &[PackAsset],
     extended_skin: bool,
     extended_materials: bool,
+    clip_events: bool,
 ) -> std::result::Result<Vec<Vec<u8>>, RuntimeError> {
     #[cfg(target_arch = "wasm32")]
     {
-        encode_assets_sequential(assets, extended_skin, extended_materials)
+        encode_assets_sequential(assets, extended_skin, extended_materials, clip_events)
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -2040,7 +2149,12 @@ fn encode_assets_parallel(
             .min(assets.len())
             .min(8);
         if assets.len() < 2 || workers <= 1 {
-            return encode_assets_sequential(assets, extended_skin, extended_materials);
+            return encode_assets_sequential(
+                assets,
+                extended_skin,
+                extended_materials,
+                clip_events,
+            );
         }
         let chunk_size = assets.len().div_ceil(workers);
         let mut chunks = assets.chunks(chunk_size);
@@ -2049,11 +2163,21 @@ fn encode_assets_parallel(
             let handles: Vec<_> = chunks
                 .map(|chunk| {
                     scope.spawn(move || {
-                        encode_assets_sequential(chunk, extended_skin, extended_materials)
+                        encode_assets_sequential(
+                            chunk,
+                            extended_skin,
+                            extended_materials,
+                            clip_events,
+                        )
                     })
                 })
                 .collect();
-            let first = encode_assets_sequential(first_chunk, extended_skin, extended_materials);
+            let first = encode_assets_sequential(
+                first_chunk,
+                extended_skin,
+                extended_materials,
+                clip_events,
+            );
             let rest: Vec<_> = handles
                 .into_iter()
                 .map(|h| h.join().expect("MOLDPAK1 asset encoder worker panicked"))
@@ -2100,6 +2224,14 @@ impl MoldPack {
             .any(|a| a.materials.iter().any(Material::has_extensions))
     }
 
+    fn has_clip_events(&self) -> bool {
+        self.assets.iter().any(|a| {
+            a.skin
+                .as_ref()
+                .is_some_and(|s| s.clips.iter().any(|c| !c.events.is_empty()))
+        })
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn assemble_indexed_bytes(
         &self,
@@ -2107,6 +2239,7 @@ impl MoldPack {
         scene_count: u32,
         extended_skin: bool,
         extended_materials: bool,
+        clip_events: bool,
         encoded_assets: Vec<Vec<u8>>,
         encoded_scenes: Vec<Vec<u8>>,
         total_scene_bytes: usize,
@@ -2155,6 +2288,11 @@ impl MoldPack {
                 MOLDPAK_FLAG_EXTENDED_MATERIALS
             } else {
                 0
+            }
+            | if clip_events {
+                MOLDPAK_FLAG_CLIP_EVENTS
+            } else {
+                0
             };
         let mut buf = Vec::with_capacity(total_size);
         // 32-byte header: magic (8), version (4), flags (4), asset_count (4),
@@ -2199,11 +2337,13 @@ impl MoldPack {
         Ok(buf)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn assemble_unindexed_bytes(
         asset_count: u32,
         scene_count: u32,
         extended_skin: bool,
         extended_materials: bool,
+        clip_events: bool,
         encoded_assets: Vec<Vec<u8>>,
         encoded_scenes: Vec<Vec<u8>>,
         total_scene_bytes: usize,
@@ -2225,6 +2365,10 @@ impl MoldPack {
             0
         }) | (if extended_materials {
             MOLDPAK_FLAG_EXTENDED_MATERIALS
+        } else {
+            0
+        }) | (if clip_events {
+            MOLDPAK_FLAG_CLIP_EVENTS
         } else {
             0
         });
@@ -2257,14 +2401,16 @@ impl MoldPack {
         let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
         let extended_skin = self.has_extended_skin();
         let extended_materials = self.has_extended_materials();
+        let clip_events = self.has_clip_events();
         let encoded_assets =
-            encode_assets_parallel(&self.assets, extended_skin, extended_materials)?;
+            encode_assets_parallel(&self.assets, extended_skin, extended_materials, clip_events)?;
         let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
         self.assemble_indexed_bytes(
             asset_count,
             scene_count,
             extended_skin,
             extended_materials,
+            clip_events,
             encoded_assets,
             encoded_scenes,
             total_scene_bytes,
@@ -2437,6 +2583,7 @@ impl MoldPack {
         }
         let extended_skin = (header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
         let extended_materials = (header.flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0;
+        let clip_events = (header.flags & MOLDPAK_FLAG_CLIP_EVENTS) != 0;
         let has_world_data = (header.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) != 0;
         let has_compressed_textures = (header.flags & MOLDPAK_FLAG_COMPRESSED_TEXTURES) != 0;
 
@@ -2456,7 +2603,7 @@ impl MoldPack {
         let mut assets = Vec::with_capacity(asset_count);
         for i in 0..asset_count {
             let start_pos = reader.pos as u64;
-            let asset = reader.read_asset(extended_skin, extended_materials)?;
+            let asset = reader.read_asset(extended_skin, extended_materials, clip_events)?;
             if let Some(idx) = &index {
                 let entry = &idx.assets[i];
                 let expected_end = entry.byte_offset + entry.byte_len;
@@ -2598,14 +2745,16 @@ impl MoldPack {
         let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
         let extended_skin = self.has_extended_skin();
         let extended_materials = self.has_extended_materials();
+        let clip_events = self.has_clip_events();
         let encoded_assets =
-            encode_assets_parallel(&self.assets, extended_skin, extended_materials)?;
+            encode_assets_parallel(&self.assets, extended_skin, extended_materials, clip_events)?;
         let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
         Self::assemble_unindexed_bytes(
             asset_count,
             scene_count,
             extended_skin,
             extended_materials,
+            clip_events,
             encoded_assets,
             encoded_scenes,
             total_scene_bytes,
@@ -3009,6 +3158,7 @@ impl MoldPack {
     ) -> std::result::Result<PackAsset, RuntimeError> {
         let extended_skin = (header_flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
         let extended_materials = (header_flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0;
+        let clip_events = (header_flags & MOLDPAK_FLAG_CLIP_EVENTS) != 0;
         let len = usize::try_from(entry.byte_len).map_err(|_| {
             invalid(format!(
                 "MOLDPAK1 asset '{}' byte_len exceeds usize",
@@ -3024,7 +3174,7 @@ impl MoldPack {
             )));
         }
         let mut reader = Reader::new(&slice, 0);
-        let asset = reader.read_asset(extended_skin, extended_materials)?;
+        let asset = reader.read_asset(extended_skin, extended_materials, clip_events)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
@@ -3115,6 +3265,7 @@ impl MoldPack {
         let idx = Self::inspect_index(bytes)?;
         let extended_skin = idx.extended_skin();
         let extended_materials = idx.extended_materials();
+        let clip_events = idx.clip_events();
         let entry = idx.assets.get(index).ok_or_else(|| {
             invalid(format!(
                 "MOLDPAK1 asset index {index} out of bounds (asset_count={})",
@@ -3123,7 +3274,7 @@ impl MoldPack {
         })?;
         let slice = entry_slice(bytes, entry, "asset")?;
         let mut reader = Reader::new(slice, 0);
-        let asset = reader.read_asset(extended_skin, extended_materials)?;
+        let asset = reader.read_asset(extended_skin, extended_materials, clip_events)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
@@ -3149,6 +3300,7 @@ impl MoldPack {
         let idx = Self::inspect_index(bytes)?;
         let extended_skin = idx.extended_skin();
         let extended_materials = idx.extended_materials();
+        let clip_events = idx.clip_events();
         let entry = idx
             .assets
             .iter()
@@ -3156,7 +3308,7 @@ impl MoldPack {
             .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?;
         let slice = entry_slice(bytes, entry, "asset")?;
         let mut reader = Reader::new(slice, 0);
-        let asset = reader.read_asset(extended_skin, extended_materials)?;
+        let asset = reader.read_asset(extended_skin, extended_materials, clip_events)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",

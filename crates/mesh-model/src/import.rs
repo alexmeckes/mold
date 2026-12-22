@@ -3989,7 +3989,11 @@ fn parse_gltf_animation_clips(
             format!("clip_{anim_idx}"),
             &mut used_clip_names,
         );
-        clips.push(character_skin::Clip { name, keys });
+        clips.push(character_skin::Clip {
+            name,
+            keys,
+            events: Vec::new(),
+        });
     }
 
     clips

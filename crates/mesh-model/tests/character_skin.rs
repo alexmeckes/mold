@@ -332,6 +332,7 @@ fn invalid_poses_are_inspectable_closed_volume_and_step_keys() {
             },
             PoseKey { time: 1., pose: p },
         ],
+        events: Vec::new(),
     });
     assert!(
         sample_clip(&m, 7, &d, "turn", 0.9)
@@ -446,6 +447,7 @@ fn glb_contains_real_skin_morph_inverse_bind_and_step_animation() {
             },
             PoseKey { time: 1., pose: p },
         ],
+        events: Vec::new(),
     });
     let bytes = glb(&m, 7, &d, &game::export::Options::default()).unwrap();
     if let Ok(path) = std::env::var("CHARACTER_SKIN_TEST_GLB_PATH") {
@@ -764,6 +766,7 @@ fn accepted_near_rigid_frames_have_matching_cpu_and_decoded_glb_rest_and_pose() 
                 },
                 PoseKey { time: 1., pose },
             ],
+            events: Vec::new(),
         });
         let bytes = glb(&m, 7, &d, &game::export::Options::default()).unwrap();
         let (j, bin) = glb_parts(&bytes);

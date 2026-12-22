@@ -2610,6 +2610,7 @@ impl Model {
         let clip = Clip {
             name: name.clone(),
             keys: pose_keys,
+            events: Vec::new(),
         };
         let next_def = self.with_validated_mesh(|| {
             let reports =
