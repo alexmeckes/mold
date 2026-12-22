@@ -1,4 +1,7 @@
-//! Standalone `mold preview <file.moldpack | file.glb>` CLI and Studio 3.0 pack snapshot builder.
+//! Standalone `mold preview <file.moldpack | file.glb>` CLI and Studio 4.0 pack snapshot builder.
+#[path = "preview_studio4.rs"]
+mod studio4;
+
 use crate::mcp::live_server::{self, LiveViewportServer};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use mesh_model::{
@@ -8,7 +11,7 @@ use mesh_model::{
     import::ImportOptions,
     moldpack::{
         MOLDPAK_MAGIC, MoldPack, PackAsset, PackCollider, PackMesh, PackScene, PackSceneInstance,
-        PackSkin, pack_asset_from_mesh,
+        PackSkin, WorldPhysicsNav, pack_asset_from_mesh,
     },
 };
 use serde::Serialize;
@@ -35,6 +38,16 @@ pub struct PreviewAssetSummary {
     pub has_colors: bool,
     pub ragdoll_capsules: usize,
     pub sockets: usize,
+    #[serde(default)]
+    pub navmesh_polys: usize,
+    #[serde(default)]
+    pub navmesh_off_mesh_links: usize,
+    #[serde(default)]
+    pub clipping_penetrating_vertices: usize,
+    #[serde(default)]
+    pub trim_sheet_bleed_triangles: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub readability_score_pct: Option<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -82,10 +95,11 @@ struct PreviewArgs {
     port: u16,
     no_open: bool,
     dump_summary: bool,
+    clip_audit: bool,
 }
 
 fn preview_usage() -> &'static str {
-    "usage: mold preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]"
+    "usage: mold preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary] [--clip-audit]"
 }
 
 fn parse_preview_args(
@@ -97,6 +111,7 @@ fn parse_preview_args(
     let mut port: Option<u16> = None;
     let mut no_open = false;
     let mut dump_summary = false;
+    let mut clip_audit = false;
 
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -113,6 +128,7 @@ fn parse_preview_args(
             }
             "--no-open" if !no_open => no_open = true,
             "--dump-summary" if !dump_summary => dump_summary = true,
+            "--clip-audit" if !clip_audit => clip_audit = true,
             other if other.starts_with('-') => return Err(preview_usage().to_owned()),
             positional if path.is_none() => path = Some(PathBuf::from(positional)),
             _ => return Err(preview_usage().to_owned()),
@@ -126,6 +142,7 @@ fn parse_preview_args(
         port: port.unwrap_or(DEFAULT_PREVIEW_PORT),
         no_open,
         dump_summary,
+        clip_audit,
     })
 }
 
@@ -458,6 +475,8 @@ fn pack_asset_to_snapshot(
     asset: &PackAsset,
     view_index: usize,
     backend_label: &str,
+    world: Option<&WorldPhysicsNav>,
+    force_clip_audit: bool,
 ) -> std::result::Result<(PreviewAssetSummary, String), String> {
     let Some((lod0_idx, lod0)) = select_lod0(asset) else {
         let empty = live_server::empty_snapshot_json(&asset.name, view_index as u64, backend_label);
@@ -473,6 +492,11 @@ fn pack_asset_to_snapshot(
             has_colors: false,
             ragdoll_capsules: asset.skin.as_ref().map_or(0, |s| s.ragdoll_capsules.len()),
             sockets: asset.skin.as_ref().map_or(0, |s| s.sockets.len()),
+            navmesh_polys: 0,
+            navmesh_off_mesh_links: 0,
+            clipping_penetrating_vertices: 0,
+            trim_sheet_bleed_triangles: 0,
+            readability_score_pct: None,
         };
         return Ok((summary, empty));
     };
@@ -614,6 +638,27 @@ fn pack_asset_to_snapshot(
     root.insert("roles".to_owned(), json!([]));
     root.insert("lods".to_owned(), Value::Array(lods_json));
     root.insert("colliders".to_owned(), Value::Array(colliders_json));
+    let owned_materials: BTreeMap<u32, Material> = slot_to_mat
+        .iter()
+        .map(|(&slot, &mat)| (slot, mat.clone()))
+        .collect();
+    let owned_textures: BTreeMap<String, Vec<u8>> = asset
+        .textures
+        .iter()
+        .map(|t| (t.uri.clone(), t.png_bytes.clone()))
+        .collect();
+    let (studio4_json, studio4_summary) = studio4::build_asset_studio4_payload(
+        asset,
+        &lod0.positions,
+        &triangles,
+        &corner_uvs,
+        &triangle_materials,
+        &owned_materials,
+        &owned_textures,
+        world,
+        force_clip_audit,
+    );
+
     if let Some(skel) = skeleton {
         root.insert("skeleton".to_owned(), skel);
     }
@@ -622,6 +667,9 @@ fn pack_asset_to_snapshot(
             "embedded_textures".to_owned(),
             Value::Array(embedded_textures),
         );
+    }
+    if let Some(s4) = studio4_json {
+        root.insert("studio4".to_owned(), s4);
     }
 
     let snapshot_json = serde_json::to_string(&Value::Object(root)).map_err(|e| {
@@ -642,6 +690,13 @@ fn pack_asset_to_snapshot(
         has_colors,
         ragdoll_capsules: asset.skin.as_ref().map_or(0, |s| s.ragdoll_capsules.len()),
         sockets: asset.skin.as_ref().map_or(0, |s| s.sockets.len()),
+        navmesh_polys: studio4_summary.navmesh_polys,
+        navmesh_off_mesh_links: studio4_summary.navmesh_off_mesh_links,
+        clipping_penetrating_vertices: studio4_summary.clipping_penetrating_vertices,
+        trim_sheet_bleed_triangles: studio4_summary.trim_sheet_bleed_triangles,
+        readability_score_pct: studio4_summary
+            .readability_score
+            .map(|s| s.round().clamp(0.0, 100.0) as u8),
     };
     Ok((summary, snapshot_json))
 }
@@ -775,6 +830,7 @@ fn synthesize_scene_snapshot(
     assets_by_name: &BTreeMap<&str, &PackAsset>,
     view_index: usize,
     backend_label: &str,
+    world: Option<&WorldPhysicsNav>,
 ) -> std::result::Result<(PreviewAssetSummary, String), String> {
     let view_name = format!("[Scene] {}", scene.name);
 
@@ -1057,11 +1113,21 @@ fn synthesize_scene_snapshot(
     root.insert("lods".to_owned(), json!([]));
     let collider_count = colliders_json.len();
     root.insert("colliders".to_owned(), Value::Array(colliders_json));
+    let (studio4_json, studio4_summary) = studio4::build_scene_studio4_payload(
+        &scene.name,
+        &positions,
+        &triangles,
+        &corner_uvs,
+        world,
+    );
     if !embedded_textures.is_empty() {
         root.insert(
             "embedded_textures".to_owned(),
             Value::Array(embedded_textures),
         );
+    }
+    if let Some(s4) = studio4_json {
+        root.insert("studio4".to_owned(), s4);
     }
 
     let snapshot_json = serde_json::to_string(&Value::Object(root)).map_err(|e| {
@@ -1082,16 +1148,34 @@ fn synthesize_scene_snapshot(
         has_colors: any_colors,
         ragdoll_capsules: 0,
         sockets: 0,
+        navmesh_polys: studio4_summary.navmesh_polys,
+        navmesh_off_mesh_links: studio4_summary.navmesh_off_mesh_links,
+        clipping_penetrating_vertices: 0,
+        trim_sheet_bleed_triangles: studio4_summary.trim_sheet_bleed_triangles,
+        readability_score_pct: None,
     };
     Ok((summary, snapshot_json))
 }
 
-/// Convert a decoded [`MoldPack`] into a complete Studio 3.0 [`PreviewPayload`].
+/// Convert a decoded [`MoldPack`] into a complete Studio 4.0 [`PreviewPayload`].
 pub fn build_preview_payload_from_moldpack(
     pack: &MoldPack,
     format: &str,
     path: &str,
     title: &str,
+) -> std::result::Result<PreviewPayload, String> {
+    build_preview_payload_from_moldpack_with_world(pack, None, format, path, title, false)
+}
+
+/// Convert a decoded [`MoldPack`] plus optional [`WorldPhysicsNav`] extensions into a Studio 4.0
+/// [`PreviewPayload`].
+pub fn build_preview_payload_from_moldpack_with_world(
+    pack: &MoldPack,
+    world: Option<&WorldPhysicsNav>,
+    format: &str,
+    path: &str,
+    title: &str,
+    force_clip_audit: bool,
 ) -> std::result::Result<PreviewPayload, String> {
     let mut assets_by_name: BTreeMap<&str, &PackAsset> = BTreeMap::new();
     for asset in &pack.assets {
@@ -1103,7 +1187,8 @@ pub fn build_preview_payload_from_moldpack(
 
     for scene in &pack.scenes {
         let idx = view_summaries.len();
-        let (summary, snap) = synthesize_scene_snapshot(scene, &assets_by_name, idx, format)?;
+        let (summary, snap) =
+            synthesize_scene_snapshot(scene, &assets_by_name, idx, format, world)?;
         view_summaries.push(summary);
         asset_snapshots.push(snap);
     }
@@ -1114,7 +1199,7 @@ pub fn build_preview_payload_from_moldpack(
 
     for asset in &pack.assets {
         let idx = view_summaries.len();
-        let (summary, snap) = pack_asset_to_snapshot(asset, idx, format)?;
+        let (summary, snap) = pack_asset_to_snapshot(asset, idx, format, world, force_clip_audit)?;
         total_vertices = total_vertices.saturating_add(summary.vertices);
         total_triangles = total_triangles.saturating_add(summary.triangles);
         total_textures = total_textures.saturating_add(summary.textures);
@@ -1131,11 +1216,27 @@ pub fn build_preview_payload_from_moldpack(
         })
         .collect();
 
+    let world_nav_summary = world.filter(|w| !w.is_empty()).map(|w| {
+        let nav_polys: usize = w.navmeshes.values().map(|n| n.polys.len()).sum();
+        let nav_portals: usize = w.navmeshes.values().map(|n| n.portals.len()).sum();
+        let off_mesh_links: usize = w.navmeshes.values().map(|n| n.off_mesh_links.len()).sum();
+        let bvh_tris: usize = w.trimesh_bvhs.values().map(|b| b.indices.len()).sum();
+        json!({
+            "navmesh_count": w.navmeshes.len(),
+            "bvh_count": w.trimesh_bvhs.len(),
+            "navmesh_polys": nav_polys,
+            "navmesh_portals": nav_portals,
+            "off_mesh_links": off_mesh_links,
+            "bvh_triangles": bvh_tris,
+        })
+    });
+
     let manifest_json = serde_json::to_string(&json!({
         "pack_mode": true,
         "title": title,
         "assets": view_summaries,
         "scenes": scenes,
+        "world_physics_nav": world_nav_summary,
     }))
     .map_err(|e| format!("failed to serialize /pack.json manifest: {e}"))?;
 
@@ -1147,6 +1248,7 @@ pub fn build_preview_payload_from_moldpack(
         "total_vertices": total_vertices,
         "total_triangles": total_triangles,
         "total_textures": total_textures,
+        "world_physics_nav": world_nav_summary,
     }))
     .map_err(|e| format!("failed to serialize preview summary JSON: {e}"))?;
 
@@ -1165,8 +1267,16 @@ pub fn build_preview_payload_from_moldpack(
     })
 }
 
-/// Load a `.moldpack` or `.glb` file from disk and build its Studio 3.0 [`PreviewPayload`].
+/// Load a `.moldpack` or `.glb` file from disk and build its Studio 4.0 [`PreviewPayload`].
 pub fn build_preview_payload_from_file(path: &Path) -> std::result::Result<PreviewPayload, String> {
+    build_preview_payload_from_file_with_options(path, false)
+}
+
+/// Load a `.moldpack` or `.glb` file from disk with optional forced clipping heatmap audit.
+pub fn build_preview_payload_from_file_with_options(
+    path: &Path,
+    force_clip_audit: bool,
+) -> std::result::Result<PreviewPayload, String> {
     let bytes = std::fs::read(path)
         .map_err(|e| format!("failed to read preview input '{}': {e}", path.display()))?;
     let path_str = path.display().to_string();
@@ -1184,9 +1294,17 @@ pub fn build_preview_payload_from_file(path: &Path) -> std::result::Result<Previ
     if bytes.starts_with(MOLDPAK_MAGIC)
         || (ext.as_deref() == Some("moldpack") && !bytes.starts_with(b"glTF"))
     {
-        let pack = MoldPack::from_bytes(&bytes)
+        let (pack, world, _compressed_textures) = MoldPack::from_bytes_with_extensions(&bytes)
             .map_err(|e| format!("failed to decode .moldpack '{}': {e}", path.display()))?;
-        return build_preview_payload_from_moldpack(&pack, "moldpack", &path_str, &title);
+        let world_ref = (!world.is_empty()).then_some(&world);
+        return build_preview_payload_from_moldpack_with_world(
+            &pack,
+            world_ref,
+            "moldpack",
+            &path_str,
+            &title,
+            force_clip_audit,
+        );
     }
 
     if bytes.starts_with(b"glTF") || ext.as_deref() == Some("glb") {
@@ -1215,7 +1333,14 @@ pub fn build_preview_payload_from_file(path: &Path) -> std::result::Result<Previ
             assets: vec![asset],
             scenes: Vec::new(),
         };
-        return build_preview_payload_from_moldpack(&pack, "glb", &path_str, &title);
+        return build_preview_payload_from_moldpack_with_world(
+            &pack,
+            None,
+            "glb",
+            &path_str,
+            &title,
+            force_clip_audit,
+        );
     }
 
     Err(format!(
@@ -1243,7 +1368,7 @@ fn try_open_browser(url: &str) {
 
 pub(crate) fn run_cli(args: impl IntoIterator<Item = String>) -> crate::Result<()> {
     let parsed = parse_preview_args(args)?;
-    let payload = build_preview_payload_from_file(&parsed.path)?;
+    let payload = build_preview_payload_from_file_with_options(&parsed.path, parsed.clip_audit)?;
 
     if parsed.dump_summary {
         println!("{}", payload.summary_json);
@@ -1254,7 +1379,7 @@ pub(crate) fn run_cli(args: impl IntoIterator<Item = String>) -> crate::Result<(
     let url = server.url();
     {
         let mut out = io::stdout().lock();
-        let _ = writeln!(out, "Mold • Studio 3.0 Pack Inspector");
+        let _ = writeln!(out, "Mold • Studio 4.0 Live Inspector");
         let _ = writeln!(out, "  File:     {} ({})", payload.path, payload.format);
         let _ = writeln!(
             out,
@@ -1351,9 +1476,11 @@ mod tests {
         assert_eq!(args.port, 8765);
         assert!(!args.no_open);
         assert!(!args.dump_summary);
+        assert!(!args.clip_audit);
 
         let args2 = parse_preview_args(vec![
             "--dump-summary".into(),
+            "--clip-audit".into(),
             "--port".into(),
             "0".into(),
             "--bind".into(),
@@ -1367,6 +1494,7 @@ mod tests {
         assert_eq!(args2.port, 0);
         assert!(args2.no_open);
         assert!(args2.dump_summary);
+        assert!(args2.clip_audit);
 
         assert!(parse_preview_args(Vec::<String>::new()).is_err());
         assert!(parse_preview_args(vec!["--unknown".into(), "a.glb".into()]).is_err());
@@ -1718,5 +1846,455 @@ mod tests {
         let summary: Value = serde_json::from_str(&payload.summary_json).expect("summary json");
         assert_eq!(summary["format"], json!("glb"));
         assert_eq!(summary["total_triangles"], json!(12));
+    }
+
+    #[test]
+    fn preview_studio4_navmesh_overlay_from_compiled_ribstone_reach_moldpack() {
+        let compiled = mesh_world::compile_zone(&mesh_world::ZoneManifest::ribstone_reach_sample())
+            .expect("compile ribstone_reach_sample");
+        let tmp = std::env::temp_dir().join(format!(
+            "mold-preview-studio4-zone-{}.moldpack",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, &compiled.pack_bytes).expect("write zone moldpack");
+        let payload = build_preview_payload_from_file(&tmp).expect("build zone preview payload");
+        let _ = std::fs::remove_file(&tmp);
+
+        assert!(
+            !payload.scenes.is_empty(),
+            "compiled zone should have scene"
+        );
+        let scene_snap: Value =
+            serde_json::from_str(&payload.asset_snapshots[0]).expect("scene snapshot json");
+        let nav = &scene_snap["studio4"]["navmesh_overlay"];
+        assert!(
+            nav.is_object(),
+            "navmesh_overlay must be present on zone scene"
+        );
+        assert!(
+            nav["poly_count"].as_u64().unwrap_or(0) > 0,
+            "navmesh must report walkable polys"
+        );
+        assert!(
+            !nav["walkable_triangles"].as_array().unwrap().is_empty(),
+            "navmesh must emit triangulated walkable fills"
+        );
+        assert!(
+            !nav["boundary_edges"].as_array().unwrap().is_empty(),
+            "navmesh must emit boundary outlines"
+        );
+        assert!(
+            nav["off_mesh_link_count"].as_u64().unwrap_or(0) >= 1,
+            "ribstone_reach_sample must include off-mesh links"
+        );
+        let first_arc = nav["off_mesh_links"][0]["arc"]
+            .as_array()
+            .expect("off-mesh link arc");
+        assert!(
+            first_arc.len() >= 10,
+            "off-mesh link arc should be smoothly sampled"
+        );
+        assert!(
+            nav["bvh_triangles"].as_u64().unwrap_or(0) > 0,
+            "TrimeshBvh triangles should be reported"
+        );
+        assert!(
+            !nav["sightlines"].as_array().unwrap().is_empty(),
+            "BVH sightline rays should be sampled"
+        );
+
+        let summary: Value = serde_json::from_str(&payload.summary_json).expect("summary json");
+        assert!(
+            summary["world_physics_nav"]["navmesh_polys"]
+                .as_u64()
+                .unwrap_or(0)
+                > 0
+        );
+        assert!(payload.assets[0].navmesh_polys > 0);
+        assert!(payload.assets[0].navmesh_off_mesh_links >= 1);
+    }
+
+    #[test]
+    fn preview_studio4_trim_sheet_inspector_zero_bleed_and_bleed_detection() {
+        let spec = mesh_world::TrimSheetSpec::medieval_stone_kit();
+        let base_wall = make_subdivided_box([4.0, 0.5, 3.0], 2);
+        let assignments = mesh_world::auto_assign_architectural_bands(&base_wall, &spec);
+        let (wall, _) =
+            mesh_world::unwrap_to_trim_sheet(&base_wall, &spec, &assignments, "ashlar_wall")
+                .expect("unwrap_to_trim_sheet");
+
+        let clean_asset = pack_asset_from_mesh(
+            "clean_wall",
+            &wall,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            None,
+        )
+        .expect("pack clean wall");
+        let clean_pack = MoldPack {
+            assets: vec![clean_asset],
+            scenes: Vec::new(),
+        };
+        let clean_payload =
+            build_preview_payload_from_moldpack(&clean_pack, "moldpack", "clean.moldpack", "clean")
+                .expect("clean payload");
+        let clean_snap: Value =
+            serde_json::from_str(&clean_payload.asset_snapshots[0]).expect("clean snap");
+        let clean_trim = &clean_snap["studio4"]["trim_sheet_inspector"];
+        assert_eq!(clean_trim["bleed_triangles"], json!(0));
+        assert_eq!(clean_trim["passed"], json!(true));
+        assert!(
+            clean_trim["mean_texels_per_meter"].as_f64().unwrap_or(0.0) > 0.0,
+            "expected positive texel density"
+        );
+        let bands = clean_trim["triangle_bands"].as_array().unwrap();
+        assert!(!bands.is_empty());
+        assert!(
+            bands.iter().all(|b| b.as_i64().unwrap_or(-1) >= 0),
+            "clean trim piece should have zero -1 bleed markers"
+        );
+
+        // Now create a bleeding mesh whose UVs cross multiple trim bands.
+        let mut bleeding_wall = wall.clone();
+        if let Some(face) = bleeding_wall.faces.values_mut().next() {
+            face.corner_uvs = vec![[0.0, 0.05], [1.0, 0.50], [1.0, 0.95], [0.0, 0.95]]
+                .into_iter()
+                .take(face.vertices.len())
+                .collect();
+        }
+        let bleed_asset = pack_asset_from_mesh(
+            "bleed_wall",
+            &bleeding_wall,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            None,
+        )
+        .expect("pack bleed wall");
+        let bleed_pack = MoldPack {
+            assets: vec![bleed_asset],
+            scenes: Vec::new(),
+        };
+        let bleed_payload =
+            build_preview_payload_from_moldpack(&bleed_pack, "moldpack", "bleed.moldpack", "bleed")
+                .expect("bleed payload");
+        let bleed_snap: Value =
+            serde_json::from_str(&bleed_payload.asset_snapshots[0]).expect("bleed snap");
+        let bleed_trim = &bleed_snap["studio4"]["trim_sheet_inspector"];
+        assert!(
+            bleed_trim["bleed_triangles"].as_u64().unwrap_or(0) > 0,
+            "cross-band UVs must flag V-bleed triangles"
+        );
+        assert_eq!(bleed_trim["passed"], json!(false));
+        assert!(
+            bleed_trim["triangle_bands"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|b| b.as_i64() == Some(-1))
+        );
+        assert!(bleed_payload.assets[0].trim_sheet_bleed_triangles > 0);
+    }
+
+    #[test]
+    fn preview_studio4_readability_hud_populates_scores_and_warnings() {
+        let mesh = make_subdivided_box([0.6, 0.4, 1.8], 2);
+        let mut mats = BTreeMap::new();
+        mats.insert(
+            0,
+            Material {
+                name: Some("hero_armor".to_owned()),
+                base_color: [0.55, 0.58, 0.64, 1.0],
+                metallic: 0.7,
+                roughness: 0.35,
+                ..Default::default()
+            },
+        );
+        let asset = pack_asset_from_mesh(
+            "hero_prop",
+            &mesh,
+            &[],
+            &[],
+            &mats,
+            &EmbeddedTextures::new(),
+            None,
+        )
+        .expect("pack hero");
+        let pack = MoldPack {
+            assets: vec![asset],
+            scenes: Vec::new(),
+        };
+        let payload = build_preview_payload_from_moldpack(&pack, "moldpack", "hero.moldpack", "h")
+            .expect("hero payload");
+        let snap: Value = serde_json::from_str(&payload.asset_snapshots[0]).expect("hero snap");
+        let hud = &snap["studio4"]["readability_hud"];
+        assert!(hud.is_object(), "readability_hud must be present");
+        let score = hud["overall_readability_score"].as_f64().expect("score");
+        assert!(
+            (0.0..=100.0).contains(&score),
+            "readability score {score} must be in 0..=100"
+        );
+        assert_eq!(hud["camera_distance"], json!(12.0));
+        assert!(hud["mean_silhouette_coverage"].as_f64().unwrap_or(0.0) > 0.0);
+        assert!(hud["warnings"].is_array());
+        assert!(payload.assets[0].readability_score_pct.is_some());
+    }
+
+    #[test]
+    fn preview_studio4_clipping_heatmap_flags_intersecting_garment() {
+        // 1. Direct rigged body + intersecting garment test via `audit_pose_clipping`.
+        let body = make_subdivided_box([0.40, 0.30, 1.20], 2);
+        let bones = preset_bones(&body, RigPreset::SpineChain, Some(3)).expect("body bones");
+        let body_skin = auto_bind(&body, 1, bones.clone(), &AutoSkinOptions::default())
+            .expect("body skin")
+            .definition;
+
+        // Garment box deliberately slightly narrower in X so its sides penetrate inside `body`.
+        let garment = make_subdivided_box([0.32, 0.36, 0.60], 2);
+        let garment_skin = auto_bind(&garment, 1, bones, &AutoSkinOptions::default())
+            .expect("garment skin")
+            .definition;
+
+        let heatmap = studio4::build_clipping_heatmap_from_meshes(
+            &body,
+            &body_skin,
+            &garment,
+            &garment_skin,
+            &[],
+            &mesh_model::game::PoseClippingOptions::default(),
+        )
+        .expect("clipping heatmap from meshes");
+        assert_eq!(heatmap["passed"], json!(false));
+        assert!(
+            heatmap["penetrating_vertices"].as_u64().unwrap_or(0) > 0,
+            "intersecting garment must report penetrating vertices"
+        );
+        assert!(
+            heatmap["worst_penetration_depth"].as_f64().unwrap_or(0.0) > 0.01,
+            "worst penetration depth should reflect inward poke-through"
+        );
+        let heat_arr = heatmap["vertex_heat"].as_array().expect("vertex_heat");
+        assert_eq!(heat_arr.len(), garment.vertices.len());
+        assert!(
+            heat_arr.iter().any(|v| v.as_f64().unwrap_or(0.0) > 0.5),
+            "at least one penetrating vertex must have elevated heat"
+        );
+
+        // 2. Combined two-submesh PackAsset test via `build_preview_payload_from_moldpack_with_world`
+        //    (merges packed body + intersecting garment LOD0 into two distinct material slots,
+        //    matching imported GLB / layered equipment pack assets).
+        let body_asset = pack_asset_from_mesh(
+            "body",
+            &body,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            None,
+        )
+        .expect("pack body");
+        let garm_asset = pack_asset_from_mesh(
+            "tunic",
+            &garment,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            None,
+        )
+        .expect("pack garment");
+        let b_lod = &body_asset.lods[0];
+        let g_lod = &garm_asset.lods[0];
+        let v_base = b_lod.positions.len() as u32;
+        let mut positions = b_lod.positions.clone();
+        positions.extend_from_slice(&g_lod.positions);
+        let mut normals = b_lod.normals.clone();
+        normals.extend_from_slice(&g_lod.normals);
+        let mut uvs = b_lod.uvs.clone();
+        uvs.extend_from_slice(&g_lod.uvs);
+        let mut tangents = b_lod.tangents.clone();
+        tangents.extend_from_slice(&g_lod.tangents);
+        let mut indices = b_lod.indices.clone();
+        let g_idx_offset = indices.len() as u32;
+        indices.extend(g_lod.indices.iter().map(|&i| i + v_base));
+        let layered_lod = PackMesh {
+            name: "layered_hero_lod0".to_owned(),
+            lod_level: 0,
+            max_distance_error: 0.0,
+            max_normal_error_deg: 0.0,
+            bounds: b_lod.bounds,
+            positions,
+            normals,
+            uvs,
+            colors: Vec::new(),
+            tangents,
+            indices,
+            submeshes: vec![
+                mold_runtime::PackSubMesh {
+                    material_index: 0,
+                    material_slot: 0,
+                    index_offset: 0,
+                    index_count: b_lod.indices.len() as u32,
+                },
+                mold_runtime::PackSubMesh {
+                    material_index: 1,
+                    material_slot: 1,
+                    index_offset: g_idx_offset,
+                    index_count: g_lod.indices.len() as u32,
+                },
+            ],
+        };
+        let layered_asset = PackAsset {
+            name: "layered_hero".to_owned(),
+            lods: vec![layered_lod],
+            colliders: Vec::new(),
+            materials: vec![
+                Material {
+                    name: Some("body".to_owned()),
+                    ..Default::default()
+                },
+                Material {
+                    name: Some("tunic".to_owned()),
+                    ..Default::default()
+                },
+            ],
+            textures: Vec::new(),
+            skin: None,
+        };
+        let pack = MoldPack {
+            assets: vec![layered_asset],
+            scenes: Vec::new(),
+        };
+        let payload = build_preview_payload_from_moldpack_with_world(
+            &pack,
+            None,
+            "moldpack",
+            "layered.moldpack",
+            "layered",
+            true,
+        )
+        .expect("layered payload");
+        let snap: Value = serde_json::from_str(&payload.asset_snapshots[0]).expect("layered snap");
+        let clip_json = &snap["studio4"]["clipping_heatmap"];
+        assert_eq!(clip_json["passed"], json!(false));
+        assert!(clip_json["penetrating_vertices"].as_u64().unwrap_or(0) > 0);
+        assert!(clip_json["worst_penetration_depth"].as_f64().unwrap_or(0.0) > 0.01);
+        assert!(payload.assets[0].clipping_penetrating_vertices > 0);
+    }
+
+    #[test]
+    fn preview_studio4_viewer_html_contains_all_toggles_and_balanced_syntax() {
+        let html = include_str!("../assets/viewer.html");
+        // Verify all 4 Studio 4.0 toggles, HUD containers, and JS API hooks.
+        for token in [
+            r#"id="navmesh-toggle""#,
+            "NavMesh &amp; Links",
+            r#"id="clip-heat-toggle""#,
+            "Clipping Heatmap",
+            r#"id="trim-uv-toggle""#,
+            "Trim-Sheet UV",
+            r#"id="readability-toggle""#,
+            "Gameplay Readability",
+            r#"id="readability-hud""#,
+            r#"id="clipping-hud""#,
+            r#"id="trim-sheet-hud""#,
+            r#"id="navmesh-hud""#,
+            "setNavMeshVisible",
+            "setClipHeatVisible",
+            "setTrimUvVisible",
+            "setReadabilityVisible",
+            // Studio 3.0 invariants preserved:
+            "uniform sampler2D uBoneTex;",
+            "gl.RGBA32F",
+            "const MAX_SKIN_BONES = 1024;",
+            "['Draw calls'",
+            "['Est. GPU VRAM'",
+        ] {
+            assert!(
+                html.contains(token),
+                "viewer.html missing expected Studio 4.0/3.0 token: {token}"
+            );
+        }
+        assert!(
+            !html.contains("uBoneMats[64]"),
+            "viewer.html must not reintroduce legacy uBoneMats[64]"
+        );
+
+        // Verify script tag balance and JS brace/paren/bracket balance.
+        let open_scripts = html.matches("<script").count();
+        let close_scripts = html.matches("</script>").count();
+        assert_eq!(
+            open_scripts, close_scripts,
+            "unbalanced <script> tags in viewer.html"
+        );
+        let js_start = html.rfind("<script>").expect("main inline <script> tag") + "<script>".len();
+        let js_end = html[js_start..]
+            .find("</script>")
+            .expect("closing </script> tag")
+            + js_start;
+        let js = &html[js_start..js_end];
+
+        let bytes = js.as_bytes();
+        let mut i = 0usize;
+        let mut braces = 0i32;
+        let mut parens = 0i32;
+        let mut brackets = 0i32;
+        while i < bytes.len() {
+            let b = bytes[i];
+            // Single-line comment
+            if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                i += 2;
+                while i < bytes.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            // Block comment
+            if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+                i += 2;
+                while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                    i += 1;
+                }
+                i += 2;
+                continue;
+            }
+            // String or template literal (simple balanced skip)
+            if b == b'\'' || b == b'"' || b == b'`' {
+                let quote = b;
+                i += 1;
+                while i < bytes.len() {
+                    if bytes[i] == b'\\' {
+                        i += 2;
+                        continue;
+                    }
+                    if bytes[i] == quote {
+                        i += 1;
+                        break;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
+            match b {
+                b'{' => braces += 1,
+                b'}' => braces -= 1,
+                b'(' => parens += 1,
+                b')' => parens -= 1,
+                b'[' => brackets += 1,
+                b']' => brackets -= 1,
+                _ => {}
+            }
+            assert!(
+                braces >= 0 && parens >= 0 && brackets >= 0,
+                "negative delimiter balance at JS offset {i}"
+            );
+            i += 1;
+        }
+        assert_eq!(braces, 0, "unbalanced curly braces in viewer.html JS");
+        assert_eq!(parens, 0, "unbalanced parentheses in viewer.html JS");
+        assert_eq!(brackets, 0, "unbalanced square brackets in viewer.html JS");
     }
 }

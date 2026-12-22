@@ -63,6 +63,33 @@ button:disabled{opacity:.45;cursor:default}
 #ragdoll-toggle[aria-pressed="true"]{border-color:#f59e0b;background:rgba(245,158,11,.18);color:#fde68a}
 #sockets-toggle[aria-pressed="true"]{border-color:#22d3ee;background:rgba(34,211,238,.18);color:#cffafe}
 #tex-toggle[aria-pressed="true"]{border-color:#38bdf8;background:rgba(56,189,248,.18);color:#c8eeff}
+#navmesh-toggle[aria-pressed="true"]{border-color:#14b8a6;background:rgba(20,184,166,.20);color:#99f6e4}
+#clip-heat-toggle[aria-pressed="true"]{border-color:#f43f5e;background:rgba(244,63,94,.20);color:#fecdd3}
+#trim-uv-toggle[aria-pressed="true"]{border-color:#eab308;background:rgba(234,179,8,.20);color:#fef08a}
+#readability-toggle[aria-pressed="true"]{border-color:#818cf8;background:rgba(129,140,248,.20);color:#e0e7ff}
+.studio4-card{display:flex;flex-direction:column;gap:8px;font-size:12px;color:#dce2e8}
+.studio4-score-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:6px;background:#161b22;border:1px solid #2b3440}
+.studio4-score-val{font:700 20px/1 ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}
+.studio4-score-val.is-good{color:#4ade80}
+.studio4-score-val.is-warn{color:#facc15}
+.studio4-score-val.is-bad{color:#fb7185}
+.studio4-badge{font:600 10px/1.2 ui-monospace,SFMono-Regular,monospace;padding:3px 7px;border-radius:999px;border:1px solid #414d5e;background:#202832;color:#cbd5e1;white-space:nowrap}
+.studio4-badge.is-good{border-color:#22c55e;background:rgba(34,197,94,.16);color:#86efac}
+.studio4-badge.is-warn{border-color:#eab308;background:rgba(234,179,8,.16);color:#fef08a}
+.studio4-badge.is-bad{border-color:#f43f5e;background:rgba(244,63,94,.16);color:#fecdd3}
+.studio4-bar-row{display:flex;flex-direction:column;gap:3px}
+.studio4-bar-head{display:flex;justify-content:space-between;font:11px/1.2 ui-monospace,SFMono-Regular,monospace;color:var(--muted)}
+.studio4-bar-head strong{color:#ecf0f4;font-weight:600}
+.studio4-bar-track{height:6px;border-radius:999px;background:#10141a;border:1px solid #262e39;overflow:hidden}
+.studio4-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#818cf8)}
+.studio4-warn-list{display:flex;flex-direction:column;gap:5px}
+.studio4-warn-item{font:11px/1.4 ui-monospace,SFMono-Regular,monospace;padding:6px 8px;border-radius:5px;border:1px solid rgba(250,204,21,.35);background:rgba(250,204,21,.08);color:#fde68a}
+.studio4-legend{display:flex;flex-direction:column;gap:4px}
+.studio4-legend-row{display:flex;align-items:center;justify-content:space-between;gap:6px;font:11px/1.3 ui-monospace,SFMono-Regular,monospace;padding:4px 7px;border-radius:5px;background:#161b22;border:1px solid #2b3440}
+.studio4-swatch{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block;margin-right:6px}
+.studio4-frame-pills{display:flex;flex-wrap:wrap;gap:5px}
+.studio4-frame-pill{font:10px/1.2 ui-monospace,SFMono-Regular,monospace;min-height:24px;padding:3px 7px;border-radius:4px;border:1px solid #3f4b5b;background:#1e2631;color:#dce2e8}
+.studio4-frame-pill.is-bad{border-color:#f43f5e;color:#fecdd3;background:rgba(244,63,94,.14)}
 .live-pill{position:absolute;top:14px;right:16px;z-index:20;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid #465566;background:rgba(20,24,30,.9);color:#e6edf5;font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;box-shadow:0 4px 16px rgba(0,0,0,.4);backdrop-filter:blur(6px);pointer-events:none}
 .live-dot{width:8px;height:8px;border-radius:50%;background:#46d984;box-shadow:0 0 0 0 rgba(70,217,132,.65);animation:livePulse 2s ease-out infinite}
 .live-pill[data-state="reconnecting"] .live-dot{background:#f0a848;box-shadow:none;animation:none}
@@ -91,13 +118,21 @@ button:disabled{opacity:.45;cursor:default}
 <button type="button" id="ragdoll-toggle" aria-pressed="false" title="Toggle ragdoll capsules (R)" disabled>Ragdoll</button>
 <button type="button" id="sockets-toggle" aria-pressed="false" title="Toggle attachment sockets (K)" disabled>Sockets</button>
 <button type="button" id="tex-toggle" aria-pressed="false" title="Toggle PBR albedo texture (T)" disabled>Tex</button>
+<button type="button" id="navmesh-toggle" aria-pressed="false" title="Toggle NavMesh, portals & off-mesh links (N)" disabled>NavMesh &amp; Links</button>
+<button type="button" id="clip-heat-toggle" aria-pressed="false" title="Toggle pose clipping heatmap (H)" disabled>Clipping Heatmap</button>
+<button type="button" id="trim-uv-toggle" aria-pressed="false" title="Toggle trim-sheet UV band inspector (U)" disabled>Trim-Sheet UV</button>
+<button type="button" id="readability-toggle" aria-pressed="false" title="Toggle Gameplay Readability HUD (G)" disabled>Gameplay Readability</button>
 <div class="control-group"><label class="control-label" for="channel-select">Channel</label><select id="channel-select" aria-label="PBR channel inspector"><option value="lit">Lit PBR</option><option value="albedo">Albedo</option><option value="roughness">Roughness</option><option value="metallic">Metallic</option><option value="normal">Normal</option><option value="ao">AO</option><option value="vcolor">Vertex Color</option><option value="uv_checker">UV Checker</option></select></div>
 <div class="control-group"><label class="control-label" for="lighting-preset">Lighting</label><select id="lighting-preset" aria-label="Studio IBL lighting preset"><option value="studio">Studio</option><option value="outdoor">Outdoor Sun</option><option value="dusk">Dusk Rim</option></select></div>
 </div>
-<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, R ragdoll, K sockets, T tex, X/Y/Z section</div></div>
+<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, R ragdoll, K sockets, T tex, N navmesh, H clipping, U trim-UV, G readability, X/Y/Z section</div></div>
 </section>
 <aside aria-label="Mesh inspector">
 <div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
+<div class="panel-section" id="readability-section" hidden><h2>Gameplay Readability</h2><div id="readability-hud" class="studio4-card"></div></div>
+<div class="panel-section" id="clipping-section" hidden><h2>Clipping Heatmap</h2><div id="clipping-hud" class="studio4-card"></div></div>
+<div class="panel-section" id="trim-sheet-section" hidden><h2>Trim-Sheet UV</h2><div id="trim-sheet-hud" class="studio4-card"></div></div>
+<div class="panel-section" id="navmesh-section" hidden><h2>NavMesh &amp; Links</h2><div id="navmesh-hud" class="studio4-card"></div></div>
 <div class="panel-section"><h2>Selected face</h2><div id="selection" aria-live="polite"><p>Select a face in the viewport. References include the document and revision.</p></div><button type="button" class="secondary" id="focus" disabled>Frame selection</button> <button type="button" class="secondary" id="clear">Clear selection</button></div>
 <div class="panel-section" id="roles-section" hidden><h2>Roles</h2><div id="roles-list" class="role-list"></div></div>
 <div class="panel-section" id="skeleton-section" hidden><h2>Skeleton</h2><label class="toggle skin-deform-toggle" id="skin-deform-wrap" hidden title="Deform mesh in real time using WebGL 2 linear-blend skinning"><input type="checkbox" id="skin-deform" checked> GPU Skinning</label><div id="skeleton-info" class="skeleton-info"></div></div>
@@ -467,18 +502,26 @@ const skeletonJointVAO = gl.createVertexArray();
 const ragdollVAO = gl.createVertexArray();
 const socketsLineVAO = gl.createVertexArray();
 const socketsPointVAO = gl.createVertexArray();
+const navFillVAO = gl.createVertexArray();
+const navLineVAO = gl.createVertexArray();
+const navPointVAO = gl.createVertexArray();
 
 let triBuffers = [], wireBuffers = [], pointBuffers = [];
 let lodBuffers = [], lodWireBuffers = [], colliderBuffers = [];
 let ragdollBuffers = [], socketsLineBuffers = [], socketsPointBuffers = [];
+let navFillBuffers = [], navLineBuffers = [], navPointBuffers = [];
 let skeletonLinePosBuf = null, skeletonLineColBuf = null, skeletonLineCap = 0;
 let skeletonJointPosBuf = null, skeletonJointColBuf = null, skeletonJointCap = 0;
 let vertexCount = 0, edgeVertexCount = 0, pointCount = 0;
 let lodVertexCount = 0, lodEdgeVertexCount = 0, colliderVertexCount = 0;
 let skeletonLineVertexCount = 0, skeletonJointCount = 0;
 let ragdollVertexCount = 0, socketsLineVertexCount = 0, socketsPointCount = 0;
+let navFillVertexCount = 0, navLineVertexCount = 0, navPointCount = 0;
 let bonesVisible = false, hadBones = false;
 let ragdollVisible = false, socketsVisible = false;
+let navmeshVisible = false, clipHeatVisible = false, trimUvVisible = false, readabilityVisible = false;
+let studio4NavMesh = null, studio4Clipping = null, studio4TrimSheet = null, studio4Readability = null;
+let appearanceStudio4 = null;
 let animPlaying = false, animClipName = null, animTime = 0, animRafId = null, animLastTimestamp = null;
 const MAX_SKIN_BONES = 1024;
 const boneMatsData = new Float32Array(MAX_SKIN_BONES * 16);
@@ -799,16 +842,37 @@ function colorizeLod() {
     uploadAppearance(lodEmissiveBuffer, lodEmissiveData, fullRange, lodVertexCount);
     lodAppearanceMode = mode;
 }
+function clipHeatLinearColor(heat) {
+    const h = Math.max(0, Math.min(1, Number(heat) || 0));
+    let r, g, b;
+    if (h <= 1e-4) {
+        r = 0.14; g = 0.72; b = 0.34;
+    } else if (h <= 0.5) {
+        const t = h / 0.5;
+        r = 0.14 + (0.98 - 0.14) * t;
+        g = 0.72 + (0.84 - 0.72) * t;
+        b = 0.34 + (0.14 - 0.34) * t;
+    } else {
+        const t = (h - 0.5) / 0.5;
+        r = 0.98;
+        g = 0.84 + (0.14 - 0.84) * t;
+        b = 0.14;
+    }
+    return linearRGB([r, g, b]);
+}
+
 function colorize() {
     if (activeLodLevel > 0) colorizeLod();
     const mode = document.getElementById('surface-mode')?.value;
     // The normal shader does not read appearance attributes. Leave the
     // last visible appearance intact and reconcile it when leaving this mode.
     if (mode === 'normals') return;
+    const studio4ColorKey = clipHeatVisible ? 'clip' : (trimUvVisible ? 'trim' : 'none');
     const full = appearanceMode !== mode
         || appearanceTextures !== loadedTextures.size
         || appearanceRole !== highlightedRole
-        || appearanceTexEnabled !== texEnabled;
+        || appearanceTexEnabled !== texEnabled
+        || appearanceStudio4 !== studio4ColorKey;
     const chosen = selectionKey(selected);
     const previous = selectionKey(appearanceSelection);
     if (!full && chosen === previous) return;
@@ -818,30 +882,68 @@ function colorize() {
         if (last && last[1] === i) last[1] = i + 1;
         else ranges.push([i, i + 1]);
     }
+    const useClipHeat = clipHeatVisible && Array.isArray(studio4Clipping?.vertex_heat)
+        && studio4Clipping.vertex_heat.length > 0;
+    const useTrimUv = !useClipHeat && trimUvVisible && Array.isArray(studio4TrimSheet?.triangle_bands)
+        && studio4TrimSheet.triangle_bands.length === triangles.length;
+    const trimBands = useTrimUv && Array.isArray(studio4TrimSheet.bands) ? studio4TrimSheet.bands : [];
+    const trimBleedLin = linearRGB(studio4TrimSheet?.bleed_color || [1.0, 0.12, 0.45]);
+
     // Resolve unannotated policy once per material; selected and overlay
     // responses are shared across modes. Retain the exact Float32 conversion.
     const materials = new Map();
     const indices = full ? triangles.keys() : changedSelectionTriangles(previous, chosen);
     for (const i of indices) {
-        const id = faceIds[i];
-        let appearance = isSelectedFace(id) ? selectedAppearance
-            : highlightedRoleFaces.has(String(id)) ? roleHighlightAppearance
-            : overlayAppearances.get(overlayFaces.get(id));
-        if (!appearance) {
-            const material = facesById.get(id)?.material ?? 0;
-            appearance = materials.get(material);
-            if (!appearance) {
-                appearance = resolveMaterialAppearance(material, mode, true);
-                materials.set(material, appearance);
-            }
-        }
         const offset = i * 9;
         let colorChanged = false, materialChanged = false, emissiveChanged = false;
-        for (let k = 0; k < 9; k++) {
-            const c = appearance[k % 3], m = appearance[3 + k % 3], e = appearance[6 + k % 3];
-            if (colorData[offset + k] !== c) { colorData[offset + k] = c; colorChanged = true; }
-            if (materialData[offset + k] !== m) { materialData[offset + k] = m; materialChanged = true; }
-            if (emissiveData[offset + k] !== e) { emissiveData[offset + k] = e; emissiveChanged = true; }
+        if (useClipHeat) {
+            const tri = triangles[i];
+            const heatArr = studio4Clipping.vertex_heat;
+            for (let corner = 0; corner < 3; corner++) {
+                const h = Number(heatArr[tri[corner]]) || 0;
+                const rgb = clipHeatLinearColor(h);
+                const emR = h > 0 ? h * 0.24 : 0;
+                const emG = h > 0 ? h * 0.06 : 0;
+                const base = offset + corner * 3;
+                const matVals = [0.0, 0.65, 0.0];
+                const emVals = [emR, emG, 0.0];
+                for (let ch = 0; ch < 3; ch++) {
+                    if (colorData[base + ch] !== rgb[ch]) { colorData[base + ch] = rgb[ch]; colorChanged = true; }
+                    if (materialData[base + ch] !== matVals[ch]) { materialData[base + ch] = matVals[ch]; materialChanged = true; }
+                    if (emissiveData[base + ch] !== emVals[ch]) { emissiveData[base + ch] = emVals[ch]; emissiveChanged = true; }
+                }
+            }
+        } else if (useTrimUv) {
+            const bi = Number(studio4TrimSheet.triangle_bands[i]);
+            const isBleed = !Number.isInteger(bi) || bi < 0 || bi >= trimBands.length;
+            const rgb = isBleed ? trimBleedLin : linearRGB(trimBands[bi].color || [0.6, 0.6, 0.6]);
+            const matVals = [0.0, 0.62, 0.0];
+            const emVals = isBleed ? [0.35, 0.02, 0.12] : [0.0, 0.0, 0.0];
+            for (let k = 0; k < 9; k++) {
+                const c = rgb[k % 3], m = matVals[k % 3], e = emVals[k % 3];
+                if (colorData[offset + k] !== c) { colorData[offset + k] = c; colorChanged = true; }
+                if (materialData[offset + k] !== m) { materialData[offset + k] = m; materialChanged = true; }
+                if (emissiveData[offset + k] !== e) { emissiveData[offset + k] = e; emissiveChanged = true; }
+            }
+        } else {
+            const id = faceIds[i];
+            let appearance = isSelectedFace(id) ? selectedAppearance
+                : highlightedRoleFaces.has(String(id)) ? roleHighlightAppearance
+                : overlayAppearances.get(overlayFaces.get(id));
+            if (!appearance) {
+                const material = facesById.get(id)?.material ?? 0;
+                appearance = materials.get(material);
+                if (!appearance) {
+                    appearance = resolveMaterialAppearance(material, mode, true);
+                    materials.set(material, appearance);
+                }
+            }
+            for (let k = 0; k < 9; k++) {
+                const c = appearance[k % 3], m = appearance[3 + k % 3], e = appearance[6 + k % 3];
+                if (colorData[offset + k] !== c) { colorData[offset + k] = c; colorChanged = true; }
+                if (materialData[offset + k] !== m) { materialData[offset + k] = m; materialChanged = true; }
+                if (emissiveData[offset + k] !== e) { emissiveData[offset + k] = e; emissiveChanged = true; }
+            }
         }
         if (colorChanged) record(colorRanges, i);
         if (materialChanged) record(materialRanges, i);
@@ -855,6 +957,7 @@ function colorize() {
     appearanceTextures = loadedTextures.size;
     appearanceRole = highlightedRole;
     appearanceTexEnabled = texEnabled;
+    appearanceStudio4 = studio4ColorKey;
 }
 
 function camera() {
@@ -1064,14 +1167,22 @@ function draw() {
             gl.disable(gl.POLYGON_OFFSET_FILL);
         }
     } else if (vertexCount > 0) {
+        const diagnosticSurfaceOverride = clipHeatVisible || trimUvVisible;
         gl.uniform1i(uniforms.uSkinEnabled, skinDeformActive ? 1 : 0);
-        gl.uniform1i(uniforms.uHasVertexColors, hasVertexColors ? 1 : 0);
+        gl.uniform1i(uniforms.uHasVertexColors, !diagnosticSurfaceOverride && hasVertexColors ? 1 : 0);
         gl.bindVertexArray(triVAO);
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(1, 1);
         gl.uniform1i(uniforms.baseTexture, 1);
-        gl.uniform1i(uniforms.uvMode, channelModeId === 0 && mode === 'uv' && hasUVs ? 1 : 0);
-        if (channelModeId > 0) {
+        gl.uniform1i(uniforms.uvMode, !diagnosticSurfaceOverride && channelModeId === 0 && mode === 'uv' && hasUVs ? 1 : 0);
+        if (diagnosticSurfaceOverride) {
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
+            gl.uniform1i(uniforms.channelMode, 0);
+            gl.uniform1i(uniforms.textured, 0);
+            gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+            gl.uniform1i(uniforms.channelMode, channelModeId);
+        } else if (channelModeId > 0) {
             if (channelModeId === 6 || channelModeId === 7) {
                 gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
             } else if (hasUVs && loadedTextures.size > 0) {
@@ -1199,6 +1310,37 @@ function draw() {
         }
         gl.uniform1i(uniforms.uSkinEnabled, 0);
         gl.enable(gl.DEPTH_TEST);
+    }
+
+    if (navmeshVisible && (navFillVertexCount > 0 || navLineVertexCount > 0 || navPointCount > 0)) {
+        gl.uniform1i(uniforms.uSkinEnabled, 0);
+        gl.uniform1i(uniforms.clipEnabled, 0);
+        gl.uniform1i(uniforms.lines, 1);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        if (navFillVertexCount > 0) {
+            gl.depthMask(false);
+            gl.uniform1f(uniforms.uLineAlpha, 0.28);
+            gl.bindVertexArray(navFillVAO);
+            gl.drawArrays(gl.TRIANGLES, 0, navFillVertexCount);
+            gl.depthMask(true);
+        }
+        if (navLineVertexCount > 0) {
+            gl.disable(gl.DEPTH_TEST);
+            gl.uniform1f(uniforms.uLineAlpha, 0.94);
+            gl.bindVertexArray(navLineVAO);
+            gl.drawArrays(gl.LINES, 0, navLineVertexCount);
+            gl.enable(gl.DEPTH_TEST);
+        }
+        if (navPointCount > 0) {
+            gl.disable(gl.DEPTH_TEST);
+            gl.uniform1f(uniforms.uLineAlpha, 1.0);
+            gl.bindVertexArray(navPointVAO);
+            gl.drawArrays(gl.POINTS, 0, navPointCount);
+            gl.enable(gl.DEPTH_TEST);
+        }
+        gl.uniform1f(uniforms.uLineAlpha, 1.0);
+        gl.disable(gl.BLEND);
     }
 
     if (pointCount) {
@@ -1712,6 +1854,140 @@ function buildSockets() {
         socketsPointBuffers.push(buffer(colArr, 'color', 3));
         socketsPointBuffers.push(buffer(jntArr, 'aJoints', 4));
         socketsPointBuffers.push(buffer(wgtArr, 'aWeights', 4));
+    }
+    gl.bindVertexArray(null);
+}
+
+function clearNavMeshBuffers() {
+    for (const b of navFillBuffers) gl.deleteBuffer(b);
+    for (const b of navLineBuffers) gl.deleteBuffer(b);
+    for (const b of navPointBuffers) gl.deleteBuffer(b);
+    navFillBuffers = [];
+    navLineBuffers = [];
+    navPointBuffers = [];
+    navFillVertexCount = 0;
+    navLineVertexCount = 0;
+    navPointCount = 0;
+}
+
+function buildNavMeshOverlay() {
+    clearNavMeshBuffers();
+    const nav = studio4NavMesh;
+    if (!nav) return;
+    const normPoint = p => mul(sub(p, origin), 1 / worldRadius);
+
+    const fillPos = [], fillCol = [];
+    const fillColor = [0.08, 0.78, 0.68];
+    if (Array.isArray(nav.walkable_triangles)) {
+        for (const tri of nav.walkable_triangles) {
+            if (!Array.isArray(tri) || tri.length !== 3) continue;
+            fillPos.push(normPoint(tri[0]), normPoint(tri[1]), normPoint(tri[2]));
+            fillCol.push(fillColor, fillColor, fillColor);
+        }
+    }
+    navFillVertexCount = fillPos.length;
+    if (navFillVertexCount > 0) {
+        const pArr = new Float32Array(navFillVertexCount * 3);
+        const cArr = new Float32Array(navFillVertexCount * 3);
+        for (let i = 0; i < navFillVertexCount; i++) {
+            pArr.set(fillPos[i], i * 3);
+            cArr.set(fillCol[i], i * 3);
+        }
+        gl.bindVertexArray(navFillVAO);
+        navFillBuffers.push(buffer(pArr, 'position', 3));
+        navFillBuffers.push(buffer(cArr, 'color', 3));
+    }
+
+    const linePos = [], lineCol = [];
+    const ptPos = [], ptCol = [];
+    const pushSeg = (a, b, col) => {
+        linePos.push(normPoint(a), normPoint(b));
+        lineCol.push(col, col);
+    };
+    const boundaryCol = [0.14, 0.88, 0.94];
+    const internalPortalCol = [0.10, 0.56, 0.64];
+    const chunkPortalCol = [0.98, 0.80, 0.14];
+    const linkArcCol = [0.98, 0.45, 0.24];
+    const linkBidiCol = [0.96, 0.36, 0.62];
+    const sightClearCol = [0.28, 0.88, 0.48];
+    const sightBlockedCol = [0.94, 0.26, 0.26];
+
+    if (Array.isArray(nav.boundary_edges)) {
+        for (const e of nav.boundary_edges) {
+            if (Array.isArray(e) && e.length === 2) pushSeg(e[0], e[1], boundaryCol);
+        }
+    }
+    if (Array.isArray(nav.internal_portal_edges)) {
+        for (const e of nav.internal_portal_edges) {
+            if (Array.isArray(e) && e.length === 2) pushSeg(e[0], e[1], internalPortalCol);
+        }
+    }
+    if (Array.isArray(nav.portals)) {
+        for (const portal of nav.portals) {
+            if (Array.isArray(portal?.left) && Array.isArray(portal?.right)) {
+                pushSeg(portal.left, portal.right, chunkPortalCol);
+                ptPos.push(normPoint(portal.left), normPoint(portal.right));
+                ptCol.push(chunkPortalCol, chunkPortalCol);
+            }
+        }
+    }
+    if (Array.isArray(nav.off_mesh_links)) {
+        for (const link of nav.off_mesh_links) {
+            const col = link?.bidirectional ? linkBidiCol : linkArcCol;
+            if (Array.isArray(link?.arc) && link.arc.length >= 2) {
+                for (let k = 0; k + 1 < link.arc.length; k++) {
+                    pushSeg(link.arc[k], link.arc[k + 1], col);
+                }
+            } else if (Array.isArray(link?.start) && Array.isArray(link?.end)) {
+                pushSeg(link.start, link.end, col);
+            }
+            if (Array.isArray(link?.start)) {
+                ptPos.push(normPoint(link.start));
+                ptCol.push([1.0, 0.92, 0.45]);
+            }
+            if (Array.isArray(link?.end)) {
+                ptPos.push(normPoint(link.end));
+                ptCol.push(col);
+            }
+        }
+    }
+    if (Array.isArray(nav.sightlines)) {
+        for (const ray of nav.sightlines) {
+            if (!Array.isArray(ray?.start) || !Array.isArray(ray?.end)) continue;
+            const col = ray.clear ? sightClearCol : sightBlockedCol;
+            const endPt = (!ray.clear && Array.isArray(ray.hit_point)) ? ray.hit_point : ray.end;
+            pushSeg(ray.start, endPt, col);
+            if (!ray.clear && Array.isArray(ray.hit_point)) {
+                ptPos.push(normPoint(ray.hit_point));
+                ptCol.push(sightBlockedCol);
+            }
+        }
+    }
+
+    navLineVertexCount = linePos.length;
+    if (navLineVertexCount > 0) {
+        const pArr = new Float32Array(navLineVertexCount * 3);
+        const cArr = new Float32Array(navLineVertexCount * 3);
+        for (let i = 0; i < navLineVertexCount; i++) {
+            pArr.set(linePos[i], i * 3);
+            cArr.set(lineCol[i], i * 3);
+        }
+        gl.bindVertexArray(navLineVAO);
+        navLineBuffers.push(buffer(pArr, 'position', 3));
+        navLineBuffers.push(buffer(cArr, 'color', 3));
+    }
+
+    navPointCount = ptPos.length;
+    if (navPointCount > 0) {
+        const pArr = new Float32Array(navPointCount * 3);
+        const cArr = new Float32Array(navPointCount * 3);
+        for (let i = 0; i < navPointCount; i++) {
+            pArr.set(ptPos[i], i * 3);
+            cArr.set(ptCol[i], i * 3);
+        }
+        gl.bindVertexArray(navPointVAO);
+        navPointBuffers.push(buffer(pArr, 'position', 3));
+        navPointBuffers.push(buffer(cArr, 'color', 3));
     }
     gl.bindVertexArray(null);
 }
@@ -2326,6 +2602,195 @@ function renderCollidersSidebar() {
     }
 }
 
+function makeStudio4Bar(label, valueText, pct) {
+    const row = document.createElement('div');
+    row.className = 'studio4-bar-row';
+    const head = document.createElement('div');
+    head.className = 'studio4-bar-head';
+    const lEl = document.createElement('span');
+    lEl.textContent = label;
+    const vEl = document.createElement('strong');
+    vEl.textContent = valueText;
+    head.append(lEl, vEl);
+    const track = document.createElement('div');
+    track.className = 'studio4-bar-track';
+    const fill = document.createElement('div');
+    fill.className = 'studio4-bar-fill';
+    fill.style.width = `${Math.max(0, Math.min(100, Number(pct) || 0)).toFixed(1)}%`;
+    track.append(fill);
+    row.append(head, track);
+    return row;
+}
+
+function renderStudio4Sidebars() {
+    // 1. Gameplay Readability HUD
+    const readSec = document.getElementById('readability-section');
+    const readHud = document.getElementById('readability-hud');
+    if (readSec && readHud) {
+        readHud.replaceChildren();
+        if (studio4Readability && readabilityVisible) {
+            readSec.hidden = false;
+            const score = Number(studio4Readability.overall_readability_score) || 0;
+            const cls = score >= 75 ? 'is-good' : (score >= 50 ? 'is-warn' : 'is-bad');
+            const scoreRow = document.createElement('div');
+            scoreRow.className = 'studio4-score-row';
+            const scoreVal = document.createElement('span');
+            scoreVal.className = `studio4-score-val ${cls}`;
+            scoreVal.textContent = `${score.toFixed(1)} / 100`;
+            const badge = document.createElement('span');
+            badge.className = `studio4-badge ${studio4Readability.passed ? 'is-good' : 'is-warn'}`;
+            badge.textContent = `${Number(studio4Readability.camera_distance || 12).toFixed(0)}m · ${studio4Readability.passed ? 'PASS' : `${(studio4Readability.warnings || []).length} WARN`}`;
+            scoreRow.append(scoreVal, badge);
+            readHud.append(scoreRow);
+
+            const cov = Number(studio4Readability.mean_silhouette_coverage) || 0;
+            const dist = Number(studio4Readability.mean_distinctiveness) || 0;
+            const contrast = Number(studio4Readability.focal_vs_body_luminance_contrast) || 0;
+            const sobel = Number(studio4Readability.mean_sobel_gradient_energy) || 0;
+            readHud.append(
+                makeStudio4Bar('Silhouette Coverage', `${(cov * 100).toFixed(2)}%`, (cov / 0.08) * 100),
+                makeStudio4Bar('Silhouette Distinctiveness', dist.toFixed(2), ((dist - 1.0) / 1.5) * 100),
+                makeStudio4Bar('Role Value Contrast', contrast.toFixed(3), (contrast / 0.25) * 100),
+                makeStudio4Bar('Sobel Shading Energy', sobel.toFixed(4), (sobel / 0.08) * 100),
+            );
+            const meta = document.createElement('p');
+            meta.textContent = `Negative-space pockets: ${studio4Readability.total_negative_space_pockets ?? 0} · Isoperimetric: ${(Number(studio4Readability.mean_isoperimetric_complexity) || 0).toFixed(2)}`;
+            readHud.append(meta);
+
+            const warns = Array.isArray(studio4Readability.warnings) ? studio4Readability.warnings : [];
+            if (warns.length) {
+                const wList = document.createElement('div');
+                wList.className = 'studio4-warn-list';
+                for (const w of warns) {
+                    const item = document.createElement('div');
+                    item.className = 'studio4-warn-item';
+                    item.textContent = `[${w.code || 'warning'}] ${w.message || ''}`;
+                    wList.append(item);
+                }
+                readHud.append(wList);
+            }
+        } else {
+            readSec.hidden = true;
+        }
+    }
+
+    // 2. Clipping Heatmap HUD
+    const clipSec = document.getElementById('clipping-section');
+    const clipHud = document.getElementById('clipping-hud');
+    if (clipSec && clipHud) {
+        clipHud.replaceChildren();
+        if (studio4Clipping && clipHeatVisible) {
+            clipSec.hidden = false;
+            const penVerts = Number(studio4Clipping.penetrating_vertices) || 0;
+            const worstDepth = Number(studio4Clipping.worst_penetration_depth) || 0;
+            const row = document.createElement('div');
+            row.className = 'studio4-score-row';
+            const val = document.createElement('span');
+            val.className = `studio4-score-val ${penVerts === 0 ? 'is-good' : 'is-bad'}`;
+            val.textContent = `${(worstDepth * 1000).toFixed(1)} mm`;
+            const badge = document.createElement('span');
+            badge.className = `studio4-badge ${penVerts === 0 ? 'is-good' : 'is-bad'}`;
+            badge.textContent = penVerts === 0 ? 'NO CLIPPING' : `${penVerts} PENETRATING`;
+            row.append(val, badge);
+            clipHud.append(row);
+
+            if (Array.isArray(studio4Clipping.top_offending_bones) && studio4Clipping.top_offending_bones.length) {
+                const bonesP = document.createElement('p');
+                bonesP.textContent = `Offending bones: ${studio4Clipping.top_offending_bones.map(b => `${b[0]} (${b[1]})`).join(', ')}`;
+                clipHud.append(bonesP);
+            }
+            const frames = Array.isArray(studio4Clipping.frame_samples) ? studio4Clipping.frame_samples : [];
+            if (frames.length) {
+                const pills = document.createElement('div');
+                pills.className = 'studio4-frame-pills';
+                for (const fr of frames) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `studio4-frame-pill${(fr.penetrating_vertices || 0) > 0 ? ' is-bad' : ''}`;
+                    btn.textContent = `${fr.clip_name}@${Number(fr.time_sec || 0).toFixed(2)}s (${fr.penetrating_vertices || 0})`;
+                    btn.onclick = () => {
+                        if (fr.clip_name && fr.clip_name !== 'rest_bind') {
+                            setAnimClip(fr.clip_name);
+                            setAnimTime(Number(fr.time_sec) || 0);
+                        }
+                    };
+                    pills.append(btn);
+                }
+                clipHud.append(pills);
+            }
+        } else {
+            clipSec.hidden = true;
+        }
+    }
+
+    // 3. Trim-Sheet UV HUD
+    const trimSec = document.getElementById('trim-sheet-section');
+    const trimHud = document.getElementById('trim-sheet-hud');
+    if (trimSec && trimHud) {
+        trimHud.replaceChildren();
+        if (studio4TrimSheet && trimUvVisible) {
+            trimSec.hidden = false;
+            const bleed = Number(studio4TrimSheet.bleed_triangles) || 0;
+            const row = document.createElement('div');
+            row.className = 'studio4-score-row';
+            const density = Number(studio4TrimSheet.mean_texels_per_meter) || 0;
+            const val = document.createElement('span');
+            val.className = `studio4-score-val ${bleed === 0 ? 'is-good' : 'is-bad'}`;
+            val.textContent = `${density.toFixed(0)} px/m`;
+            const badge = document.createElement('span');
+            badge.className = `studio4-badge ${bleed === 0 ? 'is-good' : 'is-bad'}`;
+            badge.textContent = bleed === 0 ? '0 V-BLEED' : `${bleed} V-BLEED TRIS`;
+            row.append(val, badge);
+            trimHud.append(row);
+
+            const legend = document.createElement('div');
+            legend.className = 'studio4-legend';
+            for (const b of (studio4TrimSheet.bands || [])) {
+                const lr = document.createElement('div');
+                lr.className = 'studio4-legend-row';
+                const left = document.createElement('span');
+                const sw = document.createElement('span');
+                sw.className = 'studio4-swatch';
+                const c = Array.isArray(b.color) ? b.color : [0.6, 0.6, 0.6];
+                sw.style.background = `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+                left.append(sw, document.createTextNode(b.name || `band_${b.index}`));
+                const right = document.createElement('span');
+                right.textContent = `${b.triangle_count || 0}T${b.bleed_count ? ` (${b.bleed_count} bleed)` : ''}`;
+                lr.append(left, right);
+                legend.append(lr);
+            }
+            trimHud.append(legend);
+        } else {
+            trimSec.hidden = true;
+        }
+    }
+
+    // 4. NavMesh & Links HUD
+    const navSec = document.getElementById('navmesh-section');
+    const navHud = document.getElementById('navmesh-hud');
+    if (navSec && navHud) {
+        navHud.replaceChildren();
+        if (studio4NavMesh && navmeshVisible) {
+            navSec.hidden = false;
+            const row = document.createElement('div');
+            row.className = 'studio4-score-row';
+            const val = document.createElement('span');
+            val.className = 'studio4-score-val is-good';
+            val.textContent = `${studio4NavMesh.poly_count || 0} polys`;
+            const badge = document.createElement('span');
+            badge.className = 'studio4-badge is-good';
+            badge.textContent = `${studio4NavMesh.off_mesh_link_count || 0} links · ${studio4NavMesh.portal_count || 0} portals`;
+            row.append(val, badge);
+            navHud.append(row);
+            const info = document.createElement('p');
+            info.textContent = `BVH: ${studio4NavMesh.bvh_triangles || 0} tris (${studio4NavMesh.bvh_nodes || 0} nodes) · Cell ${Number(studio4NavMesh.cell_size || 0).toFixed(2)}m · Sightlines: ${(studio4NavMesh.sightlines || []).length}`;
+            navHud.append(info);
+        } else {
+            navSec.hidden = true;
+        }
+    }
+}
+
 function formatTextureKind(kind) {
     if (kind === 'albedo') return 'ALBEDO';
     if (kind === 'metallic_roughness') return 'MR';
@@ -2877,6 +3342,66 @@ if (texToggle) {
         if (!texToggle.disabled) setTexEnabled(!texEnabled);
     };
 }
+const navmeshToggle = document.getElementById('navmesh-toggle');
+function setNavMeshVisible(visible) {
+    const hasNav = Boolean(studio4NavMesh) && (navFillVertexCount > 0 || navLineVertexCount > 0 || navPointCount > 0);
+    navmeshVisible = hasNav && Boolean(visible);
+    if (navmeshToggle) navmeshToggle.setAttribute('aria-pressed', String(navmeshVisible));
+    renderStudio4Sidebars();
+    draw();
+}
+if (navmeshToggle) {
+    navmeshToggle.onclick = () => {
+        if (!navmeshToggle.disabled) setNavMeshVisible(!navmeshVisible);
+    };
+}
+const clipHeatToggle = document.getElementById('clip-heat-toggle');
+function setClipHeatVisible(visible) {
+    const hasClip = Boolean(studio4Clipping && Array.isArray(studio4Clipping.vertex_heat) && studio4Clipping.vertex_heat.length > 0);
+    clipHeatVisible = hasClip && Boolean(visible);
+    if (clipHeatVisible) {
+        trimUvVisible = false;
+        if (trimUvToggle) trimUvToggle.setAttribute('aria-pressed', 'false');
+    }
+    if (clipHeatToggle) clipHeatToggle.setAttribute('aria-pressed', String(clipHeatVisible));
+    renderStudio4Sidebars();
+    colorize();
+    draw();
+}
+if (clipHeatToggle) {
+    clipHeatToggle.onclick = () => {
+        if (!clipHeatToggle.disabled) setClipHeatVisible(!clipHeatVisible);
+    };
+}
+const trimUvToggle = document.getElementById('trim-uv-toggle');
+function setTrimUvVisible(visible) {
+    const hasTrim = Boolean(studio4TrimSheet && Array.isArray(studio4TrimSheet.triangle_bands) && studio4TrimSheet.triangle_bands.length === triangles.length);
+    trimUvVisible = hasTrim && Boolean(visible);
+    if (trimUvVisible) {
+        clipHeatVisible = false;
+        if (clipHeatToggle) clipHeatToggle.setAttribute('aria-pressed', 'false');
+    }
+    if (trimUvToggle) trimUvToggle.setAttribute('aria-pressed', String(trimUvVisible));
+    renderStudio4Sidebars();
+    colorize();
+    draw();
+}
+if (trimUvToggle) {
+    trimUvToggle.onclick = () => {
+        if (!trimUvToggle.disabled) setTrimUvVisible(!trimUvVisible);
+    };
+}
+const readabilityToggle = document.getElementById('readability-toggle');
+function setReadabilityVisible(visible) {
+    readabilityVisible = Boolean(studio4Readability) && Boolean(visible);
+    if (readabilityToggle) readabilityToggle.setAttribute('aria-pressed', String(readabilityVisible));
+    renderStudio4Sidebars();
+}
+if (readabilityToggle) {
+    readabilityToggle.onclick = () => {
+        if (!readabilityToggle.disabled) setReadabilityVisible(!readabilityVisible);
+    };
+}
 const channelSelect = document.getElementById('channel-select');
 function setSoloChannel(channel) {
     const next = Object.prototype.hasOwnProperty.call(CHANNEL_MODES, channel) ? channel : 'lit';
@@ -2997,6 +3522,26 @@ document.addEventListener('keydown', event => {
         if (texToggle && !texToggle.disabled) {
             event.preventDefault();
             setTexEnabled(!texEnabled);
+        }
+    } else if (key === 'n') {
+        if (navmeshToggle && !navmeshToggle.disabled) {
+            event.preventDefault();
+            setNavMeshVisible(!navmeshVisible);
+        }
+    } else if (key === 'h') {
+        if (clipHeatToggle && !clipHeatToggle.disabled) {
+            event.preventDefault();
+            setClipHeatVisible(!clipHeatVisible);
+        }
+    } else if (key === 'u') {
+        if (trimUvToggle && !trimUvToggle.disabled) {
+            event.preventDefault();
+            setTrimUvVisible(!trimUvVisible);
+        }
+    } else if (key === 'g') {
+        if (readabilityToggle && !readabilityToggle.disabled) {
+            event.preventDefault();
+            setReadabilityVisible(!readabilityVisible);
         }
     } else if (key === 'escape') {
         if (mapLightbox && !mapLightbox.hidden) {
@@ -3471,6 +4016,49 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         socketsToggle.textContent = hasSockets ? `Sockets (${socketsCount})` : 'Sockets';
     }
 
+    // Reconcile Studio 4.0 Live Inspector overlays & HUD payloads
+    const s4 = snapshot.studio4 || null;
+    studio4NavMesh = s4?.navmesh_overlay || null;
+    studio4Clipping = s4?.clipping_heatmap || null;
+    studio4TrimSheet = s4?.trim_sheet_inspector || null;
+    studio4Readability = s4?.readability_hud || null;
+
+    buildNavMeshOverlay();
+    const hasNav = Boolean(studio4NavMesh) && (navFillVertexCount > 0 || navLineVertexCount > 0 || navPointCount > 0);
+    navmeshVisible = preserveCamera ? (navmeshVisible && hasNav) : hasNav;
+    if (navmeshToggle) {
+        navmeshToggle.disabled = !hasNav;
+        navmeshToggle.setAttribute('aria-pressed', String(navmeshVisible));
+        navmeshToggle.textContent = hasNav ? `NavMesh & Links (${studio4NavMesh.poly_count || 0})` : 'NavMesh & Links';
+    }
+
+    const hasClipHeat = Boolean(studio4Clipping && Array.isArray(studio4Clipping.vertex_heat) && studio4Clipping.vertex_heat.length > 0);
+    clipHeatVisible = preserveCamera ? (clipHeatVisible && hasClipHeat) : false;
+    if (clipHeatToggle) {
+        clipHeatToggle.disabled = !hasClipHeat;
+        clipHeatToggle.setAttribute('aria-pressed', String(clipHeatVisible));
+        const pen = Number(studio4Clipping?.penetrating_vertices) || 0;
+        clipHeatToggle.textContent = hasClipHeat ? `Clipping Heatmap (${pen})` : 'Clipping Heatmap';
+    }
+
+    const hasTrimUv = Boolean(studio4TrimSheet && Array.isArray(studio4TrimSheet.triangle_bands) && studio4TrimSheet.triangle_bands.length === triangles.length);
+    trimUvVisible = preserveCamera ? (trimUvVisible && hasTrimUv && !clipHeatVisible) : false;
+    if (trimUvToggle) {
+        trimUvToggle.disabled = !hasTrimUv;
+        trimUvToggle.setAttribute('aria-pressed', String(trimUvVisible));
+        const bleed = Number(studio4TrimSheet?.bleed_triangles) || 0;
+        trimUvToggle.textContent = hasTrimUv ? (bleed > 0 ? `Trim-Sheet UV (${bleed} bleed)` : 'Trim-Sheet UV') : 'Trim-Sheet UV';
+    }
+
+    const hasReadability = Boolean(studio4Readability);
+    readabilityVisible = preserveCamera ? (readabilityVisible && hasReadability) : hasReadability;
+    if (readabilityToggle) {
+        readabilityToggle.disabled = !hasReadability;
+        readabilityToggle.setAttribute('aria-pressed', String(readabilityVisible));
+        const score = Math.round(Number(studio4Readability?.overall_readability_score) || 0);
+        readabilityToggle.textContent = hasReadability ? `Gameplay Readability (${score})` : 'Gameplay Readability';
+    }
+
     facesById = new Map((snapshot.faces || []).map(face => [face.id, face]));
     selectionTriangles = new Map();
     for (let i = 0; i < triangles.length; i++) {
@@ -3529,6 +4117,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     renderMorphSidebar();
     renderMapsSidebar();
     renderCollidersSidebar();
+    renderStudio4Sidebars();
 
     const aside = document.querySelector('aside');
     for (const old of aside.querySelectorAll('.overlay-legend')) old.remove();
@@ -3549,6 +4138,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     appearanceTextures = -1;
     appearanceRole = null;
     appearanceTexEnabled = null;
+    appearanceStudio4 = null;
 
     const nonEmpty = positions.length > 0 && triangles.length > 0;
     if (!preserveCamera || (!hasCamera && nonEmpty)) {
@@ -3579,6 +4169,10 @@ window.meshViewer = {
     setBonesVisible,
     setRagdollVisible,
     setSocketsVisible,
+    setNavMeshVisible,
+    setClipHeatVisible,
+    setTrimUvVisible,
+    setReadabilityVisible,
     setTexEnabled,
     setSoloChannel,
     setChannelMode: setSoloChannel,
