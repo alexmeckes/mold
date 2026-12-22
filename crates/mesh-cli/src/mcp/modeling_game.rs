@@ -157,14 +157,22 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "unwrap_and_pack_uvs",
-            "Generate and pack clean, non-overlapping UV0 or lightmap UV1 coordinates via smart angle-based unwrap+pack (default), seam-aware sparse CG LSCM + multi-angle raster packing ('lscm'), box/planar/cylindrical projection, bounded conformal unwrap, or pack_only, and return a uv_report on commit.",
+            "Generate and pack clean, non-overlapping UV0 or lightmap UV1 coordinates via smart angle-based unwrap+pack (default), seam-aware sparse CG LSCM + multi-angle raster packing ('lscm'), modular trim-sheet strip unwrapping ('trim_sheet'), box/planar/cylindrical projection, bounded conformal unwrap, or pack_only, and return a uv_report on commit.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["smart", "lscm", "box", "planar", "cylindrical", "conformal", "pack_only"],
+                        "enum": ["smart", "lscm", "trim_sheet", "box", "planar", "cylindrical", "conformal", "pack_only"],
                         "default": "smart"
+                    },
+                    "trim_sheet": {
+                        "type": "object",
+                        "description": "Optional TrimSheetSpec JSON object for mode='trim_sheet' (defaults to TrimSheetSpec::medieval_stone_kit())."
+                    },
+                    "band": {
+                        "type": "string",
+                        "description": "Optional TrimBand name for mode='trim_sheet' (auto-assigns architectural bands by height/orientation when omitted)."
                     },
                     "channel": {
                         "type": "integer",
@@ -347,13 +355,56 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "deform_mesh",
-            "Apply atomic 3D deformations (bend, twist, taper around x/y/z, spherize, shrink_fatten, or lattice FFD) with automatic bbox origin/length/radii defaults and optional auto_triangulate for quads in one transaction.",
+            "Apply atomic 3D deformations (bend, twist, taper around x/y/z, spherize, shrink_fatten, lattice FFD) or curved hard-surface detail stamping (mode='stamp_surface_details' placing rivets, hex_bolts, rune_plates, bevel_trims, buckles, straps, panel_seams, or moldings aligned to local tangent frames) in one transaction.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["bend", "twist", "taper", "spherize", "shrink_fatten", "lattice"]
+                        "enum": ["bend", "twist", "taper", "spherize", "shrink_fatten", "lattice", "stamp_surface_details"]
+                    },
+                    "stamp_kind": {
+                        "type": "string",
+                        "enum": ["rivet", "hex_bolt", "rune_plate", "bevel_trim", "buckle", "strap", "panel_seam", "molding"],
+                        "description": "Procedural detail geometry archetype for mode='stamp_surface_details'."
+                    },
+                    "placement": {
+                        "type": "object",
+                        "description": "Placement specification for mode='stamp_surface_details': {kind:'face_barycentric', anchors:[...]} | {kind:'world_points', points:[...]} | {kind:'edge_loop', vertices:[...], count} | {kind:'geodesic_strip', start_point, end_point, count}."
+                    },
+                    "scale": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "default": 0.08,
+                        "description": "Stamp width/diameter in model units for mode='stamp_surface_details'."
+                    },
+                    "height": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "default": 0.03,
+                        "description": "Outward protrusion height along surface normal for mode='stamp_surface_details'."
+                    },
+                    "surface_offset": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "default": 0.0005,
+                        "description": "Small outward normal clearance for mode='stamp_surface_details'."
+                    },
+                    "material_slot": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Optional material slot assigned to stamped detail faces."
+                    },
+                    "selection_name": {
+                        "type": "string",
+                        "default": "stamped_details",
+                        "description": "Named face selection registered for stamped detail faces."
+                    },
+                    "uv_scale": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "default": 1.0,
+                        "description": "UV tile scale for stamped detail faces."
                     },
                     "axis": {
                         "type": "string",
@@ -1475,9 +1526,46 @@ fn compile_unwrap_and_pack_uvs(
                 output_prefix: None,
             });
         }
+        "trim_sheet" => {
+            if channel != 0 {
+                return Err(
+                    "unwrap_and_pack_uvs(mode='trim_sheet') only supports channel=0 (UV0)".into(),
+                );
+            }
+            let spec: mesh_world::TrimSheetSpec = match args.get("trim_sheet") {
+                Some(v) if !v.is_null() => serde_json::from_value(v.clone())
+                    .map_err(|e| format!("invalid trim_sheet spec: {e}"))?,
+                _ => mesh_world::TrimSheetSpec::medieval_stone_kit(),
+            };
+            spec.validate().map_err(|e| e.to_string())?;
+            let default_band = optional_str(args, "band")?
+                .unwrap_or_else(|| spec.bands[0].name.as_str())
+                .to_owned();
+            let face_bands = if let Some(explicit_band) = optional_str(args, "band")? {
+                faces
+                    .iter()
+                    .copied()
+                    .map(|fid| (fid, explicit_band.to_owned()))
+                    .collect()
+            } else {
+                mesh_world::auto_assign_architectural_bands(&content.mesh, &spec)
+            };
+            let (unwrapped, trim_rep) =
+                mesh_world::unwrap_to_trim_sheet(&content.mesh, &spec, &face_bands, &default_band)
+                    .map_err(|e| e.to_string())?;
+            lscm_report_json = Some(serde_json::to_value(&trim_rep)?);
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(unwrapped),
+                    replace: true,
+                    allow_self_intersections: true,
+                }),
+                output_prefix: None,
+            });
+        }
         other => {
             return Err(format!(
-                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, lscm, box, planar, cylindrical, conformal, or pack_only"
+                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, lscm, trim_sheet, box, planar, cylindrical, conformal, or pack_only"
             )
             .into());
         }
@@ -2138,10 +2226,78 @@ fn call_build_collision_hull(
 
 fn compile_deform_mesh(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
     let mode = require_str(args, "mode")?;
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    if mode == "stamp_surface_details" {
+        let kind = mesh_model::game::DetailStampKind::parse(require_str(args, "stamp_kind")?)?;
+        let placement_val = args
+            .get("placement")
+            .ok_or("deform_mesh(mode='stamp_surface_details') requires 'placement'")?;
+        let placement: mesh_model::game::DetailPlacementMode =
+            serde_json::from_value(placement_val.clone())
+                .map_err(|e| format!("stamp_surface_details invalid 'placement': {e}"))?;
+        let mut spec = mesh_model::game::SurfaceDetailSpec::new(kind, placement);
+        if let Some(s) = optional_f64(args, "scale")? {
+            spec.scale = s as f32;
+        }
+        if let Some(h) = optional_f64(args, "height")? {
+            spec.height = h as f32;
+        }
+        if let Some(l) = optional_f64(args, "length")? {
+            spec.length = Some(l as f32);
+        }
+        if let Some(off) = optional_f64(args, "surface_offset")? {
+            spec.surface_offset = off as f32;
+        }
+        if let Some(slot) = optional_u32(args, "material_slot")? {
+            spec.material_slot = Some(slot);
+        }
+        if let Some(sel) = optional_str(args, "selection_name")? {
+            spec.selection_name = sel.to_owned();
+        }
+        if let Some(uv) = optional_f64(args, "uv_scale")? {
+            spec.uv_scale = uv as f32;
+        }
+
+        let (stamped_mesh, report) = mesh_model::game::stamp_surface_details(&content.mesh, &spec)?;
+        let mut extra = Map::new();
+        extra.insert("mode".into(), json!("stamp_surface_details"));
+        extra.insert("stamp_kind".into(), json!(report.kind.as_str()));
+        extra.insert("placed_count".into(), json!(report.placed_count));
+        extra.insert("stamped_vertices".into(), json!(report.stamped_vertices));
+        extra.insert(
+            "stamped_face_count".into(),
+            json!(report.stamped_faces.len()),
+        );
+        extra.insert("material_slot".into(), json!(report.material_slot));
+        extra.insert("selection_name".into(), json!(report.selection_name));
+        extra.insert(
+            "frames".into(),
+            serde_json::to_value(&report.frames).unwrap_or_else(|_| json!([])),
+        );
+        let commands = vec![
+            DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(stamped_mesh),
+                    replace: true,
+                    allow_self_intersections: false,
+                }),
+                output_prefix,
+            },
+            DocumentCommand::SetSelection {
+                name: report.selection_name,
+                selection: mesh_document::Selection::faces(report.stamped_faces),
+            },
+        ];
+        return Ok(CompiledVerb {
+            commands,
+            extra_metadata: extra,
+        });
+    }
+
     let target = optional_str(args, "target")?;
     let vertices = resolve_target_vertices(content, target)?;
     let auto_triangulate = optional_bool(args, "auto_triangulate", true)?;
-    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
 
     let (bbox_min, bbox_max) = vertices_aabb_f64(&content.mesh, &vertices)?;
     let bbox_center = [

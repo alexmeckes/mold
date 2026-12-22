@@ -11063,3 +11063,143 @@ fn mcp_phase34_motion_library_and_cross_proportion_retarget() {
     );
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_gameplay_readability_audit_and_surface_detail_stamping() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("gameplay-audit-surface-detail");
+
+    // 0. MCP tool surface remains pinned at 53 curated tools.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    assert_eq!(tools.len(), 53, "expected exactly 53 MCP tools");
+
+    // 1. Build a curved cylinder and stamp 6 tangent-aligned rivets via deform_mesh(mode="stamp_surface_details").
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "cylinder", "radius": 0.9, "height": 2.0, "segments": 20 }),
+    );
+    let ring_pts: Vec<Value> = (0..6)
+        .map(|i| {
+            let a = std::f64::consts::TAU * (i as f64) / 6.0;
+            json!([a.cos() * 0.95, a.sin() * 0.95, 0.2])
+        })
+        .collect();
+    let stamped = client.call_tool_json(
+        "deform_mesh",
+        json!({
+            "mode": "stamp_surface_details",
+            "stamp_kind": "rivet",
+            "placement": {
+                "kind": "world_points",
+                "points": ring_pts,
+                "tangent_hint": [0.0, 0.0, 1.0]
+            },
+            "scale": 0.12,
+            "height": 0.04,
+            "selection_name": "barrel_rivets"
+        }),
+    );
+    assert_eq!(stamped["mode"], json!("stamp_surface_details"), "{stamped}");
+    assert_eq!(stamped["placed_count"].as_u64(), Some(6), "{stamped}");
+    assert_eq!(
+        stamped["selection_name"],
+        json!("barrel_rivets"),
+        "{stamped}"
+    );
+
+    // Assign high-contrast brass material to the auto-registered $barrel_rivets selection!
+    let brass = client.call_tool_json(
+        "assign_material",
+        json!({
+            "target": "$barrel_rivets",
+            "name": "bright_brass",
+            "base_color": [0.92, 0.78, 0.35, 1.0],
+            "metallic": 0.85,
+            "roughness": 0.28
+        }),
+    );
+    assert!(
+        brass["assigned_faces"].as_u64().unwrap_or(0) > 0,
+        "expected assigned_faces > 0 on $barrel_rivets: {brass}"
+    );
+
+    // 2. Render preview with gameplay_audit=true and save baseline PNG.
+    let base_png = out_dir.join("baseline.png");
+    let preview_a = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "material",
+            "size": 128,
+            "annotate": false,
+            "gameplay_audit": true,
+            "camera_distance": 8.0,
+            "fov_deg": 45.0,
+            "path": base_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(preview_a["isError"], true, "preview A failed: {preview_a}");
+    let meta_a: Value = serde_json::from_str(
+        preview_a["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["type"] == "text")
+            .unwrap()["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .expect("meta A JSON");
+    let audit = &meta_a["gameplay_audit"];
+    assert_eq!(audit["views"].as_array().map(Vec::len), Some(3), "{audit}");
+    assert!(
+        audit["mean_silhouette_coverage"].as_f64().unwrap_or(0.0) > 0.01,
+        "expected non-zero silhouette coverage: {audit}"
+    );
+    assert!(
+        audit["mean_distinctiveness"].as_f64().unwrap_or(0.0) > 1.0,
+        "expected distinctiveness > 1.0: {audit}"
+    );
+
+    // 3. Visual diff against baseline PNG (identical render -> PSNR="inf", SSIM=1.0, heatmap written).
+    let hm_png = out_dir.join("heatmap.png");
+    let preview_b = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "material",
+            "size": 128,
+            "annotate": false,
+            "baseline_png_path": base_png.to_str().unwrap(),
+            "heatmap_png_path": hm_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(preview_b["isError"], true, "preview B failed: {preview_b}");
+    let meta_b: Value = serde_json::from_str(
+        preview_b["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["type"] == "text")
+            .unwrap()["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .expect("meta B JSON");
+    let diff = &meta_b["visual_diff"];
+    assert_eq!(diff["identical"], json!(true), "{diff}");
+    assert_eq!(diff["psnr_db"], json!("inf"), "{diff}");
+    assert_eq!(diff["ssim"].as_f64(), Some(1.0), "{diff}");
+    assert!(hm_png.exists(), "expected heatmap PNG written to disk");
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

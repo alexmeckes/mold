@@ -255,7 +255,7 @@ class TestBlindNovelBriefGrader(unittest.TestCase):
         cls.catalog = json.loads(cls.briefs_path.read_text(encoding="utf-8"))
         cls.briefs = {b["id"]: b for b in cls.catalog["briefs"]}
 
-    def test_briefs_catalog_has_all_six_novel_briefs(self) -> None:
+    def test_briefs_catalog_has_all_twenty_novel_briefs(self) -> None:
         expected = [
             "b01_stepped_mounting_flange",
             "b02_curved_cable_bracket",
@@ -263,8 +263,34 @@ class TestBlindNovelBriefGrader(unittest.TestCase):
             "b04_articulated_lantern_prop",
             "b05_sculpted_relic_totem",
             "b06_biped_automaton_rig",
+            "b07_armored_paladin_character",
+            "b08_modular_trim_wall_corner",
+            "b09_runed_broadsword_weapon",
+            "b10_kite_shield_heraldic",
+            "b11_stylized_dungeon_brazier",
+            "b12_ancient_treasure_chest",
+            "b13_oak_foliage_cluster",
+            "b14_fern_groundcover_clump",
+            "b15_tracked_scout_mech",
+            "b16_hover_cargo_skiff",
+            "b17_stone_well_courtyard_minizone",
+            "b18_dungeon_shrine_alcove_minizone",
+            "b19_ornate_column_capital",
+            "b20_rigged_goblin_raider",
         ]
         self.assertEqual([b["id"] for b in self.catalog["briefs"]], expected)
+        categories = {b["category"] for b in self.catalog["briefs"]}
+        for required_cat in (
+            "cad_mechanical",
+            "rigged_character_armor",
+            "trim_sheet_architecture",
+            "weapon",
+            "dungeon_prop",
+            "foliage",
+            "vehicle_mech",
+            "mini_zone",
+        ):
+            self.assertIn(required_cat, categories)
 
     def test_valid_assets_pass_all_six_briefs(self) -> None:
         # b01: stepped mounting flange (0.24 x 0.06 x 0.24)
@@ -625,6 +651,50 @@ class TestBlindNovelBriefGrader(unittest.TestCase):
         res = grade_glb.grade_glb_bytes(glb_bytes, self.briefs["b01_stepped_mounting_flange"])
         self.assertTrue(res["checks"]["watertight_manifold"], res["failures"])
         self.assertEqual(res["metrics"]["non_manifold_edges"], 0)
+
+    def test_perceptual_silhouette_contrast_and_proportion_checks(self) -> None:
+        """Perceptual grading passes a distinct crossguard broadsword and rejects a plain box decoy."""
+        brief = self.briefs["b09_runed_broadsword_weapon"]
+        # Distinct sword: narrow blade + wide crossguard + pommel + 2 high-contrast materials
+        blade_p, blade_n, blade_u, blade_i = _make_subdivided_box(
+            -0.035, 0.035, 0.25, 1.15, -0.02, 0.02, div=3, uv_offset=(0.0, 0.0), uv_scale=0.30
+        )
+        guard_p, guard_n, guard_u, guard_i = _make_subdivided_box(
+            -0.14, 0.14, 0.20, 0.25, -0.03, 0.03, div=3, uv_offset=(0.35, 0.0), uv_scale=0.30
+        )
+        grip_p, grip_n, grip_u, grip_i = _make_subdivided_box(
+            -0.022, 0.022, 0.0, 0.20, -0.022, 0.022, div=3, uv_offset=(0.0, 0.35), uv_scale=0.30
+        )
+        sword_mats = [
+            {"pbrMetallicRoughness": {"baseColorFactor": [0.88, 0.90, 0.94, 1.0]}},
+            {"pbrMetallicRoughness": {"baseColorFactor": [0.18, 0.12, 0.08, 1.0]}},
+        ]
+        sword_glb = _pack_glb(
+            [
+                {"name": "blade", "positions": blade_p, "normals": blade_n, "uv0": blade_u, "indices": blade_i, "material": 0},
+                {"name": "guard", "positions": guard_p, "normals": guard_n, "uv0": guard_u, "indices": guard_i, "material": 0},
+                {"name": "grip", "positions": grip_p, "normals": grip_n, "uv0": grip_u, "indices": grip_i, "material": 1},
+            ],
+            materials=sword_mats,
+        )
+        good_res = grade_glb.grade_glb_bytes(sword_glb, brief)
+        self.assertTrue(good_res["passed"], good_res["failures"])
+        self.assertGreater(good_res["metrics"]["perceptual"]["silhouette_complexity"], 1.65)
+
+        # Plain rectangular box with matching extents lacks sword silhouette complexity & material variety
+        box_p, box_n, box_u, box_i = _make_subdivided_box(-0.14, 0.14, 0.0, 1.15, -0.03, 0.03, div=4)
+        box_glb = _pack_glb(
+            [{"positions": box_p, "normals": box_n, "uv0": box_u, "indices": box_i}],
+            materials=[sword_mats[0]],
+        )
+        bad_res = grade_glb.grade_glb_bytes(box_glb, brief)
+        self.assertFalse(bad_res["passed"])
+        self.assertFalse(bad_res["checks"]["perceptual_silhouette_complexity"])
+        self.assertFalse(bad_res["checks"]["min_materials"])
+        self.assertLess(
+            bad_res["metrics"]["perceptual"]["silhouette_complexity"],
+            good_res["metrics"]["perceptual"]["silhouette_complexity"],
+        )
 
 
 if __name__ == "__main__":

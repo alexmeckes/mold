@@ -281,6 +281,12 @@ impl From<mold_runtime::RuntimeError> for ModelError {
     }
 }
 
+impl From<mesh_textures::TextureError> for ModelError {
+    fn from(err: mesh_textures::TextureError) -> Self {
+        Self::Invalid(err.to_string())
+    }
+}
+
 pub(crate) fn invalid(s: impl Into<String>) -> ModelError {
     ModelError::Invalid(s.into())
 }
@@ -305,13 +311,15 @@ pub(crate) fn alloc(m: &mut PolyMesh) -> Result<u64, ModelError> {
     Ok(id)
 }
 
-pub(crate) fn add_vertex(m: &mut PolyMesh, p: [f32; 3]) -> Result<VertexId, ModelError> {
+#[doc(hidden)]
+pub fn add_vertex(m: &mut PolyMesh, p: [f32; 3]) -> Result<VertexId, ModelError> {
     let v = VertexId(alloc(m)?);
     m.vertices.insert(v, p);
     Ok(v)
 }
 
-pub(crate) fn add_face(
+#[doc(hidden)]
+pub fn add_face(
     m: &mut PolyMesh,
     vertices: Vec<VertexId>,
     corner_uvs: Vec<[f32; 2]>,
@@ -333,11 +341,13 @@ pub(crate) fn add_face(
     Ok(f)
 }
 
-pub(crate) fn rebuild_edges(m: &mut PolyMesh) -> Result<(), ModelError> {
+#[doc(hidden)]
+pub fn rebuild_edges(m: &mut PolyMesh) -> Result<(), ModelError> {
     rebuild_edges_impl(m, false).map(|_| ())
 }
 
-pub(crate) fn rebuild_edges_with_boundary(m: &mut PolyMesh) -> Result<Vec<EdgeId>, ModelError> {
+#[doc(hidden)]
+pub fn rebuild_edges_with_boundary(m: &mut PolyMesh) -> Result<Vec<EdgeId>, ModelError> {
     rebuild_edges_impl(m, true)
 }
 

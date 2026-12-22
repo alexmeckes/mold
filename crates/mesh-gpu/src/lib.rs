@@ -2,8 +2,11 @@
 //! Experimental indexed-triangle GPU edge splits with immutable full-copy candidates.
 use mesh_core::{Mesh, SplitRequest};
 pub mod ao_compute;
+pub mod bcn_gpu;
 pub mod branches;
+pub mod high_to_low_gpu;
 pub mod layouts;
+pub mod material_graph_gpu;
 pub mod modeling;
 pub mod pbr_compute;
 mod precise;
@@ -34,6 +37,9 @@ pub const SPLIT_SHADER_SOURCE: &str = include_str!("split.wgsl");
 pub const SDF_GRID_SHADER_SOURCE: &str = include_str!("shaders/sdf_grid.wgsl");
 pub const BVH_AO_SHADER_SOURCE: &str = include_str!("shaders/bvh_ao_bake.wgsl");
 pub const PBR_SYNTH_SHADER_SOURCE: &str = include_str!("shaders/pbr_synth.wgsl");
+pub const MATERIAL_GRAPH_SHADER_SOURCE: &str = include_str!("shaders/material_graph.wgsl");
+pub const HIGH_TO_LOW_BAKE_SHADER_SOURCE: &str = include_str!("shaders/high_to_low_bake.wgsl");
+pub const BCN_ENCODE_SHADER_SOURCE: &str = include_str!("shaders/bcn_encode.wgsl");
 
 #[derive(Debug, thiserror::Error)]
 pub enum GpuError {

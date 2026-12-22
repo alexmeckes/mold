@@ -288,9 +288,10 @@ mod topology_ids;
 mod validation;
 pub use mesh::{EdgeId, FaceId, ModelError, PolyEdge, PolyFace, PolyMesh, VertexId};
 pub(crate) use mesh::{
-    IDENTITY, add_face, add_vertex, alloc, cross, deserialize_id_map, dot, invalid, key, prune,
-    rebuild_edges, rebuild_edges_with_boundary, sub, unsupported,
+    IDENTITY, alloc, cross, deserialize_id_map, dot, invalid, key, prune, sub, unsupported,
 };
+#[doc(hidden)]
+pub use mesh::{add_face, add_vertex, rebuild_edges, rebuild_edges_with_boundary};
 pub use normal_select::{select_faces_by_normal, select_normal};
 pub use primitives::Primitive;
 pub(crate) use primitives::primitive_mesh;

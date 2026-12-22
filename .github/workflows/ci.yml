@@ -66,8 +66,8 @@ jobs:
       - name: Check zero-std-file runtime & presets crates on wasm32
         run: cargo check --locked --target wasm32-unknown-unknown --no-default-features -p mold-runtime -p mold-presets
 
-      - name: Check modeling kernel, document, and mold facade on wasm32
-        run: cargo check --locked --target wasm32-unknown-unknown -p mesh-model -p mesh-document -p mold
+      - name: Check modeling kernel, textures, world, document, and mold facade on wasm32
+        run: cargo check --locked --target wasm32-unknown-unknown -p mesh-textures -p mesh-model -p mesh-world -p mesh-document -p mold
 
       - name: Check mold-runtime examples on wasm32
         run: cargo check --locked --target wasm32-unknown-unknown --no-default-features -p mold-runtime --examples
@@ -88,6 +88,8 @@ jobs:
           cargo test --locked --release
           -p mesh-core
           -p mesh-reference
+          -p mesh-textures
+          -p mesh-world
           -p mesh-model
           -p mesh-document
           -p mesh-render
