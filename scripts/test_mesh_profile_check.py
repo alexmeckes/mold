@@ -6,9 +6,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'sdk/python'))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "oracles"))
 from python_export_checks.mesh_profile_check import _coverage
-from mesh_profile_check import profile_boxes, check_extruded_profile
-from mesh_box_check import _expected, _grid_cage
-from mesh_export_checks import check_export
+from mold._legacy.mesh_profile_check import profile_boxes, check_extruded_profile
+from mold._legacy.mesh_box_check import _expected, _grid_cage
+from mold._legacy.mesh_export_checks import check_export
 
 OUTER = {'min': [0,0], 'max': [4,4]}
 HOLES = [{'min': [1,1], 'max': [3,3]}]

@@ -158,5 +158,5 @@ and finite normal variation separately. These measurements do not establish a
 continuous or analytic limit-surface bound, and adding support rows need not improve
 every normal-variation statistic.
 
-See the [recorded receiver verification](../artifacts/profile-transition-controls/verification.md)
+See the recorded receiver verification (`artifacts/profile-transition-controls/verification.md`, archived)
 for fixed-view images, all quality statistics and exact validation results.

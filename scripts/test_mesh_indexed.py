@@ -7,10 +7,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_author import build, revise
-from mesh_indexed import Parameter, Program, indexed_surface, ring_solid
-from mesh_kernel import Client
-from mesh_program import ProgramDocument, output_target
+from mold._legacy.mesh_author import build, revise
+from mold._legacy.mesh_indexed import Parameter, Program, indexed_surface, ring_solid
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import ProgramDocument, output_target
 
 
 def rings(height=1):

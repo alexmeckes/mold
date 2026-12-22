@@ -27,7 +27,7 @@ checks, target-field interpolation, analytical signed volume and constrained
 stationarity cases. The combined workflow builds a connected stylized head with
 eyelid/lip loops and a mouth cavity, then exercises cheek/jaw deformation, localized
 density and sampled subdivision inspection on CPU reference and actual GPU recipes.
-Retained drivers and results live in [the milestone directory](../artifacts/facial-modeling-tools/).
+Retained drivers and results live in the milestone directory (`artifacts/facial-modeling-tools`, archived).
 
 These operations do not provide automatic facial anatomy, general quadrangulation,
 surface-wide shortest-distance fields, continuous subdivision limit surfaces,
@@ -48,7 +48,7 @@ concrete remaining modeling task.
 The detailed head also pins its thin feature supports during volume deformation;
 coarser jaw/cheek controls and free vertices remain active. Density targets retain
 protected-edge and edit-budget violations rather than reporting false convergence.
-See the [recorded verification](../artifacts/facial-modeling-tools/verification.md)
+See the recorded verification (`artifacts/facial-modeling-tools/verification.md`, archived)
 for source, controls, actual backend and evidence.
 
 The later [subdivision-ready topology milestone](subdivision-topology-plan.md)

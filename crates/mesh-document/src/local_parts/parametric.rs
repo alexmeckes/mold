@@ -756,7 +756,9 @@ pub(super) fn place(snapshot: &mut Snapshot) -> Result<()> {
                     ));
                 };
                 frame.translation = translation(value, &values, *tolerance)?;
-                frame.validate().map_err(DocumentError::Model)?;
+                frame
+                    .validate()
+                    .map_err(|e| DocumentError::Model(e.into()))?;
             }
             Binding::InstanceRotation {
                 instance,
@@ -802,7 +804,9 @@ pub(super) fn place(snapshot: &mut Snapshot) -> Result<()> {
                     .get_mut(socket)
                     .ok_or_else(|| part_invalid(part, "missing bound socket"))?;
                 frame.translation = translation(value, &values, *tolerance)?;
-                frame.validate().map_err(DocumentError::Model)?;
+                frame
+                    .validate()
+                    .map_err(|e| DocumentError::Model(e.into()))?;
             }
         }
     }

@@ -111,7 +111,7 @@ not a performance or GPU-scaling claim.
 
 ## Retained verification
 
-The [root verification report](../artifacts/planar-offset-modeling/verification.md)
+The root verification report (`artifacts/planar-offset-modeling/verification.md`, archived)
 records the frozen armor workflow and join/event controls passing on CPU and
 Apple M5 Pro/Metal, exact stage meshes/GLB, 135 distinct focused Rust tests and
 174 Python tests. The original reference-only baseline rejects the new operation.

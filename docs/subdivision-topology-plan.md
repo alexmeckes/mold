@@ -21,7 +21,7 @@ explicit entity kinds and counts. Direct strip parameters use `params.max_surfac
 the scalar program edit exposes `max_surface_error` directly and preserves its
 f64 scalar precision, so rounding cannot enlarge the authored error threshold.
 
-The [recorded acceptance](../artifacts/subdivision-topology-tools/verification.md)
+The recorded acceptance (`artifacts/subdivision-topology-tools/verification.md`, archived)
 passes from one eye patch to a connected head with eye and mouth cavities,
 redundant-row removal, jaw/cheek deformation and two smooth subdivision levels.
 The 86-quad cage reaches 344 then 1,376 quads with zero creases, independently

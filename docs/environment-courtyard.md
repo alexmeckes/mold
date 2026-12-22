@@ -75,6 +75,6 @@ change, not a raised size bound or a performance claim.
 
 ## Accepted run
 
-The [retained CPU/Metal run](../artifacts/terrain-site-modeling/README.md) passes both
-cases with exact meshes, IDs, assemblies and GLB bytes. Its [verification record](../artifacts/terrain-site-modeling/verification.md)
+The retained CPU/Metal run (`artifacts/terrain-site-modeling/README.md`, archived) passes both
+cases with exact meshes, IDs, assemblies and GLB bytes. Its verification record (`artifacts/terrain-site-modeling/verification.md`, archived)
 separates native operation tests, full workflow checks and bounded visual review.

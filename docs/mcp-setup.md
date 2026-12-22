@@ -1,30 +1,30 @@
 # Mold MCP Daily-Driver Setup Guide
 
-Connect **Mold** (`mold` / `mesh-cli`), the native Rust exact 3D modeling kernel, to **Antigravity**, **Claude Desktop**, **Cursor**, **VS Code / Cline**, or Python in under 5 minutes.
+Connect **Mold** (`mold` / `mesh-cli`), the pure-Rust exact 3D modeling kernel, to **Antigravity**, **Claude Desktop**, **Cursor**, **VS Code / Cline**, or Python in under 5 minutes.
 
 ## 5-Minute Quickstart
 
 ### 1. Build (or locate) the release binary
 
 ```bash
-cargo build --release -p mesh-cli
+cargo build --locked --release -p mesh-cli
 ```
 
-This produces `target/release/mold.exe` (and compatibility alias `target/release/mesh-cli.exe`) on Windows, or `target/release/mold` (`target/release/mesh-cli`) on macOS/Linux.
+This produces `target/release/mold` (and compatibility alias `target/release/mesh-cli`) on macOS/Linux, or `target/release/mold.exe` (`target/release/mesh-cli.exe`) on Windows.
 
 ### 2. Run the one-command verifier & config generator
 
 ```bash
-python scripts/install_mcp.py
+python3 scripts/install_mcp.py
 ```
 
 Useful flags:
 - `--build` — build `target/release/mold` automatically before running the self-test.
 - `--with-python` — install the editable Python SDK (`pip install -e sdk/python`).
-- `--live-port 8765` — start the embedded zero-disk-I/O HTTP/1.1 + SSE live WebGL viewport at `http://127.0.0.1:8765/` (preserves camera orbit, zoom, pan, shading, and wireframe across every edit; use `0` for an OS-assigned ephemeral port).
-- `--live-preview artifacts/local/live.html` — include file-based live browser viewport auto-refresh in the generated MCP config snippet.
+- `--live-port 8765` — start the embedded zero-disk-I/O HTTP/1.1 + SSE live WebGL 2 viewport (**Mold • Studio 3.0**) at `http://127.0.0.1:8765/` (preserves camera orbit, zoom, pan, shading, and wireframe across every edit; use `0` for an OS-assigned ephemeral port).
+- `--live-preview artifacts/local/live.html` — write an auto-refreshing standalone HTML viewport after each edit.
 
-The script runs a live stdio JSON-RPC 2.0 handshake (`initialize` → `tools/list` → `resources/list` → clean shutdown), confirms all **30 tools** and **5 resources** are online, and prints ready-to-paste JSON with your exact absolute binary path.
+The script runs a live stdio JSON-RPC 2.0 handshake (`initialize` → `tools/list` → `resources/list` → clean shutdown), confirms the MCP tool catalog and **5 live resources** are online, and prints ready-to-paste JSON with your exact absolute binary path.
 
 ### 3. Run manually (optional)
 
@@ -36,19 +36,19 @@ The script runs a live stdio JSON-RPC 2.0 handshake (`initialize` → `tools/lis
   ```bash
   ./target/release/mold mcp --reference --live-port 8765
   ```
-  Open `http://127.0.0.1:8765/` in any browser. Every published edit streams over Server-Sent Events (`/events`) and hot-swaps the WebGL buffers in-memory with zero disk I/O while preserving your orbit camera, pan target, zoom, shading mode, and wireframe toggle. The active URL is logged to `stderr` and exposed as `live_url` in `initialize` (`serverInfo`) and `geometry://session/status`. Pass `--live-port 0` to bind an OS-assigned ephemeral port.
-- **With file-based auto-refreshing 3D browser viewport**:
+  Open `http://127.0.0.1:8765/` in any WebGL 2 browser. Every published edit streams over Server-Sent Events (`/events`) and hot-swaps GPU buffers in-memory while preserving camera orbit, pan, zoom, shading mode, and overlays. **Mold • Studio 3.0** supports PBR channel solos (`Lit PBR`, `Albedo`, `Roughness`, `Metallic`, `Normal`, `AO`, `Vertex Color`, `UV Checker`), GPU skinning & skeleton/clip playback, live morph target sliders, LOD switcher, `UCX_` collider wireframes, GPU section-plane cutaways, clickable `$role` face tags, and a 64-revision timeline scrubber.
+- **Standalone pack/asset inspection**:
   ```bash
-  ./target/release/mold mcp --reference --live-preview artifacts/local/live.html
+  ./target/release/mold preview artifacts/local/biome.moldpack
+  ./target/release/mold preview artifacts/local/asset.glb
   ```
-  Open `artifacts/local/live.html` in any browser. Every published edit atomically updates the interactive WebGL viewer (complete with a floating **Auto-refresh: ON / PAUSED** toggle that pauses while orbiting).
-- **GPU execution mode**: omit `--reference` to use the default `wgpu` GPU executor.
+- **GPU execution mode**: omit `--reference` to execute supported WGSL vertex materialization recipes on `wgpu` (requires a compatible hardware adapter; never falls back silently).
 
 ---
 
 ## Client Configuration Snippets
 
-Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python scripts/install_mcp.py` to print pre-filled snippets for your machine).
+Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python3 scripts/install_mcp.py` to print pre-filled snippets for your machine).
 
 ### Antigravity (`mcp_config.json`)
 
@@ -94,8 +94,8 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
       "args": [
         "mcp",
         "--reference",
-        "--live-preview",
-        "<ABSOLUTE_PATH_TO_REPO>/artifacts/local/live.html"
+        "--live-port",
+        "8765"
       ]
     }
   }
@@ -114,8 +114,8 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
         "args": [
           "mcp",
           "--reference",
-          "--live-preview",
-          "<ABSOLUTE_PATH_TO_REPO>/artifacts/local/live.html"
+          "--live-port",
+          "8765"
         ]
       }
     }
@@ -127,64 +127,39 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
 
 ---
 
-## MCP Tool Cheat Sheet (30 Tools)
+## MCP Tool Surface Overview
 
-### 1. Flat Modeling Verbs (13)
+Mold exposes **focused, single-domain MCP tools** with strict per-tool JSON Schema validation and actionable error recovery hints (query `tools/list` at runtime for the live schema of your binary). All modeling verbs support atomic rollback on failure.
 
-Zero-friction, LLM-native CAD and polygon modeling verbs. All support `prepare_only: true`, `output_prefix`, `expected_revision`, and atomic rollback.
+### 1. Core CAD & Polygon Modeling Verbs
+- `build_primitive` — starting solids (`box`, `cylinder`, `sphere`, `cone`, `frustum`, `torus`, `capsule`, `plane`, `profile`) with auto-published `$top`/`$bottom`/`$front`/`$back`/`$left`/`$right`/`$side` cardinal roles.
+- `select_geometry` — select faces/edges by normal, bounds, or predicate into named `$role` selections.
+- `extrude_faces`, `inset_faces` (optional chained `depth` boss/pocket), `bevel_edges` (chamfer/fillet including holed solids), `boolean_op` (single-pass batched exact rational `union`/`difference`/`intersection`), `sketch_extrude` (2D profiles with holes), `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`, `plane_cut`, `transform_or_pattern` (incl. `mirror_weld`), `subdivide_or_smooth`, `deform_mesh`.
 
-| Tool | Purpose |
-| --- | --- |
-| `select_geometry` | Select faces by `normal` + `min_dot` into a named selection (`$name`). |
-| `extrude_faces` | Extrude a named selection or face IDs by 3D `offset` or signed normal `distance`. |
-| `inset_faces` | Inset planar face(s) by `distance`, with optional chained boss (`+depth`) or pocket (`-depth`). |
-| `bevel_edges` | Chamfer (`segments=1`) or round-bevel (`segments=2..=16`) a selection or `'all'` sharp edges. |
-| `boolean_op` | Exact solid `union`, `difference`, or `intersection` with a single `tool` or batched `tools` (1..=32). |
-| `sketch_extrude` | Extrude a 2D `outer` profile (`rectangle`, `circle`, `rounded_rectangle`, `polygon`, `slot`, `regular_polygon`) + optional `holes` into a solid. |
-| `transform_or_pattern` | `translate`, `rotate`, `scale`, `mirror`, `linear_array`, or `radial_array` on the mesh or a `target`. |
-| `subdivide_or_smooth` | Run `1..=3` chained Catmull-Clark subdivision passes in one atomic transaction. |
-| `revolve_profile` | Revolve an ordered 2D `[radius, z]` contour around `+Z` (`angle_deg`, `segments`, `axis_origin`). |
-| `loft_sections` | Loft across `2..=32` positioned 2D cross-sections with automatic vertex-count resampling. |
-| `sweep_profile` | Sweep a 2D `profile` along an open or `closed` 3D polyline `path` with twist-free frames. |
-| `shell_solid` | Hollow out a solid or thicken an open sheet to wall `thickness`, optionally removing `open_faces`. |
-| `plane_cut` | Slice the active solid with a plane `(origin, normal)`, keeping `'negative'` or `'positive'` with optional capping. |
+### 2. Game-Asset Finishing, PBR Synthesis, Import & Remeshing
+- `set_auto_smooth`, `assign_material`, `unwrap_and_pack_uvs` (non-invalidating post-rig attribute edits).
+- `synthesize_material` — multi-threaded procedural PBR texture synthesis (6 surface presets + directional `top_coat` + 3D-projected decals + multi-zone character PBR painting).
+- `bake_pbr_maps` — high-to-low normal/AO baking and `COLOR_0` vertex color baking.
+- `generate_lods` (localized exact QEM), `build_collision_hull` (`UCX_` hulls).
+- `import_mesh` (lossless `OBJ / STL / 3MF / GLB` roundtrip), `repair_mesh` (welding, orientation, hole capping), `remesh_mesh` (feature-preserving Botsch-Kobbelt isotropic remeshing).
 
-### 2. Inspection, Measurement, Quality & Visual Preview (4)
+### 3. Sculpting, World-Building, Assemblies & Scenes
+- `sculpt_stroke`, `sculpt_noise`, `reshape_arap`.
+- `build_terrain` (heightfields, spline `carve_path`, seam-matched `tiled_heightfield`), `build_architecture` (`modular_kit`, `catenary_cable`, walls/stairs), `build_foliage` (trees, alpha-cutout `foliage_cards`), `build_scene` (terrain-grounded Bridson Poisson-disk scatter + deduplicated `.glb`/`MOLDPAK1`), `assemble_parts` (flush `gap=0.0` mating, exact clearance audits, 1-draw-call atlas `.glb` + `MOLDPAK1`).
 
-| Tool | Purpose |
-| --- | --- |
-| `inspect_scene` | Inspect scene `status`, `full`, `region`, `face`, `section`, `program`, `path`, `history`, `preview`, or `resolve_target`. |
-| `measure_geometry` | Run read-only lossless `spec` measurements, `ray_cast`, `nearest` surface point, or exact `intersections`. |
-| `check_quality` | Run `preflight`, `mesh_quality`, `uv_quality`, `lod_feasibility`, `attribute_preservation`, or `verify_export`. |
-| `render_preview` | Render a native `image/png` (`three_quarter`, ortho views, `quad_sheet`; `aa`, `ao`, `perspective`, `section_plane`, `labels`, `clay`/`normals`/`material`) or standalone interactive `html`. |
+### 4. Character Authoring, Rigging, Animation & Composition
+Domain-focused character & rigging tools (split cleanly by responsibility rather than jammed into one mega-tool):
+- **Character mesh & clothing/hair:** parametric SDF character bases (`build_character_base`), smooth-blended `sdf_sculpt`, `quad_retopo` (triangle-pair quad dissolution with skin re-transfer), `extract_garment_shell`, surface-snapped `add_hair`, and multi-part `compose_character` (2-draw-call unified skinned `.glb` + `flags=3` `MOLDPAK1`).
+- **Rigging & skinning:** automatic `biped`/`hero_biped`/`spine_chain`/`hinge` skeletons, weight smoothing/mirroring, body-to-garment `transfer_weights`, `attach_rigid`, `add_socket`, and `fit_ragdoll` capsules.
+- **Animation, IK, morphs & secondary motion:** procedural/authored clips, `blend_clips`, `extract_root_motion`, `solve_two_bone_ik`, `bake_spring_chain`, procedural & sparse morph targets, and skinned `.glb`/`MOLDPAK1` export.
 
-### 3. Transactions, History & Parallel Variants (5)
-
-| Tool | Purpose |
-| --- | --- |
-| `prepare_edit` | Validate and stage document commands into a private preview `token` without mutating published state. |
-| `commit_edit` | Atomically publish a verified preview `token` (auto-routed across ordinary, asset, and precise sessions). |
-| `discard_edit` | Discard a staged preview `token` without touching published state. |
-| `undo_redo` | Step `undo` or `redo` across published revisions. |
-| `explore_variants` | Evaluate `2..=8` variants in parallel (via flat `steps`, `set_parameters`, or `commands`), returning a PASS/FAIL comparison grid PNG and committable tokens. |
-
-### 4. Primitives, Programs, Session Modes & Export (5)
-
-| Tool | Purpose |
-| --- | --- |
-| `build_primitive` | Create a starting primitive (`box`, `cylinder`, `sphere`, `cone`, `frustum`, `torus`, `capsule`, `plane`, `profile`). |
-| `apply_operations` | Atomically apply a batch of low-level `DocumentCommand`s with optional `goals` assertions. |
-| `define_or_edit_program` | `define`, `replace`, `set_parameters`, `bake`, or `inspect` a parametric modeling program. |
-| `manage_asset_or_precise` | Enter and operate multi-part `asset` (`local_parts_v1`) or `f64` `precise` (`precise_polygon_mesh_v1`, including `quantize_to_standard`) sessions. |
-| `export_mesh` | Export `export_obj`/`export_glb`, import `import_obj`, or save/load native JSON and binary (`save_binary`/`load_binary`) checkpoints. |
-
-### 5. Discovery & Raw Escape Hatch (3)
-
-| Tool | Purpose |
-| --- | --- |
-| `discover_operations` | Search canonical operations, task routes, and compact `core_v2` capabilities without mutating state. |
-| `describe_tool_contract` | Fetch typed JSON schemas, semantic constraints, and runnable examples for any operation or command. |
-| `kernel_raw` | Lossless escape hatch executing any typed JSONL kernel request object directly. |
+### 5. Inspection, Quality, Visual Self-Critique (`render_preview`) & Transactions
+- `inspect_scene`, `measure_geometry` (`spec`, `ray_cast`, `nearest`, exact `intersections`), `check_quality` (`preflight`, `mesh_quality`, `uv_quality`, `lod_feasibility`, `attribute_preservation`, `verify_export`, `character_audit`).
+- `render_preview` — pure-Rust software PBR/SSAO/SSAA PNG renderer (`crates/mesh-render`) supporting:
+  - Views: `three_quarter`, ortho views, `quad_sheet`, `character_turnaround`, `expression_sheet`, `pose_sheet`, posed/morphed snapshots (`clip_name`, `clip_time`, `morph_weights`), and `source="active"|"assembly"|"scene"`.
+  - Shading & cutaways: `clay`, `normals`, `material` (embedded PBR/decals/alpha-cutout), `vcolor` (`COLOR_0`), `section_plane` cutaways, `$role` callout labels.
+  - **Custom camera framing & debug overlays:** arbitrary `camera_eye`/`camera_target` or `focus_role` framing for zooming into local seams/joints/pockets, plus `show_bones`, `show_colliders`, and `show_sockets` overlays so agents can visually verify rigs, hitboxes, and sockets directly in PNG output.
+- `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo` (incl. `reset`), `explore_variants` (parallel PASS/FAIL comparison grid PNG with commit-ready tokens), `define_or_edit_program`, `manage_asset_or_precise`, `export_mesh` (`.glb`, `.moldpack`, `.stl`, `.3mf`, `.obj`, `GEOMBIN1`), `discover_operations`, `describe_tool_contract`, `kernel_raw`.
 
 ---
 
@@ -200,17 +175,16 @@ Zero-friction, LLM-native CAD and polygon modeling verbs. All support `prepare_o
 
 ---
 
-## Python SDK Quickstart (`geometry_kernel.McpClient`)
+## Python SDK Quickstart (`mold` / `geometry_kernel.McpClient`)
 
-Install once with `pip install -e sdk/python` (or `python scripts/install_mcp.py --with-python`), then drive the MCP server directly from Python with zero external dependencies:
+Install once with `pip install -e sdk/python` (or `python3 scripts/install_mcp.py --with-python`), then drive the MCP server directly from Python with zero external dependencies:
 
 ```python
 from geometry_kernel import McpClient
 
 with McpClient(reference=True) as mcp:
     mcp.call_tool("build_primitive", {"kind": "box", "size": [4.0, 3.0, 1.0]})
-    mcp.call_tool("select_geometry", {"name": "top", "normal": [0, 0, 1]})
-    mcp.call_tool("inset_faces", {"target": "top", "distance": 0.4, "depth": -0.5, "output_prefix": "pocket"})
+    mcp.call_tool("inset_faces", {"target": "$top", "distance": 0.4, "depth": -0.5, "output_prefix": "pocket"})
     mcp.call_tool("bevel_edges", {"target": "all", "width": 0.08, "segments": 2})
     mcp.save_preview("artifacts/local/part_quad.png", view="quad_sheet", size=512, labels=True)
     mcp.call_tool("export_mesh", {"action": "export_glb", "path": "artifacts/local/part.glb"})

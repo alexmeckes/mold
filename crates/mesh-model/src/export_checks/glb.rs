@@ -479,8 +479,6 @@ fn document(bytes: &[u8]) -> Result<(Value, Option<Value>), String> {
     let (doc, exact) = json_input::parse_glb_document(&text).map_err(|_| "invalid GLB JSON")?;
     need(doc["asset"]["version"] == "2.0", "require glTF 2.0")?;
     let forbidden = [
-        "extensions",
-        "extensionsUsed",
         "extensionsRequired",
         "skin",
         "skins",
@@ -489,6 +487,14 @@ fn document(bytes: &[u8]) -> Result<(Value, Option<Value>), String> {
         "animations",
         "sparse",
     ];
+    let supported_extensions = [
+        "KHR_materials_emissive_strength",
+        "KHR_texture_transform",
+        "KHR_materials_clearcoat",
+        "KHR_materials_transmission",
+        "KHR_materials_ior",
+        "EXT_mesh_gpu_instancing",
+    ];
     let mut pending = vec![&doc];
     while let Some(item) = pending.pop() {
         if let Some(fields) = item.as_object() {
@@ -496,6 +502,26 @@ fn document(bytes: &[u8]) -> Result<(Value, Option<Value>), String> {
                 forbidden.iter().all(|key| !fields.contains_key(*key)),
                 "unsupported extension/skin/morph/animation/sparse data",
             )?;
+            if let Some(used) = fields.get("extensionsUsed") {
+                need(
+                    used.as_array().is_some_and(|arr| {
+                        arr.iter().all(|v| {
+                            v.as_str()
+                                .is_some_and(|name| supported_extensions.contains(&name))
+                        })
+                    }),
+                    "unsupported extension/skin/morph/animation/sparse data",
+                )?;
+            }
+            if let Some(exts) = fields.get("extensions") {
+                need(
+                    exts.as_object().is_some_and(|obj| {
+                        obj.keys()
+                            .all(|name| supported_extensions.contains(&name.as_str()))
+                    }),
+                    "unsupported extension/skin/morph/animation/sparse data",
+                )?;
+            }
             pending.extend(fields.values());
         } else if let Some(items) = item.as_array() {
             pending.extend(items);

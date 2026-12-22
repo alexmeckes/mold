@@ -137,10 +137,10 @@ no performance, visual or cross-backend portability claim follows.
 
 ## Retained acceptance
 
-The [reviewed workflow](../artifacts/precise-profile-solids/README.md) passes all
+The reviewed workflow (`artifacts/precise-profile-solids/README.md`, archived) passes all
 four cases on CPU reference and Apple M5 Pro / Metal, across 24 stages. The original
 combined edit has volume error `5.684341886080802e-14` and maximum point error
 `8.881784197001252e-16`, under the unchanged `2e-6` gates. Every baseline return,
 recovery check and paired mesh/output/source/GLB comparison passes. Decoded export
 positions pass; exported f32 volume error remains a separate diagnostic in the
-[exact reports](../artifacts/precise-profile-solids/workflow/summary.json).
+exact reports (`artifacts/precise-profile-solids/workflow/summary.json`, archived).

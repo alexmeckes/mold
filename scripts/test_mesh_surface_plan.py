@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sdk/python'))
-from mesh_surface_plan import SurfacePlan
+from mold._legacy.mesh_surface_plan import SurfacePlan
 
 
 class SurfacePlanTests(unittest.TestCase):

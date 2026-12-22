@@ -856,6 +856,7 @@ mod simple_face_boundary_tests {
             let fid = add_face(&mut m, vs, vec![[0., 0.]; 4], 0).unwrap();
             let _ = rebuild_edges(&mut m);
             let f = &m.faces[&fid];
+            #[allow(clippy::single_range_in_vec_init)]
             let expected = face_projection(&m, f)
                 .and_then(|(proj, sign)| profile::triangulate_boundaries(&proj, &[0..4], sign));
             let actual = simple_quad_corners(p).map(|t| t.to_vec());

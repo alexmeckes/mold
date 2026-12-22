@@ -212,7 +212,7 @@ remains paused; these workflows make no performance claim.
 
 ## Recorded acceptance
 
-The [local-parts report and gallery](../artifacts/local-parts/README.md) retain
+The local-parts report and gallery (`artifacts/local-parts/README.md`, archived) retain
 14 passing focused Rust tests, the executed example, and both asset workflows.
 The creature passes on CPU reference and Apple M5 Pro / Metal with exact final
 source meshes and byte-identical GLB output. Building authored dimensions,

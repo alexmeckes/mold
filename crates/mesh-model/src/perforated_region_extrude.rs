@@ -391,7 +391,7 @@ mod tests {
     #[test]
     fn exact_projected_chart_rejects_tangency_nested_holes_and_crossings() {
         let square = |a: f64, b: f64, c: f64, d: f64| vec![[a, b], [a, d], [c, d], [c, b]];
-        let outer = vec![[-4., -4.], [4., -4.], [4., 4.], [-4., 4.]];
+        let outer = [[-4., -4.], [4., -4.], [4., 4.], [-4., 4.]];
         let first = square(-2., -1., -1., 1.);
         let second = square(1., -1., 2., 1.);
         let points = outer

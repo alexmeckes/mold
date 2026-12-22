@@ -78,7 +78,7 @@ characteristics. Deliberately displaced copies calibrate rejection. It also uses
 private previews, replay, replacement regeneration, undo/redo, current-state native
 reopening and GLB export checks. Reference and GPU runs require exact mesh content,
 IDs, assembly and GLB agreement. The
-[retained passing report](../artifacts/curve-driven-modeling/README.md) records
+retained passing report (`artifacts/curve-driven-modeling/README.md`, archived) records
 both variants on explicit reference and actual Apple M5 Pro / Metal, with exact
 mesh/ID/assembly/GLB agreement. Maximum position error is
 7.735498286365328e-6 and maximum volume error is 2.3228323956236974e-6, within the

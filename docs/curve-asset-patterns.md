@@ -197,7 +197,7 @@ and a fresh output directory:
 python3 scripts/verify_curve_asset_patterns.py --out artifacts/local/my-curve-asset-patterns
 ```
 
-The [retained railing report and gallery](../artifacts/curve-asset-patterns/README.md)
+The retained railing report and gallery (`artifacts/curve-asset-patterns/README.md`, archived)
 record the CPU reference result, independent geometry checks, source reuse,
 selected clearances and native recovery. The initial driver failure and its
 correction are retained with unchanged authored inputs and numeric gates.

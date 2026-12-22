@@ -43,10 +43,10 @@ GPU execution constructs the recipes without a reference fallback.
 This is a bounded open faceted armor surface with a raised panel. It does not
 establish solid thickness, arbitrary vertex-fan support or rendered appearance.
 
-The [retained report](../artifacts/armor-plate-primitives/summary.json) records
+The retained report (`artifacts/armor-plate-primitives/summary.json`, archived) records
 32 passing focused CPU tests and one passing paired workflow on CPU reference
 and Apple M5 Pro / Metal. All five stage meshes matched exactly and both native
-checkpoints reopened exactly. The [compressed evidence](../artifacts/armor-plate-primitives/evidence.tar.gz)
+checkpoints reopened exactly. The compressed evidence (`artifacts/armor-plate-primitives/evidence.tar.gz`, archived)
 contains source hashes, test logs, request/response transcripts, stage meshes,
 checkpoints and viewers. The full workspace/GPU suites were not run.
 

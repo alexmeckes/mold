@@ -97,5 +97,5 @@ The [native Blender composition suite](blender-comparison.md#composed-modeling-w
 compares a separate shared cut/bevel/shell/bend/subdivision fixture, with its end,
 UV and tessellation differences recorded explicitly.
 
-The [verification record](../artifacts/modeling-composition/verification.md) includes
+The verification record (`artifacts/modeling-composition/verification.md`, archived) includes
 finite end-quality measurements, exact executor comparisons and explicit limits.

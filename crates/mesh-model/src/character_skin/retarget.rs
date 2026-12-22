@@ -316,12 +316,32 @@ pub fn retarget_clip(
         .position(|b| b.parent.is_none())
         .map_or(0.0_f64, |i| dst_rest_worlds[i].translation[2]);
 
-    let root_height_scale =
-        if options.scale_root_translation && src_root_z.abs() > 1e-4 && dst_root_z.abs() > 1e-4 {
-            (dst_root_z / src_root_z).clamp(0.1, 10.0)
+    let root_height_scale = if !options.scale_root_translation {
+        1.0
+    } else if src_root_z.abs() > 1e-4 && dst_root_z.abs() > 1e-4 {
+        (dst_root_z / src_root_z).clamp(0.1, 10.0)
+    } else {
+        let matched_z_span = |worlds: &[DFrame], indices: &mut dyn Iterator<Item = usize>| -> f64 {
+            let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+            for i in indices {
+                let z = worlds[i].translation[2];
+                lo = lo.min(z);
+                hi = hi.max(z);
+            }
+            if lo.is_finite() && hi.is_finite() {
+                hi - lo
+            } else {
+                0.0
+            }
+        };
+        let src_span = matched_z_span(&src_rest_worlds, &mut src_to_dst.keys().copied());
+        let dst_span = matched_z_span(&dst_rest_worlds, &mut src_to_dst.values().copied());
+        if src_span > 1e-4 && dst_span > 1e-4 {
+            (dst_span / src_span).clamp(0.1, 10.0)
         } else {
             1.0
-        };
+        }
+    };
 
     // Precompute rest rotation matrices and conjugation transforms per matched bone pair.
     struct PairMatrices {

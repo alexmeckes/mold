@@ -188,5 +188,5 @@ meshes and exported GLBs. It retains large raw transaction/checkpoint logs under
 ignored `artifacts/local/`; these are disposable run outputs, not new fixtures to
 commit wholesale.
 
-See the [recorded verification](../artifacts/connected-curved-bevels/verification.md)
+See the recorded verification (`artifacts/connected-curved-bevels/verification.md`, archived)
 for executor details, independent geometry checks, exports and reviewed limitations.

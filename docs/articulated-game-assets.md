@@ -169,7 +169,7 @@ to their defaults, matching `sample_assembly_clip`.
 ### Independent engine import
 
 The reproducible [small rigid fixture exporter](../crates/mesh-model/examples/articulated_fixture.rs)
-and [Godot verifier](../artifacts/articulated-game-assets/verify-godot.py) use an
+and Godot verifier (`artifacts/articulated-game-assets/verify-godot.py`, archived) use an
 isolated project beneath `artifacts/articulated-game-assets/verified/`. They never
 open or modify another Godot project. The verifier imports the GLB through Godot,
 instantiates its real scene/AnimationPlayer and samples the imported clip. Kernel
@@ -184,17 +184,17 @@ query the actual engine physics space. This verifies explicit attachment transfo
 and the tested rays. It does not prove analytic curved collision, automatic fitting,
 continuous collision prevention, or physics equivalence in every engine case.
 
-The [independent passing report](../artifacts/articulated-game-assets/verified/godot-independent/report.json)
+The independent passing report (`artifacts/articulated-game-assets/verified/godot-independent/report.json`, archived)
 records imported world-frame, fixed-point, attached-bound and oblique physics-ray
 checks across five clip times. A separate
-[axis-parallel report](../artifacts/articulated-game-assets/verified/godot-axis-aligned/report.json)
+axis-parallel report (`artifacts/articulated-game-assets/verified/godot-axis-aligned/report.json`, archived)
 retains an **observed mismatch**: at the 90-degree endpoint Godot returned no convex
 ray hit where Rust reported the attached box, although both Godot scene and physics
 server transforms matched Rust. The cause is unproven. This negative case is kept
 alongside the passing oblique-ray evidence and is outside the engine-equivalence
 claim. See each project's `verify.log` and the saved expectation files for exact
 inputs. Full milestone evidence, including the crate fixture, is recorded separately
-in the [acceptance report](../artifacts/articulated-game-assets/verification.md).
+in the acceptance report (`artifacts/articulated-game-assets/verification.md`, archived).
 
 The crate's controlled import uses `--disable-animation-optimization`, which sets
 `optimizer/enabled=false` and `compression/enabled=false` on the generated
@@ -207,9 +207,9 @@ retains the generated `.glb.import` configuration.
 
 With default optimization, the crate's authored half-second peak was removed and
 nearby retained keys changed its imported motion. The
-[default-optimization failure report](../artifacts/articulated-game-assets/verified/godot-crate-default-optimization/report.json)
+default-optimization failure report (`artifacts/articulated-game-assets/verified/godot-crate-default-optimization/report.json`, archived)
 and track log remain available. Under the explicit policy, the
-[crate import report](../artifacts/articulated-game-assets/verified/godot-crate/report.json)
+crate import report (`artifacts/articulated-game-assets/verified/godot-crate/report.json`, archived)
 passes 15 imported world-frame, 5 fixed-pivot and 35 attached-collider-bound checks
 across five times. The exporter was not changed to compensate for importer key
 reduction. These records are distinct from the independent axis-parallel ray

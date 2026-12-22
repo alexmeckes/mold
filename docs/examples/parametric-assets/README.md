@@ -47,7 +47,7 @@ edit. Native recovery preserves the parameter definitions, expressions, bindings
 evaluated values, dependency graph, meshes, and resolved assembly exactly.
 
 The baseline compares against the retained *local-parts* baseline in
-[the existing evidence archive](../../../artifacts/local-parts/evidence.tar.gz),
+the existing evidence archive (`artifacts/local-parts/evidence.tar.gz`, archived),
 using the unchanged `1e-5` coordinate gate. It also checks original authored
 dimensions independently. This workflow does not compare against the older staged
 trial. It makes no performance, analytic-surface, weld, union, or all-parts

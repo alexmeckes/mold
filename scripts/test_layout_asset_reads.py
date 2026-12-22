@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'sdk/python'))
-from mesh_layout import Assembly
+from mold._legacy.mesh_layout import Assembly
 
 class FakeClient:
     def __init__(self):self.requests=[];self.revision=7;self.failure=None
@@ -66,7 +66,7 @@ class AssemblyReadTests(unittest.TestCase):
         with self.assertRaises(ValueError):a.set_part_parameters('guide',{'x':2},expected_revision=3,request_id='')
         self.assertEqual(len(c.requests),count+1)
         c.failure=None
-        with patch('mesh_layout.uuid.uuid4',return_value='generated-id'):
+        with patch('mold._legacy.mesh_layout.uuid.uuid4',return_value='generated-id'):
             a.set_part_parameters('guide',{'x':2},expected_revision=9)
         self.assertEqual(c.requests[-1]['request_id'],'generated-id')
 

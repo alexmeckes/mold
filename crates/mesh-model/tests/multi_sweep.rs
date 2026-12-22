@@ -475,8 +475,8 @@ fn side_v_station_index_global_unequal_spans_preserves_everything_else() {
             ];
             let a = &indexed.mesh.faces[id];
             let b = &legacy.mesh.faces[id];
-            for k in 0..4 {
-                assert_eq!(a.corner_uvs[k][1].to_bits(), expected[k].to_bits());
+            for (k, &exp) in expected.iter().enumerate() {
+                assert_eq!(a.corner_uvs[k][1].to_bits(), exp.to_bits());
                 assert_eq!(a.corner_uvs[k][0].to_bits(), b.corner_uvs[k][0].to_bits());
                 changed |= a.corner_uvs[k][1] != b.corner_uvs[k][1];
             }

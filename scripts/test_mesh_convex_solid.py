@@ -12,13 +12,13 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
-from mesh_convex_solid import build_convex_solid, _inputs, _certificate, _connectivity
-from mesh_cage_edit import move_indexed_region
-from mesh_indexed_author import build_indexed_solid
-from mesh_convex_solid import convex_cage_certificate
-from mesh_kernel import Client, KernelError
-from mesh_source_edit import ProgramSourceDocument
-from mesh_solid_cli import main as solid_cli
+from mold._legacy.mesh_convex_solid import build_convex_solid, _inputs, _certificate, _connectivity
+from mold._legacy.mesh_cage_edit import move_indexed_region
+from mold._legacy.mesh_indexed_author import build_indexed_solid
+from mold._legacy.mesh_convex_solid import convex_cage_certificate
+from mold._legacy.mesh_kernel import Client, KernelError
+from mold._legacy.mesh_source_edit import ProgramSourceDocument
+from mold._legacy.mesh_solid_cli import main as solid_cli
 
 CUBE = list(map(list, product((0, 1), repeat=3)))
 # No axis-aligned, regular, or supplied facet template is used for this cloud.
@@ -184,7 +184,7 @@ class ConvexSolidTests(unittest.TestCase):
     def test_original_binary64_values_reach_indexed_delivery(self):
         self.require_binary()
         points = [[.1, .2, .3], [1.2, .2, .3], [.1, 1.3, .3], [.1, .2, 1.4]]
-        with patch('mesh_convex_solid.build_indexed_solid', return_value='delivered') as deliver:
+        with patch('mold._legacy.mesh_convex_solid.build_indexed_solid', return_value='delivered') as deliver:
             self.assertEqual(build_convex_solid(points, binary=self.binary, reference=True,
                                                tolerance=1e-6, max_triangles=4), 'delivered')
         self.assertEqual(deliver.call_args.args[0], points)

@@ -196,6 +196,6 @@ python3 scripts/verify_closed_asset_patterns.py --out artifacts/local/my-closed-
 These are independent rigid instances. Valid cyclic layout does not weld parts,
 certify continuous or all-pairs clearance, or validate clearance during motion.
 Selected static pairs remain available through the optional
-[`asset_inspect_clearance` contract](assembly-clearance.md). The [recorded hatch acceptance](../artifacts/closed-asset-patterns/README.md)
+[`asset_inspect_clearance` contract](assembly-clearance.md). The recorded hatch acceptance (`artifacts/closed-asset-patterns/README.md`, archived)
 contains focused CPU tests, the reference workflow and exact limitations. No
 actual GPU or performance result is claimed.

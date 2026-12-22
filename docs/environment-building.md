@@ -87,7 +87,7 @@ GLB exports and CPU/Metal comparisons. Position tolerance is fixed at 0.0002 to
 cover ordinary f32 source staging; it is not a change to kernel precision guards.
 These fixtures do not resolve earlier high-precision modeling acceptance gaps.
 
-See [retained verification](../artifacts/environment-building/verification.md)
+See retained verification (`artifacts/environment-building/verification.md`, archived)
 for actual outcomes and executor scope. The original cottage's retained evidence
 is preserved, including the distinction between its doorway probes and the new
 door/jamb contact diagnostic.

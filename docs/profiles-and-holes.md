@@ -106,7 +106,7 @@ program from the planar profile.
 `Action::Profile` accepts `outer` and `holes` directly. Its shape coordinates,
 rectangle dimensions and circle radii accept the existing typed scalar expressions;
 segment counts and hole names are literals. `Edit::ExtrudeProfile` has a scalar
-`height`. See the complete [plate program](../artifacts/mounting-plate/plate-program.json).
+`height`. See the complete plate program (`artifacts/mounting-plate/plate-program.json`, archived).
 
 ```json
 {
@@ -159,8 +159,8 @@ another build. It refuses to overwrite an existing report. Archive prior output
 before recording another run. This is a deterministic controller of the agent-facing
 JSON API, not a live-language-model evaluation.
 
-See [verification](../artifacts/mounting-plate/verification.md),
-[report](../artifacts/mounting-plate/report.json),
-[native checkpoint](../artifacts/mounting-plate/document.json),
-[OBJ](../artifacts/mounting-plate/document.obj) and
-[viewer](../artifacts/mounting-plate/document.html).
+See verification (`artifacts/mounting-plate/verification.md`, archived),
+report (`artifacts/mounting-plate/report.json`, archived),
+native checkpoint (`artifacts/mounting-plate/document.json`, archived),
+OBJ (`artifacts/mounting-plate/document.obj`, archived) and
+viewer (`artifacts/mounting-plate/document.html`, archived).

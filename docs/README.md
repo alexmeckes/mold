@@ -18,6 +18,10 @@ For a task in progress, jump to [construction](#construction-and-solid-operation
 
 ## Build and use the engine
 
+- [Mold Constitution](../CONSTITUTION.md): mission, hard engineering invariants, crate layering, and evidence standards.
+- [Changelog](../CHANGELOG.md): Phase 1–33 capability history and workspace refactoring log.
+- [Kiln, Bevy & WASM Runtime Integration Guide](kiln-wasm-integration.md): embed `mold-runtime` (`wasm32-unknown-unknown` & native) with HTTP `Range` streaming, frustum/instance batching, `TrimeshBvh`, `NavMesh`, and `CharacterAnimator`.
+- [MCP Daily-Driver Setup Guide](mcp-setup.md): connect `mold mcp` + `Mold • Studio 3.0` (`--live-port`) to Antigravity, Claude Desktop, Cursor, VS Code, or Python.
 - [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
 - [Agent workflow](agent-workflow.md): ordinary-session count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
@@ -337,3 +341,15 @@ Assembly diagnostics: [read-only named instance clearance](assembly-clearance.md
 - [Logical holed sheet shells](shell-holed-sheet.md): inward thickness and profiled rims while preserving logical named holes and per-ring source corner fields.
 - [Associative section extrusion](extrude-section.md): detached world-space mating plates with holes, authored plane/offset/thickness and source parameter regeneration.
 - [Protected polygon components](plane-trim-mixed.md): trim or inspect one closed triangle/quad housing while retaining a separate holed gland exactly.
+
+## Additional feature & historical reference guides
+
+- [Documentation index](index.md): quick topic cross-reference.
+- [Viewer interaction performance](viewer-performance.md): measured WebGL picking and orbit costs.
+- [Attribute quality review](attribute-quality-review.md): distinction between preserved attributes and rendered surface quality.
+- [Core primitive composition](core-primitive-composition.md): planar, concave, curved, and mixed-face edit chains.
+- [Coordinate precision prototype](coordinate-precision-prototype.md): historical f64 precision exploration notes.
+- [Indexed surfaces](indexed-surfaces.md) · [Plane-capped profiles](plane-capped-profiles.md) · [Mirror and weld](mirror-weld.md) · [Edge-path sweep](edge-path-sweep.md) · [Curved bridge](curved-bridge.md) · [Fit edge chain](fit-edge-chain.md).
+- [Quad inset band](quad-inset-band.md) · [Quad patch replace](quad-patch-replace.md) · [Quad strip remove](quad-strip-remove.md) · [Partial quad-strip insertion](partial-quad-strip-insertion.md) · [Partial quad-strip removal](partial-quad-strip-removal.md).
+- [Building walls](building-walls.md) · [Building roofs](building-roofs.md) · [Stair flights](stair-flights.md).
+- [Branch graph](branch-graph.md) · [Branch network](branch-network.md) · [Root flare](root-flare.md) · [Plant rosette](plant-rosette.md) · [Shaped leaves](shaped-leaves.md) · [Vegetation leaves](vegetation-leaves.md).

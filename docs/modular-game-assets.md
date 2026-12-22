@@ -177,11 +177,11 @@ coarse per-component AABBs; choose the explicit compound API when apertures matt
 
 ## Fixture and evidence
 
-The [doorway program](../artifacts/modular-game-assets/doorway-program.json) defines
+The doorway program (`artifacts/modular-game-assets/doorway-program.json`, archived) defines
 named doorway, control-panel and cable selections. Its separate
-[assembly manifest](../artifacts/modular-game-assets/assembly.json) contains three
+assembly manifest (`artifacts/modular-game-assets/assembly.json`, archived) contains three
 parts and four instances: frame, mounted panel, cable and spare panel. The
-[collision manifest](../artifacts/modular-game-assets/collision.json) describes the
+collision manifest (`artifacts/modular-game-assets/collision.json`, archived) describes the
 explicit compound proxy. Final execution and external export evidence are recorded
-in [verification](../artifacts/modular-game-assets/verification.md); source contracts
+in verification (`artifacts/modular-game-assets/verification.md`, archived); source contracts
 and successful individual tests do not substitute for that recorded acceptance.

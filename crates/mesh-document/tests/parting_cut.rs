@@ -271,7 +271,7 @@ fn parting_cut_partial_missed_joint_precision_and_invalid_controls_reject_atomic
     for (i, p) in cases.into_iter().enumerate() {
         assert!(
             d.apply_commands(
-                &format!("bad-{i}"),
+                format!("bad-{i}"),
                 vec![Command::ReplaceProgram {
                     program: definition(p)
                 }],

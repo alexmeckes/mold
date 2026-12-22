@@ -426,12 +426,14 @@ mod exact_fast_tests {
     }
 
     fn compare_positions(p: [[f32; 3]; 4]) -> (usize, usize) {
-        let mut m = PolyMesh::default();
-        m.vertices = p
-            .into_iter()
-            .enumerate()
-            .map(|(i, p)| (VertexId(i as u64), p))
-            .collect();
+        let m = PolyMesh {
+            vertices: p
+                .into_iter()
+                .enumerate()
+                .map(|(i, p)| (VertexId(i as u64), p))
+                .collect(),
+            ..PolyMesh::default()
+        };
         let f = PolyFace {
             vertices: (0..4).map(VertexId).collect(),
             corner_uvs: vec![[0.; 2]; 4],

@@ -72,6 +72,8 @@ fn fixture() -> (Content, Vec<FaceId>, VertexId) {
             outputs: BTreeMap::new(),
             components: BTreeMap::new(),
             program: None,
+            game_assets: Default::default(),
+            scene_graph: Default::default(),
         },
         faces,
         pin,

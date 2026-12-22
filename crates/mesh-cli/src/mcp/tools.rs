@@ -1,12 +1,13 @@
-//! 50-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! Focused LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
         modeling,
         render::{
-            CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
-            render_character_turnaround_png, render_expression_sheet_png, render_png,
-            render_pose_sheet_png, view_materials_from_session,
+            CameraOverride, CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, OverlayFlags,
+            RenderOptions, RenderOverlayData, RoleLabel, ShadingMode,
+            render_character_turnaround_png, render_expression_sheet_png,
+            render_materials_from_view, render_png, render_pose_sheet_png, resolve_focus_role,
         },
         variants::{DEFAULT_TILE_SIZE, MAX_TILE_SIZE, MIN_TILE_SIZE, tool_explore_variants},
     },
@@ -47,59 +48,25 @@ pub(crate) struct CachedAssembly {
     pub part_textures: BTreeMap<String, BTreeMap<String, Vec<u8>>>,
 }
 
-#[derive(Default)]
-struct SessionCompositionCache {
-    scene: Option<CachedScene>,
-    assembly: Option<CachedAssembly>,
+pub(crate) fn store_session_scene(session: &mut Session, scene: CachedScene) {
+    session.cached_scene = Some(scene);
 }
 
-static SESSION_COMPOSITIONS: std::sync::OnceLock<
-    std::sync::Mutex<BTreeMap<String, SessionCompositionCache>>,
-> = std::sync::OnceLock::new();
-
-fn composition_cache() -> &'static std::sync::Mutex<BTreeMap<String, SessionCompositionCache>> {
-    SESSION_COMPOSITIONS.get_or_init(|| std::sync::Mutex::new(BTreeMap::new()))
+pub(crate) fn store_session_assembly(session: &mut Session, assembly: CachedAssembly) {
+    session.cached_assembly = Some(assembly);
 }
 
-pub(crate) fn store_session_scene(session: &Session, scene: CachedScene) {
-    let mut map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.entry(session.asset_token_namespace.clone())
-        .or_default()
-        .scene = Some(scene);
+fn load_session_scene(session: &Session) -> Option<&CachedScene> {
+    session.cached_scene.as_ref()
 }
 
-pub(crate) fn store_session_assembly(session: &Session, assembly: CachedAssembly) {
-    let mut map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.entry(session.asset_token_namespace.clone())
-        .or_default()
-        .assembly = Some(assembly);
+fn load_session_assembly(session: &Session) -> Option<&CachedAssembly> {
+    session.cached_assembly.as_ref()
 }
 
-fn load_session_scene(session: &Session) -> Option<CachedScene> {
-    let map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.get(&session.asset_token_namespace)
-        .and_then(|entry| entry.scene.clone())
-}
-
-fn load_session_assembly(session: &Session) -> Option<CachedAssembly> {
-    let map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.get(&session.asset_token_namespace)
-        .and_then(|entry| entry.assembly.clone())
-}
-
-fn clear_session_compositions(session: &Session) {
-    let mut map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.remove(&session.asset_token_namespace);
+fn clear_session_compositions(session: &mut Session) {
+    session.cached_scene = None;
+    session.cached_assembly = None;
 }
 
 pub(crate) fn is_known_tool(name: &str) -> bool {
@@ -448,6 +415,39 @@ pub(crate) fn definitions() -> Value {
                         "required": ["origin", "normal"],
                         "additionalProperties": false
                     },
+                    "camera_eye": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional custom world-space camera eye position [x, y, z] for look-at framing."
+                    },
+                    "camera_target": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional custom world-space camera look-at target [x, y, z]."
+                    },
+                    "focus_role": {
+                        "type": "string",
+                        "description": "Optional semantic $role or named selection to frame tightly (zooming into a local feature, joint, pocket, or seam)."
+                    },
+                    "show_bones": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Overlay 3D skeleton bone shafts and joint markers from the active character rig (respecting clip_name/clip_time pose)."
+                    },
+                    "show_colliders": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Overlay 3D collision hull wireframes (cyan) and ragdoll capsules (orange) from the active document."
+                    },
+                    "show_sockets": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Overlay 3D RGB XYZ axis triads for bone-attached sockets from the active document."
+                    },
                     "token": { "type": "string", "description": "Optional prepared preview token to render an unpublished candidate." },
                     "lod_level": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Optional LOD level to render (0 = base mesh, 1..=8 = generated LOD from generate_lods)." },
                     "path": { "type": "string", "description": "Output file path (required for format='html'; optional to also write PNG to disk)." },
@@ -481,6 +481,7 @@ pub(crate) fn definitions() -> Value {
                                             "op": {
                                                 "type": "string",
                                                 "enum": [
+                                                    "build_primitive",
                                                     "select_geometry",
                                                     "extrude_faces",
                                                     "inset_faces",
@@ -488,7 +489,9 @@ pub(crate) fn definitions() -> Value {
                                                     "boolean_op",
                                                     "sketch_extrude",
                                                     "transform_or_pattern",
+                                                    "mirror_weld",
                                                     "subdivide_or_smooth",
+                                                    "remesh_mesh",
                                                     "revolve_profile",
                                                     "loft_sections",
                                                     "sweep_profile",
@@ -498,6 +501,8 @@ pub(crate) fn definitions() -> Value {
                                                     "assign_material",
                                                     "unwrap_and_pack_uvs",
                                                     "set_auto_smooth",
+                                                    "generate_lods",
+                                                    "build_collision_hull",
                                                     "build_architecture",
                                                     "build_foliage",
                                                     "build_terrain",
@@ -724,7 +729,7 @@ fn lossless_arguments_from_line(raw_line: Option<&str>) -> Result<Option<Value>>
         .cloned())
 }
 
-fn build_primitive_from_args(args: &Map<String, Value>) -> Result<Primitive> {
+pub(crate) fn build_primitive_from_args(args: &Map<String, Value>) -> Result<Primitive> {
     let kind = require_str(args, "kind")?;
     match kind {
         "box" => {
@@ -1145,6 +1150,7 @@ fn tool_inspect_scene(session: &mut Session, args: &Map<String, Value>) -> Resul
                             "colliders": session.colliders.len(),
                             "embedded_textures": session.embedded_textures.len(),
                             "has_high_poly": session.high_poly_source.is_some(),
+                            "scene_nodes": session.scene_graph().nodes.len(),
                         }),
                     );
                 }
@@ -1942,7 +1948,6 @@ fn tool_undo_redo(session: &mut Session, args: &Map<String, Value>) -> Result<To
             session.precise = None;
             session.precise_pending.clear();
             session.pending.clear();
-            session.reset_game_asset_state();
             clear_session_compositions(session);
             let mut status = crate::compact_response::status(&session.document);
             if let Some(obj) = status.as_object_mut() {
@@ -2084,7 +2089,6 @@ fn tool_manage_asset_or_precise(
         session.precise = None;
         session.precise_pending.clear();
         session.pending.clear();
-        session.reset_game_asset_state();
         session.document = new_doc;
         return Ok(ToolSuccess::Json(json!({
             "session_mode": "ordinary",
@@ -2602,7 +2606,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             let cached = load_session_scene(session).ok_or(
                 "render_preview(source='scene') requires an active scene; call build_scene first",
             )?;
-            Some(merge_scene_for_render(&cached)?)
+            Some(merge_scene_for_render(cached)?)
         }
         "assembly" => {
             if token.is_some() || lod_level.is_some_and(|l| l >= 1) {
@@ -2611,29 +2615,74 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         .into(),
                 );
             }
-            let cached = if let Some(cached) = load_session_assembly(session) {
-                cached
+            let cached: Cow<'_, CachedAssembly> = if let Some(cached) =
+                load_session_assembly(session)
+            {
+                Cow::Borrowed(cached)
+            } else if !session.scene_graph().nodes.is_empty() {
+                let sg = session.scene_graph();
+                let world = sg.resolve_world_transforms()?;
+                let mut parts = BTreeMap::new();
+                let mut instances = Vec::with_capacity(sg.nodes.len());
+                let mut part_materials = BTreeMap::new();
+                let mut part_textures = BTreeMap::new();
+                for (name, node) in &sg.nodes {
+                    parts.insert(
+                        name.clone(),
+                        mesh_model::assembly::ResolvedPart {
+                            mesh: node.mesh.clone(),
+                            pivot: [0.0, 0.0, 0.0],
+                            sockets: BTreeMap::new(),
+                        },
+                    );
+                    if !node.game_assets.materials.is_empty() {
+                        part_materials.insert(name.clone(), node.game_assets.materials.clone());
+                    }
+                    if !node.game_assets.embedded_textures.is_empty() {
+                        part_textures
+                            .insert(name.clone(), node.game_assets.embedded_textures.clone());
+                    }
+                    instances.push(mesh_model::assembly::ResolvedInstance {
+                        name: name.clone(),
+                        part: name.clone(),
+                        frame: world.get(name).cloned().unwrap_or_default(),
+                    });
+                }
+                Cow::Owned(CachedAssembly {
+                    output: mesh_model::assembly::Output { parts, instances },
+                    part_materials,
+                    part_textures,
+                })
             } else if let Some(asset) = &session.asset {
-                CachedAssembly {
+                Cow::Owned(CachedAssembly {
                     output: asset.resolve()?,
                     part_materials: BTreeMap::new(),
                     part_textures: BTreeMap::new(),
-                }
+                })
             } else {
                 return Err(
                     "render_preview(source='assembly') requires an active assembly; call assemble_parts first"
                         .into(),
                 );
             };
-            Some(merge_assembly_for_render(&cached)?)
+            Some(merge_assembly_for_render(cached.as_ref())?)
         }
         _ => unreachable!(),
     };
 
+    let active_assets = if session.session_mode() == "ordinary"
+        && let Some(tok) = token.as_deref()
+        && let Some(pending) = session.pending.get(tok)
+    {
+        &pending.preview().game_assets
+    } else {
+        session.document.game_assets()
+    };
+
     let mut materials = if let Some(comp) = &composition {
         view_materials_from_pbr(&comp.pbr_materials)
-    } else if !session.materials.is_empty() {
-        view_materials_from_session(session)
+    } else if !active_assets.materials.is_empty() {
+        view_materials_from_pbr(&active_assets.materials)
     } else {
         BTreeMap::new()
     };
@@ -2824,6 +2873,59 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     Some((origin, normal))
                 }
             };
+            let camera_eye: Option<[f32; 3]> = match args.get("camera_eye") {
+                None | Some(Value::Null) => None,
+                Some(_) => {
+                    let v = parse_vec3_f64(args, "camera_eye")?;
+                    if v.iter().any(|x| !x.is_finite()) {
+                        return Err(
+                            "render_preview 'camera_eye' must contain finite numbers".into()
+                        );
+                    }
+                    let f = [v[0] as f32, v[1] as f32, v[2] as f32];
+                    if f.iter().any(|x| !x.is_finite()) {
+                        return Err("render_preview 'camera_eye' exceeds finite f32 range".into());
+                    }
+                    Some(f)
+                }
+            };
+            let camera_target: Option<[f32; 3]> = match args.get("camera_target") {
+                None | Some(Value::Null) => None,
+                Some(_) => {
+                    let v = parse_vec3_f64(args, "camera_target")?;
+                    if v.iter().any(|x| !x.is_finite()) {
+                        return Err(
+                            "render_preview 'camera_target' must contain finite numbers".into()
+                        );
+                    }
+                    let f = [v[0] as f32, v[1] as f32, v[2] as f32];
+                    if f.iter().any(|x| !x.is_finite()) {
+                        return Err(
+                            "render_preview 'camera_target' exceeds finite f32 range".into()
+                        );
+                    }
+                    Some(f)
+                }
+            };
+            let focus_role: Option<String> = match optional_str(args, "focus_role")? {
+                None => None,
+                Some(raw) => {
+                    let trimmed = raw.trim();
+                    if trimmed.is_empty() {
+                        return Err("render_preview 'focus_role' must be non-empty".into());
+                    }
+                    Some(trimmed.to_owned())
+                }
+            };
+            let show_bones = optional_bool(args, "show_bones", false)?;
+            let show_colliders = optional_bool(args, "show_colliders", false)?;
+            let show_sockets = optional_bool(args, "show_sockets", false)?;
+            let overlay_flags = OverlayFlags {
+                show_bones,
+                show_colliders,
+                show_sockets,
+            };
+            let render_materials = render_materials_from_view(&materials);
 
             let render_for_view = |mesh: &PolyMesh, opts: &RenderOptions<'_>| {
                 if opts.view == CameraView::CharacterTurnaround {
@@ -2841,6 +2943,9 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                             .into(),
                     );
                 }
+                if focus_role.is_some() {
+                    return Err("render_preview 'focus_role' requires source='active'".into());
+                }
                 let opts = RenderOptions {
                     view,
                     size,
@@ -2852,10 +2957,17 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     ao,
                     perspective,
                     section_plane,
-                    materials: &materials,
+                    materials: &render_materials,
                     pbr_materials: &comp.pbr_materials,
                     embedded_textures: &comp.embedded_textures,
                     role_labels: &[],
+                    camera: CameraOverride {
+                        camera_eye,
+                        camera_target,
+                        ..CameraOverride::default()
+                    },
+                    overlays: OverlayFlags::default(),
+                    overlay_data: RenderOverlayData::default(),
                 };
                 (render_for_view(&comp.mesh, &opts)?, source, Vec::new())
             } else {
@@ -2879,6 +2991,53 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 } else {
                     preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?
                 };
+                let mut camera = if let Some(ref role) = focus_role {
+                    resolve_focus_role(session, token.as_deref(), mesh.as_ref(), role)?
+                } else {
+                    CameraOverride::default()
+                };
+                camera.camera_eye = camera_eye;
+                camera.camera_target = camera_target;
+
+                let collider_mesh_refs: Vec<&PolyMesh> =
+                    active_assets.colliders.iter().map(|c| &c.mesh).collect();
+                let ragdoll_capsules = active_assets
+                    .character_ragdoll
+                    .as_ref()
+                    .map(|r| r.capsules.as_slice())
+                    .unwrap_or(&[]);
+                let evaluated_pose = if let Some(skin) = active_assets.character_skin.as_ref()
+                    && (clip_name.is_some() || clip_time.is_some())
+                {
+                    let target_clip = match clip_name.as_deref() {
+                        Some(name) => skin.clips.iter().find(|c| c.name == name),
+                        None => skin.clips.first(),
+                    };
+                    if let Some(clip) = target_clip {
+                        mesh_model::character_skin::evaluate_clip_pose(
+                            &skin.bones,
+                            clip,
+                            clip_time.unwrap_or(0.0),
+                            true,
+                        )
+                        .ok()
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let overlay_data = RenderOverlayData {
+                    skin: active_assets.character_skin.as_ref(),
+                    pose: evaluated_pose.as_ref(),
+                    bone_world_frames: &[],
+                    collider_meshes: &collider_mesh_refs,
+                    indexed_colliders: &[],
+                    ragdoll_capsules,
+                    pack_sockets: &active_assets.character_sockets,
+                    bone_sockets: None,
+                    world_sockets: &[],
+                };
                 let opts = RenderOptions {
                     view,
                     size,
@@ -2890,10 +3049,13 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     ao,
                     perspective,
                     section_plane,
-                    materials: &materials,
-                    pbr_materials: &session.materials,
-                    embedded_textures: &session.embedded_textures,
+                    materials: &render_materials,
+                    pbr_materials: &active_assets.materials,
+                    embedded_textures: &active_assets.embedded_textures,
                     role_labels: &role_labels,
+                    camera,
+                    overlays: overlay_flags,
+                    overlay_data,
                 };
                 let out = match view {
                     CameraView::ExpressionSheet => {
@@ -2909,7 +3071,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         modeling::with_validated_session_mesh(session, || {
                             mesh_model::character_skin::validate(
                                 mesh.as_ref(),
-                                session.document.revision(),
+                                session.active_content_revision(),
                                 skin,
                             )?;
                             Ok(())
@@ -2935,7 +3097,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         modeling::with_validated_session_mesh(session, || {
                             mesh_model::character_skin::validate(
                                 mesh.as_ref(),
-                                session.document.revision(),
+                                session.active_content_revision(),
                                 skin,
                             )?;
                             Ok(())
@@ -2958,7 +3120,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         modeling::with_validated_session_mesh(session, || {
                             mesh_model::character_skin::validate(
                                 mesh.as_ref(),
-                                session.document.revision(),
+                                session.active_content_revision(),
                                 skin,
                             )?;
                             Ok(())
@@ -3001,6 +3163,12 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 "ao": ao,
                 "perspective": perspective,
                 "section_plane": section_plane.map(|(o, n)| json!({"origin": o, "normal": n})),
+                "camera_eye": camera_eye,
+                "camera_target": camera_target,
+                "focus_role": focus_role,
+                "show_bones": show_bones,
+                "show_colliders": show_colliders,
+                "show_sockets": show_sockets,
                 "entity_scope": entity_scope,
                 "token": token,
                 "lod_level": lod_level,
@@ -3153,7 +3321,7 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             }
             let include_lods = optional_bool_opt(args, "include_lods")?;
             let include_colliders = optional_bool_opt(args, "include_colliders")?;
-            let cur_rev = session.document.revision();
+            let cur_rev = session.active_content_revision();
             let selected_lods: Vec<mesh_model::game::export::BundleLod<'_>> = match include_lods {
                 Some(false) => Vec::new(),
                 Some(true) => session

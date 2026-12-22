@@ -56,4 +56,4 @@ ordinary commands, as with other document edits.
 
 See [closed path features](closed-path-features.md), [edge flanges](edge-flanges.md),
 [feature patterns](feature-patterns.md), [agent guide](agent-guide.md) and the
-[power-unit workflow](../artifacts/closed-features/README.md).
+power-unit workflow (`artifacts/closed-features/README.md`, archived).

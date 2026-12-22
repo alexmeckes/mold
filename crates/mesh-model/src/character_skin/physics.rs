@@ -9,38 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
-/// Angular joint limits and damping for a child bone in a ragdoll hierarchy.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-pub struct JointLimit {
-    /// Symmetric cone/hinge swing X half-angle in radians.
-    pub swing_x_rad: f32,
-    /// Symmetric swing Y half-angle in radians.
-    pub swing_y_rad: f32,
-    /// Minimum twist around the bone axis in radians.
-    pub twist_min_rad: f32,
-    /// Maximum twist around the bone axis in radians.
-    pub twist_max_rad: f32,
-    /// Joint angular damping coefficient.
-    pub damping: f32,
-}
-
-/// Auto-fitted rest-space bounding capsule and anatomical joint metadata for one bone.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-pub struct BoneCapsule {
-    pub bone_index: usize,
-    pub bone_name: String,
-    pub parent_bone: Option<usize>,
-    /// Rest-space capsule segment start point.
-    pub start: [f32; 3],
-    /// Rest-space capsule segment end point.
-    pub end: [f32; 3],
-    /// Strictly positive finite capsule radius.
-    pub radius: f32,
-    /// Strictly positive finite mass estimated from capsule volume and density.
-    pub mass_kg: f32,
-    /// Anatomical joint limits (`None` for root bones).
-    pub joint_limit: Option<JointLimit>,
-}
+pub use mold_runtime::{BoneCapsule, JointLimit, TwoBoneIkResult};
 
 /// Configuration for [`fit_ragdoll_capsules`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -100,23 +69,6 @@ pub struct RootMotionResult {
     pub motion: RootMotionDelta,
 }
 
-/// Result of exact analytic two-bone inverse kinematics.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-pub struct TwoBoneIkResult {
-    /// Unit quaternion `[x, y, z, w]` rotating the rest upper-bone vector onto the solved upper-bone vector.
-    pub upper_rotation: [f32; 4],
-    /// Unit quaternion `[x, y, z, w]` rotating the rest lower-bone vector onto the solved lower-bone vector.
-    pub lower_rotation: [f32; 4],
-    /// Solved mid-joint (knee/elbow) position.
-    pub solved_mid: [f32; 3],
-    /// Solved end-effector (ankle/wrist) position.
-    pub solved_end: [f32; 3],
-    /// Distance `|solved_end - target|`.
-    pub reach_error: f32,
-    /// `true` when `target` lay outside the reachable annulus `[|L1 - L2|, L1 + L2]`.
-    pub clamped: bool,
-}
-
 #[inline]
 fn norm_f64(v: [f64; 3]) -> f64 {
     dot(v, v).sqrt()
@@ -130,21 +82,6 @@ fn scale_f64(v: [f64; 3], s: f64) -> [f64; 3] {
 #[inline]
 fn add_f64(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn orthogonal_unit_vec(v: [f64; 3]) -> [f64; 3] {
-    let ref_axis = if v[0].abs() < 0.9 {
-        [1.0, 0.0, 0.0]
-    } else {
-        [0.0, 1.0, 0.0]
-    };
-    let c = cross(v, ref_axis);
-    let len = norm_f64(c);
-    if len > 1e-15 {
-        scale_f64(c, 1.0 / len)
-    } else {
-        [0.0, 0.0, 1.0]
-    }
 }
 
 fn quat_normalize_f64(q: [f64; 4]) -> [f64; 4] {
@@ -243,19 +180,6 @@ fn quat_slerp_f64(q0: [f64; 4], q1: [f64; 4], t: f64) -> [f64; 4] {
         s0 * a[2] + s1 * b[2],
         s0 * a[3] + s1 * b[3],
     ])
-}
-
-fn quat_from_two_unit_vectors_f64(from: [f64; 3], to: [f64; 3]) -> [f64; 4] {
-    let c = dot(from, to).clamp(-1.0, 1.0);
-    if c > 1.0 - 1e-12 {
-        return [0.0, 0.0, 0.0, 1.0];
-    }
-    if c < -1.0 + 1e-12 {
-        let axis = orthogonal_unit_vec(from);
-        return [axis[0], axis[1], axis[2], 0.0];
-    }
-    let v = cross(from, to);
-    quat_normalize_f64([v[0], v[1], v[2], 1.0 + c])
 }
 
 fn blend_frame(fa: &Frame, fb: &Frame, alpha: f64) -> Result<Frame, ModelError> {
@@ -1044,15 +968,229 @@ pub fn solve_two_bone_ik(
     target: [f32; 3],
     pole_dir: [f32; 3],
 ) -> Result<TwoBoneIkResult, ModelError> {
-    if root
-        .iter()
-        .chain(&mid)
-        .chain(&end)
-        .chain(&target)
-        .chain(&pole_dir)
-        .any(|c| !c.is_finite())
+    Ok(mold_runtime::solve_two_bone_ik(
+        root, mid, end, target, pole_dir,
+    )?)
+}
+
+fn validate_joint_limit(lim: &JointLimit) -> Result<(), ModelError> {
+    if !lim.swing_x_rad.is_finite()
+        || lim.swing_x_rad < 0.0
+        || !lim.swing_y_rad.is_finite()
+        || lim.swing_y_rad < 0.0
+        || !lim.twist_min_rad.is_finite()
+        || !lim.twist_max_rad.is_finite()
+        || lim.twist_min_rad > lim.twist_max_rad
+        || !lim.damping.is_finite()
+        || lim.damping < 0.0
     {
-        return Err(invalid("solve_two_bone_ik requires finite coordinates"));
+        return Err(invalid(
+            "JointLimit requires finite nonnegative swing/damping and twist_min_rad <= twist_max_rad",
+        ));
+    }
+    Ok(())
+}
+
+fn orthogonal_unit_vec_f64(v: [f64; 3]) -> [f64; 3] {
+    let ref_axis = if v[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let c = cross(v, ref_axis);
+    let len = norm_f64(c);
+    if len > 1e-15 {
+        scale_f64(c, 1.0 / len)
+    } else {
+        [0.0, 0.0, 1.0]
+    }
+}
+
+fn quat_mul_f64(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    quat_normalize_f64([
+        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    ])
+}
+
+fn quat_conj_f64(q: [f64; 4]) -> [f64; 4] {
+    [-q[0], -q[1], -q[2], q[3]]
+}
+
+fn quat_from_axis_angle_f64(axis: [f64; 3], angle: f64) -> [f64; 4] {
+    let half = 0.5 * angle;
+    let (s, c) = half.sin_cos();
+    quat_normalize_f64([axis[0] * s, axis[1] * s, axis[2] * s, c])
+}
+
+fn quat_rotate_vec_f64(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
+    let m = mat3_from_quat_f64(q);
+    std::array::from_fn(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])
+}
+
+fn quat_from_two_unit_vectors_f64(from: [f64; 3], to: [f64; 3]) -> [f64; 4] {
+    let c = dot(from, to).clamp(-1.0, 1.0);
+    if c > 1.0 - 1e-12 {
+        return [0.0, 0.0, 0.0, 1.0];
+    }
+    if c < -1.0 + 1e-12 {
+        let axis = orthogonal_unit_vec_f64(from);
+        return [axis[0], axis[1], axis[2], 0.0];
+    }
+    let v = cross(from, to);
+    quat_normalize_f64([v[0], v[1], v[2], 1.0 + c])
+}
+
+/// Clamps rotation `q` against elliptical swing cone `(swing_x_rad, swing_y_rad)` in local
+/// orthonormal frame `(hinge_x, bend_y, bone_axis)` and twist interval `[twist_min, twist_max]`
+/// around `bone_axis`. Returns `(clamped_quat, was_clamped)`.
+fn clamp_quat_to_joint_limit(
+    q: [f64; 4],
+    bone_axis: [f64; 3],
+    hinge_x: [f64; 3],
+    bend_y: [f64; 3],
+    limit: &JointLimit,
+) -> ([f64; 4], bool) {
+    let mut qn = quat_normalize_f64(q);
+    if qn[3] < 0.0 {
+        qn = [-qn[0], -qn[1], -qn[2], -qn[3]];
+    }
+
+    // Swing-twist decomposition: q = q_swing * q_twist where q_twist rotates about `bone_axis`.
+    let qv = [qn[0], qn[1], qn[2]];
+    let proj = dot(qv, bone_axis);
+    let twist_raw = [
+        bone_axis[0] * proj,
+        bone_axis[1] * proj,
+        bone_axis[2] * proj,
+        qn[3],
+    ];
+    let twist_len = (twist_raw[0] * twist_raw[0]
+        + twist_raw[1] * twist_raw[1]
+        + twist_raw[2] * twist_raw[2]
+        + twist_raw[3] * twist_raw[3])
+        .sqrt();
+    let q_twist = if twist_len > 1e-12 {
+        [
+            twist_raw[0] / twist_len,
+            twist_raw[1] / twist_len,
+            twist_raw[2] / twist_len,
+            twist_raw[3] / twist_len,
+        ]
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    };
+    let mut q_swing = quat_mul_f64(qn, quat_conj_f64(q_twist));
+    if q_swing[3] < 0.0 {
+        q_swing = [-q_swing[0], -q_swing[1], -q_swing[2], -q_swing[3]];
+    }
+
+    // Clamp twist angle around bone_axis.
+    let twist_sin = dot([q_twist[0], q_twist[1], q_twist[2]], bone_axis);
+    let twist_angle = 2.0 * twist_sin.atan2(q_twist[3]);
+    let t_min = f64::from(limit.twist_min_rad);
+    let t_max = f64::from(limit.twist_max_rad);
+    let clamped_twist = twist_angle.clamp(t_min, t_max);
+    let twist_clamped = (clamped_twist - twist_angle).abs() > 1e-9;
+
+    // Extract swing rotation vector in (hinge_x, bend_y) plane.
+    let sv = [q_swing[0], q_swing[1], q_swing[2]];
+    let sv_len = norm_f64(sv);
+    let (mut sx, mut sy) = if sv_len > 1e-12 {
+        let angle = 2.0 * sv_len.atan2(q_swing[3]);
+        let axis = scale_f64(sv, 1.0 / sv_len);
+        (angle * dot(axis, hinge_x), angle * dot(axis, bend_y))
+    } else {
+        (0.0, 0.0)
+    };
+
+    let lim_x = f64::from(limit.swing_x_rad);
+    let lim_y = f64::from(limit.swing_y_rad);
+    let mut swing_clamped = false;
+
+    if lim_x <= 1e-12 && lim_y <= 1e-12 {
+        if sx.abs() > 1e-9 || sy.abs() > 1e-9 {
+            sx = 0.0;
+            sy = 0.0;
+            swing_clamped = true;
+        }
+    } else if lim_x <= 1e-12 {
+        if sx.abs() > 1e-9 {
+            sx = 0.0;
+            swing_clamped = true;
+        }
+        let cy = sy.clamp(-lim_y, lim_y);
+        if (cy - sy).abs() > 1e-9 {
+            sy = cy;
+            swing_clamped = true;
+        }
+    } else if lim_y <= 1e-12 {
+        if sy.abs() > 1e-9 {
+            sy = 0.0;
+            swing_clamped = true;
+        }
+        let cx = sx.clamp(-lim_x, lim_x);
+        if (cx - sx).abs() > 1e-9 {
+            sx = cx;
+            swing_clamped = true;
+        }
+    } else {
+        let ellipse = (sx / lim_x).hypot(sy / lim_y);
+        if ellipse > 1.0 + 1e-9 {
+            sx /= ellipse;
+            sy /= ellipse;
+            swing_clamped = true;
+        }
+    }
+
+    if !swing_clamped && !twist_clamped {
+        return (qn, false);
+    }
+
+    let swing_vec = add_f64(scale_f64(hinge_x, sx), scale_f64(bend_y, sy));
+    let swing_angle = norm_f64(swing_vec);
+    let q_swing_clamped = if swing_angle > 1e-12 {
+        quat_from_axis_angle_f64(scale_f64(swing_vec, 1.0 / swing_angle), swing_angle)
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    };
+    let q_twist_clamped = quat_from_axis_angle_f64(bone_axis, clamped_twist);
+    (quat_mul_f64(q_swing_clamped, q_twist_clamped), true)
+}
+
+/// Solves an exact analytic two-bone IK chain `(root -> mid -> end)` toward `target` with bend
+/// direction guided by `pole_dir`, optionally clamping upper-joint (`joint_limits[0]`) and
+/// mid-joint (`joint_limits[1]`) rotations within their [`JointLimit`] swing/twist bounds.
+///
+/// Passing `None` or an empty slice produces results identical to [`solve_two_bone_ik`].
+pub fn solve_two_bone_ik_constrained(
+    root: [f32; 3],
+    mid: [f32; 3],
+    end: [f32; 3],
+    target: [f32; 3],
+    pole_dir: [f32; 3],
+    joint_limits: Option<&[JointLimit]>,
+) -> Result<TwoBoneIkResult, ModelError> {
+    let limits = match joint_limits {
+        None => return solve_two_bone_ik(root, mid, end, target, pole_dir),
+        Some(slice) => {
+            if slice.len() > 2 {
+                return Err(invalid(
+                    "solve_two_bone_ik_constrained accepts at most 2 joint limits (upper, mid)",
+                ));
+            }
+            for lim in slice {
+                validate_joint_limit(lim)?;
+            }
+            slice
+        }
+    };
+
+    let base = solve_two_bone_ik(root, mid, end, target, pole_dir)?;
+    if limits.is_empty() {
+        return Ok(base);
     }
 
     let r = root.map(f64::from);
@@ -1065,63 +1203,111 @@ pub fn solve_two_bone_ik(
     let l_rest = sub(e, m);
     let l1 = norm_f64(u_rest);
     let l2 = norm_f64(l_rest);
-    if l1 <= 1e-6 || l2 <= 1e-6 {
-        return Err(invalid(
-            "solve_two_bone_ik requires non-degenerate upper and lower bone lengths (> 1e-6)",
-        ));
-    }
-
     let u_rest_dir = scale_f64(u_rest, 1.0 / l1);
     let l_rest_dir = scale_f64(l_rest, 1.0 / l2);
 
-    let to_target = sub(t, r);
-    let raw_dist = norm_f64(to_target);
-    let margin = 1e-5_f64.min(0.25 * l1.min(l2));
-    let min_reach = (l1 - l2).abs() + margin;
-    let max_reach = (l1 + l2) - margin;
-
-    let clamped = raw_dist < min_reach || raw_dist > max_reach;
-    let d = raw_dist.clamp(min_reach, max_reach);
-
-    let t_dir = if raw_dist > 1e-12 {
-        scale_f64(to_target, 1.0 / raw_dist)
-    } else {
-        u_rest_dir
-    };
-
-    let pole_proj = sub(pole, scale_f64(t_dir, dot(pole, t_dir)));
-    let pole_proj_len = norm_f64(pole_proj);
-    let bend_dir = if pole_proj_len > 1e-9 {
-        scale_f64(pole_proj, 1.0 / pole_proj_len)
-    } else {
-        let rest_proj = sub(u_rest, scale_f64(t_dir, dot(u_rest, t_dir)));
-        let rest_proj_len = norm_f64(rest_proj);
-        if rest_proj_len > 1e-9 {
-            scale_f64(rest_proj, 1.0 / rest_proj_len)
+    // Deterministic bend plane basis (hinge_x = cross(bone_axis, bend_y), bend_y in pole plane).
+    let bend_y = {
+        let proj = sub(pole, scale_f64(u_rest_dir, dot(pole, u_rest_dir)));
+        let plen = norm_f64(proj);
+        if plen > 1e-9 {
+            scale_f64(proj, 1.0 / plen)
         } else {
-            orthogonal_unit_vec(t_dir)
+            let l_proj = sub(
+                l_rest_dir,
+                scale_f64(u_rest_dir, dot(l_rest_dir, u_rest_dir)),
+            );
+            let llen = norm_f64(l_proj);
+            if llen > 1e-9 {
+                scale_f64(l_proj, 1.0 / llen)
+            } else {
+                orthogonal_unit_vec_f64(u_rest_dir)
+            }
+        }
+    };
+    let hinge_x = {
+        let c = cross(u_rest_dir, bend_y);
+        let len = norm_f64(c);
+        if len > 1e-12 {
+            scale_f64(c, 1.0 / len)
+        } else {
+            orthogonal_unit_vec_f64(u_rest_dir)
         }
     };
 
-    let cos_alpha = ((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d)).clamp(-1.0, 1.0);
-    let sin_alpha = (1.0 - cos_alpha * cos_alpha).max(0.0).sqrt();
+    // 1. Clamp upper joint rotation against joint_limits[0].
+    let upper_raw = base.upper_rotation.map(f64::from);
+    let (upper_q, upper_clamped) =
+        clamp_quat_to_joint_limit(upper_raw, u_rest_dir, hinge_x, bend_y, &limits[0]);
+    let u_solved_dir = quat_rotate_vec_f64(upper_q, u_rest_dir);
+    let solved_mid_f64 = add_f64(r, scale_f64(u_solved_dir, l1));
 
-    let solved_mid_f64 = add_f64(
-        r,
-        add_f64(
-            scale_f64(t_dir, l1 * cos_alpha),
-            scale_f64(bend_dir, l1 * sin_alpha),
-        ),
-    );
-    let solved_end_f64 = add_f64(r, scale_f64(t_dir, d));
+    // 2. Determine desired lower bone direction from solved_mid.
+    let l_rest_after_upper = quat_rotate_vec_f64(upper_q, l_rest_dir);
+    let l_desired_dir = if upper_clamped {
+        let to_t = sub(t, solved_mid_f64);
+        let len = norm_f64(to_t);
+        if len > 1e-9 {
+            scale_f64(to_t, 1.0 / len)
+        } else {
+            l_rest_after_upper
+        }
+    } else {
+        let l_base = sub(
+            base.solved_end.map(f64::from),
+            base.solved_mid.map(f64::from),
+        );
+        let len = norm_f64(l_base);
+        if len > 1e-12 {
+            scale_f64(l_base, 1.0 / len)
+        } else {
+            l_rest_after_upper
+        }
+    };
 
-    let u_solved = sub(solved_mid_f64, r);
-    let l_solved = sub(solved_end_f64, solved_mid_f64);
-    let u_solved_dir = scale_f64(u_solved, 1.0 / norm_f64(u_solved));
-    let l_solved_dir = scale_f64(l_solved, 1.0 / norm_f64(l_solved));
+    // 3. Optionally clamp mid joint relative rotation against joint_limits[1].
+    let mid_rel_raw = quat_from_two_unit_vectors_f64(l_rest_after_upper, l_desired_dir);
+    let (mid_rel_q, mid_clamped) = if let Some(mid_limit) = limits.get(1) {
+        let carried_bend = quat_rotate_vec_f64(upper_q, bend_y);
+        let mid_bend_proj = sub(
+            carried_bend,
+            scale_f64(l_rest_after_upper, dot(carried_bend, l_rest_after_upper)),
+        );
+        let mid_bend_y = {
+            let len = norm_f64(mid_bend_proj);
+            if len > 1e-9 {
+                scale_f64(mid_bend_proj, 1.0 / len)
+            } else {
+                orthogonal_unit_vec_f64(l_rest_after_upper)
+            }
+        };
+        let mid_hinge_x = {
+            let c = cross(l_rest_after_upper, mid_bend_y);
+            let len = norm_f64(c);
+            if len > 1e-12 {
+                scale_f64(c, 1.0 / len)
+            } else {
+                orthogonal_unit_vec_f64(l_rest_after_upper)
+            }
+        };
+        clamp_quat_to_joint_limit(
+            mid_rel_raw,
+            l_rest_after_upper,
+            mid_hinge_x,
+            mid_bend_y,
+            mid_limit,
+        )
+    } else {
+        (mid_rel_raw, false)
+    };
 
-    let upper_q = quat_from_two_unit_vectors_f64(u_rest_dir, u_solved_dir);
-    let lower_q = quat_from_two_unit_vectors_f64(l_rest_dir, l_solved_dir);
+    if !upper_clamped && !mid_clamped {
+        return Ok(base);
+    }
+
+    let l_solved_dir = quat_rotate_vec_f64(mid_rel_q, l_rest_after_upper);
+    let solved_end_f64 = add_f64(solved_mid_f64, scale_f64(l_solved_dir, l2));
+    let lower_q = quat_mul_f64(mid_rel_q, upper_q);
 
     let solved_mid = solved_mid_f64.map(|v| v as f32);
     let solved_end = solved_end_f64.map(|v| v as f32);
@@ -1133,7 +1319,7 @@ pub fn solve_two_bone_ik(
         solved_mid,
         solved_end,
         reach_error,
-        clamped,
+        clamped: true,
     })
 }
 
@@ -1311,6 +1497,604 @@ pub fn evaluate_skinned_mesh_for_preview(
     }
 
     Ok(out)
+}
+
+/// Output of multi-bone FABRIK inverse kinematics ([`solve_fabrik_ik`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct FabrikResult {
+    /// Solved joint world positions from fixed root (`[0]`) to end-effector (`[n - 1]`).
+    pub positions: Vec<[f32; 3]>,
+    /// Number of forward/backward reaching iterations performed.
+    pub iterations: usize,
+    /// Euclidean distance from `positions[n - 1]` to `target`.
+    pub reach_error: f32,
+    /// Whether `reach_error <= tol`.
+    pub reached: bool,
+    /// Whether any joint rotation was clamped against a [`JointLimit`].
+    pub clamped: bool,
+}
+
+/// Solves an arbitrary N-bone chain (`positions.len() >= 2`) via **FABRIK**
+/// (Forward And Backward Reaching Inverse Kinematics, Aristidou & Lasenby 2011)
+/// with optional per-joint elliptical swing/twist [`JointLimit`] enforcement.
+pub fn solve_fabrik_ik(
+    positions: &[[f32; 3]],
+    target: [f32; 3],
+    joint_limits: Option<&[JointLimit]>,
+    max_iters: usize,
+    tol: f32,
+) -> Result<FabrikResult, ModelError> {
+    let n = positions.len();
+    if n < 2 {
+        return Err(invalid(
+            "solve_fabrik_ik requires at least 2 joint positions",
+        ));
+    }
+    if positions.iter().flatten().any(|v| !v.is_finite()) || target.iter().any(|v| !v.is_finite()) {
+        return Err(invalid(
+            "solve_fabrik_ik requires finite joint positions and target",
+        ));
+    }
+    if max_iters == 0 {
+        return Err(invalid("solve_fabrik_ik requires max_iters >= 1"));
+    }
+    if !tol.is_finite() || tol < 0.0 {
+        return Err(invalid("solve_fabrik_ik requires finite nonnegative tol"));
+    }
+    let limits: Option<&[JointLimit]> = match joint_limits {
+        None => None,
+        Some(slice) => {
+            if slice.len() > n - 1 {
+                return Err(invalid(format!(
+                    "solve_fabrik_ik accepts at most {} joint limits for a {n}-joint chain",
+                    n - 1
+                )));
+            }
+            for lim in slice {
+                validate_joint_limit(lim)?;
+            }
+            (!slice.is_empty()).then_some(slice)
+        }
+    };
+
+    let rest_pts: Vec<[f64; 3]> = positions.iter().map(|p| p.map(f64::from)).collect();
+    let target_f64 = target.map(f64::from);
+    let root = rest_pts[0];
+    let tol_f64 = f64::from(tol);
+
+    let mut lens = Vec::with_capacity(n - 1);
+    let mut rest_dirs = Vec::with_capacity(n - 1);
+    let mut total_len = 0.0f64;
+    for i in 0..(n - 1) {
+        let d = sub(rest_pts[i + 1], rest_pts[i]);
+        let len = norm_f64(d);
+        if !len.is_finite() || len <= 1e-9 {
+            return Err(invalid(format!(
+                "solve_fabrik_ik requires positive non-degenerate bone length at segment {i}"
+            )));
+        }
+        lens.push(len);
+        rest_dirs.push(scale_f64(d, 1.0 / len));
+        total_len += len;
+    }
+
+    let mut rest_bend_y = Vec::with_capacity(n - 1);
+    let mut rest_hinge_x = Vec::with_capacity(n - 1);
+    for &axis in &rest_dirs {
+        let by = orthogonal_unit_vec_f64(axis);
+        let hx_raw = cross(axis, by);
+        let hx_len = norm_f64(hx_raw);
+        let hx = if hx_len > 1e-12 {
+            scale_f64(hx_raw, 1.0 / hx_len)
+        } else {
+            orthogonal_unit_vec_f64(by)
+        };
+        rest_bend_y.push(by);
+        rest_hinge_x.push(hx);
+    }
+
+    let mut pts = rest_pts.clone();
+    let dist_to_target = norm_f64(sub(target_f64, root));
+
+    if limits.is_none() && dist_to_target >= total_len {
+        let dir = if dist_to_target > 1e-12 {
+            scale_f64(sub(target_f64, root), 1.0 / dist_to_target)
+        } else {
+            rest_dirs[0]
+        };
+        pts[0] = root;
+        for i in 0..(n - 1) {
+            pts[i + 1] = add_f64(pts[i], scale_f64(dir, lens[i]));
+        }
+        let reach_error = norm_f64(sub(pts[n - 1], target_f64)) as f32;
+        return Ok(FabrikResult {
+            positions: pts.into_iter().map(|p| p.map(|c| c as f32)).collect(),
+            iterations: 1,
+            reach_error,
+            reached: f64::from(reach_error) <= tol_f64,
+            clamped: false,
+        });
+    }
+
+    if dist_to_target < total_len - 1e-9 && n >= 3 {
+        let to_t = sub(target_f64, root);
+        let all_collinear = (0..(n - 1)).all(|i| {
+            let c = cross(rest_dirs[i], to_t);
+            norm_f64(c) <= 1e-9 * dist_to_target.max(1.0)
+        });
+        if all_collinear {
+            let nudge_dir = rest_bend_y[0];
+            let eps = (total_len * 1e-3).max(1e-4);
+            for (i, pt) in pts.iter_mut().enumerate().take(n - 1).skip(1) {
+                let s = if i % 2 == 1 { eps } else { -eps };
+                *pt = add_f64(*pt, scale_f64(nudge_dir, s));
+            }
+        }
+    }
+
+    let mut iterations = 0usize;
+    let mut any_clamped = false;
+    let mut prev_err = norm_f64(sub(pts[n - 1], target_f64));
+
+    for iter in 0..max_iters {
+        iterations = iter + 1;
+        if prev_err <= tol_f64 {
+            break;
+        }
+
+        pts[n - 1] = target_f64;
+        for i in (0..(n - 1)).rev() {
+            let diff = sub(pts[i], pts[i + 1]);
+            let len = norm_f64(diff);
+            let dir = if len > 1e-12 {
+                scale_f64(diff, 1.0 / len)
+            } else {
+                scale_f64(rest_dirs[i], -1.0)
+            };
+            pts[i] = add_f64(pts[i + 1], scale_f64(dir, lens[i]));
+        }
+
+        pts[0] = root;
+        let mut carried_q = [0.0, 0.0, 0.0, 1.0];
+        let mut iter_clamped = false;
+        for i in 0..(n - 1) {
+            let diff = sub(pts[i + 1], pts[i]);
+            let len = norm_f64(diff);
+            let mut dir = if len > 1e-12 {
+                scale_f64(diff, 1.0 / len)
+            } else {
+                quat_rotate_vec_f64(carried_q, rest_dirs[i])
+            };
+
+            let ref_dir = quat_rotate_vec_f64(carried_q, rest_dirs[i]);
+            let rel_q_raw = quat_from_two_unit_vectors_f64(ref_dir, dir);
+            let rel_q = if let Some(lim) = limits.and_then(|s| s.get(i)) {
+                let hx = quat_rotate_vec_f64(carried_q, rest_hinge_x[i]);
+                let by = quat_rotate_vec_f64(carried_q, rest_bend_y[i]);
+                let (clamped_q, was_clamped) =
+                    clamp_quat_to_joint_limit(rel_q_raw, ref_dir, hx, by, lim);
+                if was_clamped {
+                    iter_clamped = true;
+                    dir = quat_rotate_vec_f64(clamped_q, ref_dir);
+                }
+                clamped_q
+            } else {
+                rel_q_raw
+            };
+            carried_q = quat_mul_f64(rel_q, carried_q);
+            pts[i + 1] = add_f64(pts[i], scale_f64(dir, lens[i]));
+        }
+        any_clamped |= iter_clamped;
+
+        let err = norm_f64(sub(pts[n - 1], target_f64));
+        if err <= tol_f64 {
+            break;
+        }
+        if iter >= 6 && iter_clamped && (prev_err - err).abs() < 1e-7 {
+            break;
+        }
+        prev_err = err;
+    }
+
+    let final_positions: Vec<[f32; 3]> = pts.into_iter().map(|p| p.map(|c| c as f32)).collect();
+    let reach_error = norm_f64(sub(final_positions[n - 1].map(f64::from), target_f64)) as f32;
+    Ok(FabrikResult {
+        positions: final_positions,
+        iterations,
+        reach_error,
+        reached: f64::from(reach_error) <= tol_f64,
+        clamped: any_clamped,
+    })
+}
+
+/// Keyframe interpolation mode for [`sample_pose_cubic`].
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum InterpolationMode {
+    #[default]
+    Linear,
+    Step,
+    CubicSpline,
+}
+
+fn quat_log_f64(q: [f64; 4]) -> [f64; 4] {
+    let mut qn = quat_normalize_f64(q);
+    if qn[3] < 0.0 {
+        qn = [-qn[0], -qn[1], -qn[2], -qn[3]];
+    }
+    let v_norm = (qn[0] * qn[0] + qn[1] * qn[1] + qn[2] * qn[2]).sqrt();
+    if v_norm < 1e-12 {
+        return [0.0, 0.0, 0.0, 0.0];
+    }
+    let theta = v_norm.atan2(qn[3]);
+    let s = theta / v_norm;
+    [qn[0] * s, qn[1] * s, qn[2] * s, 0.0]
+}
+
+fn quat_exp_f64(q: [f64; 4]) -> [f64; 4] {
+    let v_norm = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt();
+    if v_norm < 1e-12 {
+        return [0.0, 0.0, 0.0, 1.0];
+    }
+    let (s, c) = v_norm.sin_cos();
+    let k = s / v_norm;
+    quat_normalize_f64([q[0] * k, q[1] * k, q[2] * k, c])
+}
+
+fn align_quat_hemisphere(reference: [f64; 4], q: [f64; 4]) -> [f64; 4] {
+    let d = reference[0] * q[0] + reference[1] * q[1] + reference[2] * q[2] + reference[3] * q[3];
+    if d < 0.0 {
+        [-q[0], -q[1], -q[2], -q[3]]
+    } else {
+        q
+    }
+}
+
+fn squad_tangent(q_prev: [f64; 4], q_curr: [f64; 4], q_next: [f64; 4]) -> [f64; 4] {
+    let q_prev = align_quat_hemisphere(q_curr, q_prev);
+    let q_next = align_quat_hemisphere(q_curr, q_next);
+    let inv_curr = quat_conj_f64(q_curr);
+    let log_prev = quat_log_f64(quat_mul_f64(inv_curr, q_prev));
+    let log_next = quat_log_f64(quat_mul_f64(inv_curr, q_next));
+    let avg = [
+        -0.25 * (log_prev[0] + log_next[0]),
+        -0.25 * (log_prev[1] + log_next[1]),
+        -0.25 * (log_prev[2] + log_next[2]),
+        0.0,
+    ];
+    quat_mul_f64(q_curr, quat_exp_f64(avg))
+}
+
+fn quat_squad_f64(q0: [f64; 4], q1: [f64; 4], a0: [f64; 4], a1: [f64; 4], s: f64) -> [f64; 4] {
+    let slerp_q = quat_slerp_f64(q0, q1, s);
+    let slerp_a = quat_slerp_f64(a0, a1, s);
+    quat_slerp_f64(slerp_q, slerp_a, 2.0 * s * (1.0 - s))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn hermite_scalar(
+    p_prev: f64,
+    p0: f64,
+    p1: f64,
+    p_next: f64,
+    dt_prev: f64,
+    dt: f64,
+    dt_next: f64,
+    s: f64,
+) -> f64 {
+    let m0 = if dt_prev > 1e-12 {
+        0.5 * ((p1 - p0) / dt + (p0 - p_prev) / dt_prev)
+    } else {
+        (p1 - p0) / dt
+    };
+    let m1 = if dt_next > 1e-12 {
+        0.5 * ((p_next - p1) / dt_next + (p1 - p0) / dt)
+    } else {
+        (p1 - p0) / dt
+    };
+    let s2 = s * s;
+    let s3 = s2 * s;
+    let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+    let h10 = s3 - 2.0 * s2 + s;
+    let h01 = -2.0 * s3 + 3.0 * s2;
+    let h11 = s3 - s2;
+    h00 * p0 + h10 * dt * m0 + h01 * p1 + h11 * dt * m1
+}
+
+/// Evaluates a [`Clip`] at `time_sec` using [`InterpolationMode::Step`],
+/// [`InterpolationMode::Linear`], or $C^1$-smooth [`InterpolationMode::CubicSpline`]
+/// (Hermite splines for translations & morph targets + Shoemake SQUAD for bone rotations).
+pub fn sample_pose_cubic(
+    bones: &[Bone],
+    clip: &Clip,
+    time_sec: f32,
+    looping: bool,
+    mode: InterpolationMode,
+) -> Result<Pose, ModelError> {
+    if !time_sec.is_finite() {
+        return Err(invalid("sample_pose_cubic time_sec must be finite"));
+    }
+    if mode == InterpolationMode::Linear {
+        return evaluate_clip_pose(bones, clip, time_sec, looping);
+    }
+    validate_bones_for_eval(bones)?;
+    validate_clip_keys(clip, Some(bones.len()))?;
+
+    let n_keys = clip.keys.len();
+    let first = &clip.keys[0];
+    let last = &clip.keys[n_keys - 1];
+    if n_keys == 1 {
+        return evaluate_clip_pose(bones, clip, time_sec, looping);
+    }
+
+    let first_t = f64::from(first.time);
+    let last_t = f64::from(last.time);
+    let duration = last_t - first_t;
+    let eval_t = if looping && duration > 0.0 {
+        first_t + (f64::from(time_sec) - first_t).rem_euclid(duration)
+    } else {
+        f64::from(time_sec).clamp(first_t, last_t)
+    };
+
+    if mode == InterpolationMode::Step {
+        let idx = if eval_t <= first_t {
+            0
+        } else if eval_t >= last_t {
+            n_keys - 1
+        } else {
+            clip.keys
+                .partition_point(|k| f64::from(k.time) <= eval_t)
+                .saturating_sub(1)
+        };
+        let key = &clip.keys[idx];
+        let local_transforms = (0..bones.len())
+            .map(|i| {
+                let f = pose_frame(bones, &key.pose, i);
+                validate_frame(f)?;
+                Ok(f.clone())
+            })
+            .collect::<Result<Vec<_>, ModelError>>()?;
+        let morph_weights =
+            blend_morph_weights(&key.pose.morph_weights, &key.pose.morph_weights, 0.0)?;
+        return Ok(Pose {
+            local_transforms,
+            morph_weights,
+        });
+    }
+
+    if eval_t <= first_t {
+        return evaluate_clip_pose(bones, clip, first.time, false);
+    }
+    if eval_t >= last_t {
+        return evaluate_clip_pose(bones, clip, last.time, false);
+    }
+
+    let i1 = clip
+        .keys
+        .partition_point(|k| f64::from(k.time) <= eval_t)
+        .clamp(1, n_keys - 1);
+    let i0 = i1 - 1;
+    let t0 = f64::from(clip.keys[i0].time);
+    let t1 = f64::from(clip.keys[i1].time);
+    let dt = (t1 - t0).max(1e-12);
+    let s = ((eval_t - t0) / dt).clamp(0.0, 1.0);
+
+    let (i_prev, dt_prev) = if i0 > 0 {
+        (i0 - 1, t0 - f64::from(clip.keys[i0 - 1].time))
+    } else if looping && n_keys >= 3 {
+        (n_keys - 2, last_t - f64::from(clip.keys[n_keys - 2].time))
+    } else {
+        (i0, 0.0)
+    };
+    let (i_next, dt_next) = if i1 + 1 < n_keys {
+        (i1 + 1, f64::from(clip.keys[i1 + 1].time) - t1)
+    } else if looping && n_keys >= 3 {
+        (1, f64::from(clip.keys[1].time) - first_t)
+    } else {
+        (i1, 0.0)
+    };
+
+    let mut local_transforms = Vec::with_capacity(bones.len());
+    for b in 0..bones.len() {
+        let f_prev = pose_frame(bones, &clip.keys[i_prev].pose, b);
+        let f0 = pose_frame(bones, &clip.keys[i0].pose, b);
+        let f1 = pose_frame(bones, &clip.keys[i1].pose, b);
+        let f_next = pose_frame(bones, &clip.keys[i_next].pose, b);
+        validate_frame(f0)?;
+        validate_frame(f1)?;
+
+        let translation: [f32; 3] = std::array::from_fn(|k| {
+            hermite_scalar(
+                f64::from(f_prev.translation[k]),
+                f64::from(f0.translation[k]),
+                f64::from(f1.translation[k]),
+                f64::from(f_next.translation[k]),
+                dt_prev,
+                dt,
+                dt_next,
+                s,
+            ) as f32
+        });
+
+        let q0 = quat_from_mat3_f64(f0.rotation.map(|row| row.map(f64::from)));
+        let q1 = align_quat_hemisphere(
+            q0,
+            quat_from_mat3_f64(f1.rotation.map(|row| row.map(f64::from))),
+        );
+        let q_prev = align_quat_hemisphere(
+            q0,
+            quat_from_mat3_f64(f_prev.rotation.map(|row| row.map(f64::from))),
+        );
+        let q_next = align_quat_hemisphere(
+            q1,
+            quat_from_mat3_f64(f_next.rotation.map(|row| row.map(f64::from))),
+        );
+        let a0 = squad_tangent(q_prev, q0, q1);
+        let a1 = squad_tangent(q0, q1, q_next);
+        let q = quat_squad_f64(q0, q1, a0, a1, s);
+        let rotation = mat3_from_quat_f64(q).map(|row| row.map(|v| v as f32));
+        let frame = Frame {
+            translation,
+            rotation,
+        };
+        validate_frame(&frame)?;
+        local_transforms.push(frame);
+    }
+
+    let mut morph_keys: BTreeSet<&str> = BTreeSet::new();
+    for idx in [i_prev, i0, i1, i_next] {
+        for name in clip.keys[idx].pose.morph_weights.keys() {
+            morph_keys.insert(name.as_str());
+        }
+    }
+    let mut morph_weights = BTreeMap::new();
+    for name in morph_keys {
+        let wp = f64::from(
+            clip.keys[i_prev]
+                .pose
+                .morph_weights
+                .get(name)
+                .copied()
+                .unwrap_or(0.0),
+        );
+        let w0 = f64::from(
+            clip.keys[i0]
+                .pose
+                .morph_weights
+                .get(name)
+                .copied()
+                .unwrap_or(0.0),
+        );
+        let w1 = f64::from(
+            clip.keys[i1]
+                .pose
+                .morph_weights
+                .get(name)
+                .copied()
+                .unwrap_or(0.0),
+        );
+        let wn = f64::from(
+            clip.keys[i_next]
+                .pose
+                .morph_weights
+                .get(name)
+                .copied()
+                .unwrap_or(0.0),
+        );
+        let w = hermite_scalar(wp, w0, w1, wn, dt_prev, dt, dt_next, s) as f32;
+        if !w.is_finite() {
+            return Err(invalid("cubic spline morph weight is not finite"));
+        }
+        morph_weights.insert(name.to_owned(), w);
+    }
+
+    Ok(Pose {
+        local_transforms,
+        morph_weights,
+    })
+}
+
+/// Applies an additive pose layer (`additive - reference`) scaled by `weight` on top of `base`:
+/// - `translation = base.t + weight * (additive.t - reference.t)`
+/// - `rotation = base.q * slerp(I, inv(reference.q) * additive.q, weight)`
+/// - `morph_weight = base.w + weight * (additive.w - reference.w)`
+pub fn blend_poses_additive(
+    base: &Pose,
+    reference: &Pose,
+    additive: &Pose,
+    weight: f32,
+) -> Result<Pose, ModelError> {
+    if !weight.is_finite() || !(0.0..=2.0).contains(&weight) {
+        return Err(invalid(
+            "blend_poses_additive weight must be finite in 0.0..=2.0",
+        ));
+    }
+    let n = base.local_transforms.len();
+    if reference.local_transforms.len() != n || additive.local_transforms.len() != n {
+        return Err(invalid(
+            "blend_poses_additive requires matching local_transforms bone counts across base, reference, and additive poses",
+        ));
+    }
+    let w = f64::from(weight);
+    let mut local_transforms = Vec::with_capacity(n);
+    for i in 0..n {
+        let fb = &base.local_transforms[i];
+        let fr = &reference.local_transforms[i];
+        let fa = &additive.local_transforms[i];
+        validate_frame(fb)?;
+        validate_frame(fr)?;
+        validate_frame(fa)?;
+
+        if w == 0.0 {
+            local_transforms.push(fb.clone());
+            continue;
+        }
+
+        let translation: [f32; 3] = std::array::from_fn(|k| {
+            (f64::from(fb.translation[k])
+                + w * (f64::from(fa.translation[k]) - f64::from(fr.translation[k])))
+                as f32
+        });
+
+        let qb = quat_from_mat3_f64(fb.rotation.map(|row| row.map(f64::from)));
+        let qr = quat_from_mat3_f64(fr.rotation.map(|row| row.map(f64::from)));
+        let qa = quat_from_mat3_f64(fa.rotation.map(|row| row.map(f64::from)));
+
+        let mut q_delta = quat_mul_f64(quat_conj_f64(qr), qa);
+        if q_delta[3] < 0.0 {
+            q_delta = [-q_delta[0], -q_delta[1], -q_delta[2], -q_delta[3]];
+        }
+        let v_norm =
+            (q_delta[0] * q_delta[0] + q_delta[1] * q_delta[1] + q_delta[2] * q_delta[2]).sqrt();
+        let q_scaled = if v_norm > 1e-12 {
+            let angle = 2.0 * v_norm.atan2(q_delta[3]) * w;
+            let axis = [
+                q_delta[0] / v_norm,
+                q_delta[1] / v_norm,
+                q_delta[2] / v_norm,
+            ];
+            quat_from_axis_angle_f64(axis, angle)
+        } else {
+            [0.0, 0.0, 0.0, 1.0]
+        };
+        let q_out = quat_mul_f64(qb, q_scaled);
+        let rotation = mat3_from_quat_f64(q_out).map(|row| row.map(|v| v as f32));
+        let frame = Frame {
+            translation,
+            rotation,
+        };
+        validate_frame(&frame)?;
+        local_transforms.push(frame);
+    }
+
+    let mut morph_keys: BTreeSet<&str> = BTreeSet::new();
+    for map in [
+        &base.morph_weights,
+        &reference.morph_weights,
+        &additive.morph_weights,
+    ] {
+        for k in map.keys() {
+            morph_keys.insert(k.as_str());
+        }
+    }
+    let mut morph_weights = BTreeMap::new();
+    for k in morph_keys {
+        let wb = f64::from(base.morph_weights.get(k).copied().unwrap_or(0.0));
+        let wr = f64::from(reference.morph_weights.get(k).copied().unwrap_or(0.0));
+        let wa = f64::from(additive.morph_weights.get(k).copied().unwrap_or(0.0));
+        let out_w = (wb + w * (wa - wr)) as f32;
+        if !out_w.is_finite() {
+            return Err(invalid("additive blended morph weight is not finite"));
+        }
+        morph_weights.insert(k.to_owned(), out_w);
+    }
+
+    Ok(Pose {
+        local_transforms,
+        morph_weights,
+    })
 }
 
 #[cfg(test)]

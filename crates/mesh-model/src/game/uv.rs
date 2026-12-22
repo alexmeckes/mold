@@ -1,4 +1,8 @@
 use super::*;
+
+#[path = "uv_lscm.rs"]
+pub mod lscm;
+
 pub(super) fn channel(c: u32) -> Result<(), ModelError> {
     if c > 1 {
         Err(unsupported("UV channels are 0 and 1"))

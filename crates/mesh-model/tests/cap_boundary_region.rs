@@ -395,7 +395,7 @@ fn obstacle(source: &PolyMesh, heights: [f32; 3]) -> PolyMesh {
     let positions = [[-0.25, -0.25], [0.25, -0.25], [0., 0.25]]
         .into_iter()
         .zip(heights)
-        .map(|(p, z)| [f64::from(p[0]), f64::from(p[1]), f64::from(z)])
+        .map(|(p, z)| [p[0], p[1], f64::from(z)])
         .collect();
     evaluate_reference(
         &plan(

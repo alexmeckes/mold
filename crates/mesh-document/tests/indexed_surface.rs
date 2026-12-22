@@ -209,8 +209,10 @@ fn indexed_surface_invalid_structure_precision_contacts_and_budget_reject() {
     p["positions"] = json!(vec![[0., 0., 0.]; 64]);
     p["faces"] = json!(vec![(0..64u32).collect::<Vec<_>>(); 1025]);
     assert!(plan(p).unwrap_err().to_string().contains("65536 corners"));
-    let mut oversized_source = PolyMesh::default();
-    oversized_source.vertices = (1..=100_000u64).map(|i| (i.into(), [0., 0., 0.])).collect();
+    let oversized_source = PolyMesh {
+        vertices: (1..=100_000u64).map(|i| (i.into(), [0., 0., 0.])).collect(),
+        ..Default::default()
+    };
     assert!(
         mesh_model::plan(&oversized_source, &operation(params()))
             .unwrap_err()
@@ -218,8 +220,10 @@ fn indexed_surface_invalid_structure_precision_contacts_and_budget_reject() {
             .contains("entity or derived triangle budgets")
     );
     let p = operation(params());
-    let mut source = PolyMesh::default();
-    source.next_id = u64::MAX;
+    let source = PolyMesh {
+        next_id: u64::MAX,
+        ..Default::default()
+    };
     assert!(mesh_model::plan(&source, &p).is_err());
 }
 #[test]

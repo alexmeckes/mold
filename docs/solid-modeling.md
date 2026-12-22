@@ -152,7 +152,7 @@ OBJ is not a lossless substitute for native construction history.
 - [`artifacts/repetition-subdivision/`](../artifacts/repetition-subdivision/): mirrored
   six-block linear pattern, four-block radial pattern, contact rejection, a support
   loop followed by subdivision, parameter changes and editable native recovery.
-- [`artifacts/solid-booleans/`](../artifacts/solid-booleans/): pocket, interior cavity,
+- `artifacts/solid-booleans/` (`artifacts/solid-booleans`, archived): pocket, interior cavity,
   union, intersection and non-box convex examples, independent volume checks and
   native/OBJ/HTML exports.
 
@@ -168,7 +168,7 @@ and release build passed. All three recorded GPU drivers passed; the duct driver
 issued 62 requests with four intentional rejections, and repetition/subdivision issued
 43 with three intentional rejections. Fixed-view browser review covered the open duct,
 Boolean pocket, mirrored linear/radial patterns and 40-quad subdivided cage.
-See [verification report](../artifacts/solid-modeling-verification/report.json),
-[workspace log](../artifacts/solid-modeling-verification/workspace-tests.log), and the
+See verification report (`artifacts/solid-modeling-verification/report.json`, archived),
+workspace log (`artifacts/solid-modeling-verification/workspace-tests.log`, archived), and the
 workflow reports. An initial CLI capabilities macro compile failure is retained;
 factoring the JSON limits object resolved it before the successful complete suite.

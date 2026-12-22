@@ -11,11 +11,11 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'sdk/python'))
-from mesh_dimension_edit import edit_dimension, edit_dimensions
-from mesh_drawing import build_drawing
-from mesh_kernel import Client
-from mesh_program import ProgramDocument
-from mesh_author import revise
+from mold._legacy.mesh_dimension_edit import edit_dimension, edit_dimensions
+from mold._legacy.mesh_drawing import build_drawing
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import ProgramDocument
+from mold._legacy.mesh_author import revise
 from test_mesh_drawing import examples
 
 BINARY=Path(os.environ.get('MESH_TEST_BINARY',ROOT/'target/release/mesh-cli')).resolve()
@@ -58,7 +58,7 @@ class DimensionEditTests(unittest.TestCase):
                          dict(w=2.1, depth=1.5))
         self.assertTrue(report['edit_receipt']['unchanged_retained_program_fields'])
         self.assertTrue(report['verification']['submitted_export_from_second_fresh_process'])
-        from mesh_receipt import check_delivery_receipt
+        from mold._legacy.mesh_receipt import check_delivery_receipt
         locality = check_delivery_receipt(report['paths']['receipt'])['recorded_edit_locality']
         drawing = locality['drawing_changes']
         self.assertEqual([(c['path'], c['old'], c['new']) for c in drawing['changes']],
@@ -155,20 +155,20 @@ class DimensionEditTests(unittest.TestCase):
         def race(*args,**kwargs):
             source.write_bytes(source.read_bytes()+b'\n')
             return revise(*args,**kwargs)
-        with patch('mesh_dimension_edit.revise',side_effect=race):
+        with patch('mold._legacy.mesh_dimension_edit.revise',side_effect=race):
             with self.assertRaisesRegex(ValueError,'Source changed'):
                 self.edit(source)
         self.assertFalse((self.path/'revised').exists())
 
     def test_revise_source_hash_guard_before_publication(self):
-        import mesh_author
+        from mold._legacy import mesh_author
         built=self.build();source=Path(built['paths']['native'])
         original_verify=mesh_author.verify_reopen
         def race(*args,**kwargs):
             result=original_verify(*args,**kwargs)
             source.write_bytes(source.read_bytes()+b'\n')
             return result
-        with patch('mesh_author.verify_reopen',side_effect=race):
+        with patch('mold._legacy.mesh_author.verify_reopen',side_effect=race):
             with self.assertRaisesRegex(ValueError,'Source changed before publication'):
                 self.edit(source)
         self.assertFalse((self.path/'revised').exists())

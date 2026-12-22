@@ -1,22 +1,25 @@
 //! Compact deduplicated binary native checkpoints.
 //!
-//! Format (`GEOMBIN1`, version 2; version 1 remains fully supported on decode):
+//! Format (`GEOMBIN1`, version 3; versions 1 and 2 remain fully supported on decode):
 //! - `magic`: `[u8; 8]` = `b"GEOMBIN1"`
-//! - `version`: `u32` LE (`1` = legacy fixed-width pool + raw commands; `2` = varint pool + interned Boolean operands + deduplicated history/request metadata)
+//! - `version`: `u32` LE (`1` = legacy fixed-width pool + raw commands; `2` = varint pool + interned Boolean operands + deduplicated history/request metadata; `3` = adds deduplicated binary texture blob pool + transactional `GameAssetState` referencing mesh & blob pools)
 //! - `mesh_count`: `u32` LE
 //! - `mesh_pool`: `mesh_count` back-to-back little-endian encoded `PolyMesh` entries
+//! - (v3 only) `blob_count`: `u32` LE + `blob_pool` (`len: u32` LE + raw bytes)
 //! - `metadata_len`: `u32` LE
 //! - `metadata_json`: compact UTF-8 JSON referencing pool indices
 //! - `checksum`: `u64` LE FNV-1a64 over all preceding bytes
 
 use super::{
-    Checkpoint, Command, CommitReceipt, Content, DimensionTarget, Document, DocumentError,
-    EntityRef, Entry, HistoryEntry, MAX_FILE_BYTES, NEXT_DOCUMENT, Provenance, Request, Result,
-    Selection, components, guards, native, program,
+    Checkpoint, Command, CommitReceipt, Content, DimensionTarget, Document, DocumentCollider,
+    DocumentError, DocumentLod, EntityRef, Entry, GameAssetState, HistoryEntry, MAX_FILE_BYTES,
+    MateConstraint, NEXT_DOCUMENT, Provenance, Request, Result, SceneGraph, SceneNode, Selection,
+    components, guards, native, program,
 };
 use mesh_model::{
     BooleanKind, EdgeId, FaceId, FaceShading, Operation, PolyEdge, PolyFace, PolyMesh,
-    QuadDiagonal, VertexId,
+    QuadDiagonal, VertexId, assembly::Frame, character_skin, game::export::Material,
+    moldpack::PackSocket,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -28,7 +31,8 @@ use std::{
 
 const MAGIC: &[u8; 8] = b"GEOMBIN1";
 const VERSION_V1: u32 = 1;
-const VERSION: u32 = 2;
+const VERSION_V2: u32 = 2;
+const VERSION: u32 = 3;
 const HEADER_LEN: usize = 8 + 4 + 4; // magic + version + mesh_count
 const MIN_CHECKPOINT_BYTES: usize = HEADER_LEN + 4 + 8; // header + metadata_len + checksum
 const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
@@ -155,7 +159,134 @@ struct BinaryCheckpointV1Ref<'a> {
     dimension_target: Option<&'a DimensionTarget>,
 }
 
-// --- Version 2 wire metadata (interned Boolean operands + deduplicated history/requests) ---
+// --- Version 2 & 3 wire metadata (interned Boolean operands + deduplicated history/requests + GameAssetState) ---
+
+#[derive(Serialize)]
+struct BinaryLodRef {
+    level: usize,
+    target_triangles: usize,
+    actual_triangles: usize,
+    mesh: u32,
+    max_distance_error: f32,
+    max_normal_error_deg: f32,
+    source_revision: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryLod {
+    level: usize,
+    target_triangles: usize,
+    actual_triangles: usize,
+    mesh: u32,
+    max_distance_error: f32,
+    max_normal_error_deg: f32,
+    source_revision: u64,
+}
+
+#[derive(Serialize)]
+struct BinaryColliderRef<'a> {
+    name: &'a str,
+    kind: &'a str,
+    mesh: u32,
+    bounds: ([f32; 3], [f32; 3]),
+    source_revision: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryCollider {
+    name: String,
+    kind: String,
+    mesh: u32,
+    bounds: ([f32; 3], [f32; 3]),
+    source_revision: u64,
+}
+
+#[derive(Serialize)]
+struct BinaryGameAssetStateRef<'a> {
+    #[serde(skip_serializing_if = "is_empty_map")]
+    materials: &'a BTreeMap<u32, Material>,
+    #[serde(skip_serializing_if = "is_empty_map")]
+    material_names: &'a BTreeMap<String, u32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    lods: Vec<BinaryLodRef>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    colliders: Vec<BinaryColliderRef<'a>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    embedded_textures: BTreeMap<&'a str, u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    high_poly_source: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    character_skin: Option<&'a character_skin::Definition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    character_ragdoll: Option<&'a character_skin::RagdollSpec>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    character_sockets: &'a Vec<PackSocket>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryGameAssetState {
+    #[serde(default)]
+    materials: BTreeMap<u32, Material>,
+    #[serde(default)]
+    material_names: BTreeMap<String, u32>,
+    #[serde(default)]
+    lods: Vec<BinaryLod>,
+    #[serde(default)]
+    colliders: Vec<BinaryCollider>,
+    #[serde(default)]
+    embedded_textures: BTreeMap<String, u32>,
+    #[serde(default)]
+    high_poly_source: Option<u32>,
+    #[serde(default)]
+    character_skin: Option<character_skin::Definition>,
+    #[serde(default)]
+    character_ragdoll: Option<character_skin::RagdollSpec>,
+    #[serde(default)]
+    character_sockets: Vec<PackSocket>,
+}
+
+#[derive(Serialize)]
+struct BinarySceneNodeRef<'a> {
+    name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent: Option<&'a str>,
+    mesh: u32,
+    local_transform: &'a Frame,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    game_assets: Option<Box<BinaryGameAssetStateRef<'a>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mate: Option<&'a MateConstraint>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinarySceneNode {
+    name: String,
+    #[serde(default)]
+    parent: Option<String>,
+    mesh: u32,
+    #[serde(default)]
+    local_transform: Frame,
+    #[serde(default)]
+    game_assets: Option<Box<BinaryGameAssetState>>,
+    #[serde(default)]
+    mate: Option<MateConstraint>,
+}
+
+#[derive(Serialize)]
+struct BinarySceneGraphRef<'a> {
+    nodes: BTreeMap<&'a str, BinarySceneNodeRef<'a>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinarySceneGraph {
+    #[serde(default)]
+    nodes: BTreeMap<String, BinarySceneNode>,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -181,6 +312,12 @@ enum BinaryCommandRef<'a> {
         operand_mesh: u32,
         #[serde(skip_serializing_if = "Option::is_none")]
         output_prefix: Option<&'a str>,
+    },
+    SetGameAssets {
+        state: Box<BinaryGameAssetStateRef<'a>>,
+    },
+    SetSceneGraph {
+        graph: Box<BinarySceneGraphRef<'a>>,
     },
     Raw(&'a Command),
 }
@@ -209,6 +346,12 @@ enum BinaryCommand {
         operand_mesh: u32,
         #[serde(default)]
         output_prefix: Option<String>,
+    },
+    SetGameAssets {
+        state: Box<BinaryGameAssetState>,
+    },
+    SetSceneGraph {
+        graph: Box<BinarySceneGraph>,
     },
     Raw(Box<Command>),
 }
@@ -294,6 +437,10 @@ struct BinaryContentV2Ref<'a> {
     selections: BTreeMap<&'a str, String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     outputs: BTreeMap<&'a str, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    game_assets: Option<Box<BinaryGameAssetStateRef<'a>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scene_graph: Option<Box<BinarySceneGraphRef<'a>>>,
 }
 
 #[derive(Deserialize)]
@@ -308,6 +455,10 @@ struct BinaryContentV2 {
     selections: BTreeMap<String, String>,
     #[serde(default)]
     outputs: BTreeMap<String, String>,
+    #[serde(default)]
+    game_assets: Option<Box<BinaryGameAssetState>>,
+    #[serde(default)]
+    scene_graph: Option<Box<BinarySceneGraph>>,
 }
 
 #[derive(Serialize)]
@@ -817,6 +968,8 @@ fn content_bit_eq(a: &Content, b: &Content) -> bool {
         && a.selections == b.selections
         && a.outputs == b.outputs
         && a.components == b.components
+        && a.game_assets.bit_eq(&b.game_assets)
+        && a.scene_graph.bit_eq(&b.scene_graph, mesh_bit_eq)
         && match (&a.program, &b.program) {
             (None, None) => true,
             (Some(pa), Some(pb)) => {
@@ -824,6 +977,44 @@ fn content_bit_eq(a: &Content, b: &Content) -> bool {
             }
             _ => false,
         }
+}
+
+struct BlobPool<'a> {
+    data: Vec<u8>,
+    blobs: Vec<&'a [u8]>,
+    buckets: BTreeMap<u64, Vec<u32>>,
+}
+
+impl<'a> BlobPool<'a> {
+    fn new() -> Self {
+        Self {
+            data: Vec::new(),
+            blobs: Vec::new(),
+            buckets: BTreeMap::new(),
+        }
+    }
+
+    fn intern(&mut self, bytes: &'a [u8]) -> Result<u32> {
+        let hash = fnv1a64_bytes(bytes);
+        if let Some(indices) = self.buckets.get(&hash) {
+            for &idx in indices {
+                if self.blobs[idx as usize] == bytes {
+                    return Ok(idx);
+                }
+            }
+        }
+        let idx = to_u32_len(self.blobs.len(), "blob pool count")?;
+        let len = to_u32_len(bytes.len(), "blob length")?;
+        push_u32(&mut self.data, len);
+        self.data.extend_from_slice(bytes);
+        self.blobs.push(bytes);
+        self.buckets.entry(hash).or_default().push(idx);
+        Ok(idx)
+    }
+
+    fn len(&self) -> usize {
+        self.blobs.len()
+    }
 }
 
 struct MeshPool<'a> {
@@ -1526,9 +1717,112 @@ fn unpack_receipt(
     })
 }
 
+fn pack_game_assets_ref<'a>(
+    state: &'a GameAssetState,
+    pool: &mut MeshPool<'a>,
+    blobs: &mut BlobPool<'a>,
+) -> Result<BinaryGameAssetStateRef<'a>> {
+    let mut lods = Vec::with_capacity(state.lods.len());
+    for lod in &state.lods {
+        lods.push(BinaryLodRef {
+            level: lod.level,
+            target_triangles: lod.target_triangles,
+            actual_triangles: lod.actual_triangles,
+            mesh: pool.intern(&lod.mesh)?,
+            max_distance_error: lod.max_distance_error,
+            max_normal_error_deg: lod.max_normal_error_deg,
+            source_revision: lod.source_revision,
+        });
+    }
+    let mut colliders = Vec::with_capacity(state.colliders.len());
+    for col in &state.colliders {
+        colliders.push(BinaryColliderRef {
+            name: col.name.as_str(),
+            kind: col.kind.as_str(),
+            mesh: pool.intern(&col.mesh)?,
+            bounds: col.bounds,
+            source_revision: col.source_revision,
+        });
+    }
+    let mut embedded_textures = BTreeMap::new();
+    for (uri, raw) in &state.embedded_textures {
+        embedded_textures.insert(uri.as_str(), blobs.intern(raw)?);
+    }
+    let high_poly_source = match &state.high_poly_source {
+        Some(mesh) => Some(pool.intern(mesh)?),
+        None => None,
+    };
+    Ok(BinaryGameAssetStateRef {
+        materials: &state.materials,
+        material_names: &state.material_names,
+        lods,
+        colliders,
+        embedded_textures,
+        high_poly_source,
+        character_skin: state.character_skin.as_ref(),
+        character_ragdoll: state.character_ragdoll.as_ref(),
+        character_sockets: &state.character_sockets,
+    })
+}
+
+fn lookup_pool_blob(blobs: &[Vec<u8>], idx: u32) -> Result<Vec<u8>> {
+    blobs.get(idx as usize).cloned().ok_or_else(|| {
+        DocumentError::Invalid("binary checkpoint blob pool index out of range".into())
+    })
+}
+
+fn unpack_game_assets(
+    state: BinaryGameAssetState,
+    pool: &[PolyMesh],
+    blobs: &[Vec<u8>],
+) -> Result<GameAssetState> {
+    let mut lods = Vec::with_capacity(state.lods.len());
+    for lod in state.lods {
+        lods.push(DocumentLod {
+            level: lod.level,
+            target_triangles: lod.target_triangles,
+            actual_triangles: lod.actual_triangles,
+            mesh: lookup_pool_mesh(pool, lod.mesh)?,
+            max_distance_error: lod.max_distance_error,
+            max_normal_error_deg: lod.max_normal_error_deg,
+            source_revision: lod.source_revision,
+        });
+    }
+    let mut colliders = Vec::with_capacity(state.colliders.len());
+    for col in state.colliders {
+        colliders.push(DocumentCollider {
+            name: col.name,
+            kind: col.kind,
+            mesh: lookup_pool_mesh(pool, col.mesh)?,
+            bounds: col.bounds,
+            source_revision: col.source_revision,
+        });
+    }
+    let mut embedded_textures = BTreeMap::new();
+    for (uri, idx) in state.embedded_textures {
+        embedded_textures.insert(uri, lookup_pool_blob(blobs, idx)?);
+    }
+    let high_poly_source = match state.high_poly_source {
+        Some(idx) => Some(lookup_pool_mesh(pool, idx)?),
+        None => None,
+    };
+    Ok(GameAssetState {
+        materials: state.materials,
+        material_names: state.material_names,
+        lods,
+        colliders,
+        embedded_textures,
+        high_poly_source,
+        character_skin: state.character_skin,
+        character_ragdoll: state.character_ragdoll,
+        character_sockets: state.character_sockets,
+    })
+}
+
 fn pack_command_ref<'a>(
     command: &'a Command,
     pool: &mut MeshPool<'a>,
+    blobs: &mut BlobPool<'a>,
 ) -> Result<BinaryCommandRef<'a>> {
     match command {
         Command::Operation {
@@ -1567,6 +1861,12 @@ fn pack_command_ref<'a>(
             operand_mesh: pool.intern(operand)?,
             output_prefix: output_prefix.as_deref(),
         }),
+        Command::SetGameAssets { state } => Ok(BinaryCommandRef::SetGameAssets {
+            state: Box::new(pack_game_assets_ref(state, pool, blobs)?),
+        }),
+        Command::SetSceneGraph { graph } => Ok(BinaryCommandRef::SetSceneGraph {
+            graph: Box::new(pack_scene_graph_ref(graph, pool, blobs)?),
+        }),
         other => Ok(BinaryCommandRef::Raw(other)),
     }
 }
@@ -1574,10 +1874,11 @@ fn pack_command_ref<'a>(
 fn pack_commands_ref<'a>(
     commands: &'a [Command],
     pool: &mut MeshPool<'a>,
+    blobs: &mut BlobPool<'a>,
 ) -> Result<Vec<BinaryCommandRef<'a>>> {
     let mut packed = Vec::with_capacity(commands.len());
     for cmd in commands {
-        packed.push(pack_command_ref(cmd, pool)?);
+        packed.push(pack_command_ref(cmd, pool, blobs)?);
     }
     Ok(packed)
 }
@@ -1601,7 +1902,7 @@ fn lookup_content_mesh(
     Ok(mesh)
 }
 
-fn unpack_command(command: BinaryCommand, pool: &[PolyMesh]) -> Result<Command> {
+fn unpack_command(command: BinaryCommand, pool: &[PolyMesh], blobs: &[Vec<u8>]) -> Result<Command> {
     match command {
         BinaryCommand::BooleanSolid {
             kind,
@@ -1640,14 +1941,24 @@ fn unpack_command(command: BinaryCommand, pool: &[PolyMesh]) -> Result<Command> 
             },
             output_prefix,
         }),
+        BinaryCommand::SetGameAssets { state } => Ok(Command::SetGameAssets {
+            state: Box::new(unpack_game_assets(*state, pool, blobs)?),
+        }),
+        BinaryCommand::SetSceneGraph { graph } => Ok(Command::SetSceneGraph {
+            graph: Box::new(unpack_scene_graph(*graph, pool, blobs, None)?),
+        }),
         BinaryCommand::Raw(command) => Ok(*command),
     }
 }
 
-fn unpack_commands(commands: Vec<BinaryCommand>, pool: &[PolyMesh]) -> Result<Vec<Command>> {
+fn unpack_commands(
+    commands: Vec<BinaryCommand>,
+    pool: &[PolyMesh],
+    blobs: &[Vec<u8>],
+) -> Result<Vec<Command>> {
     let mut unpacked = Vec::with_capacity(commands.len());
     for cmd in commands {
-        unpacked.push(unpack_command(cmd, pool)?);
+        unpacked.push(unpack_command(cmd, pool, blobs)?);
     }
     Ok(unpacked)
 }
@@ -1674,6 +1985,69 @@ fn pack_content_v1_ref<'a>(
     })
 }
 
+fn pack_scene_graph_ref<'a>(
+    graph: &'a SceneGraph,
+    pool: &mut MeshPool<'a>,
+    blobs: &mut BlobPool<'a>,
+) -> Result<BinarySceneGraphRef<'a>> {
+    let mut nodes = BTreeMap::new();
+    for (name, node) in &graph.nodes {
+        let mesh = pool.intern(&node.mesh)?;
+        let game_assets = if node.game_assets.is_empty() {
+            None
+        } else {
+            Some(Box::new(pack_game_assets_ref(
+                &node.game_assets,
+                pool,
+                blobs,
+            )?))
+        };
+        nodes.insert(
+            name.as_str(),
+            BinarySceneNodeRef {
+                name: &node.name,
+                parent: node.parent.as_deref(),
+                mesh,
+                local_transform: &node.local_transform,
+                game_assets,
+                mate: node.mate.as_ref(),
+            },
+        );
+    }
+    Ok(BinarySceneGraphRef { nodes })
+}
+
+fn unpack_scene_graph(
+    graph: BinarySceneGraph,
+    pool: &[PolyMesh],
+    blobs: &[Vec<u8>],
+    mut content_pool_refs: Option<&mut [bool]>,
+) -> Result<SceneGraph> {
+    let mut nodes = BTreeMap::new();
+    for (name, node) in graph.nodes {
+        let mesh = match content_pool_refs.as_deref_mut() {
+            Some(refs) => lookup_content_mesh(pool, node.mesh, refs)?,
+            None => lookup_pool_mesh(pool, node.mesh)?,
+        };
+        let game_assets = match node.game_assets {
+            Some(ga) => unpack_game_assets(*ga, pool, blobs)?,
+            None => GameAssetState::default(),
+        };
+        nodes.insert(
+            name,
+            SceneNode {
+                name: node.name,
+                parent: node.parent,
+                mesh,
+                local_transform: node.local_transform,
+                game_assets,
+                mate: node.mate,
+            },
+        );
+    }
+    Ok(SceneGraph { nodes })
+}
+
 fn unpack_content(
     content: BinaryContent,
     pool: &[PolyMesh],
@@ -1693,12 +2067,15 @@ fn unpack_content(
         mesh,
         selections: content.selections,
         outputs: content.outputs,
+        game_assets: GameAssetState::default(),
+        scene_graph: SceneGraph::default(),
     })
 }
 
 fn pack_content_v2_ref<'a>(
     content: &'a Content,
     pool: &mut MeshPool<'a>,
+    blobs: &mut BlobPool<'a>,
 ) -> Result<BinaryContentV2Ref<'a>> {
     let mesh = pool.intern(&content.mesh)?;
     let program = match &content.program {
@@ -1708,18 +2085,39 @@ fn pack_content_v2_ref<'a>(
         }),
         None => None,
     };
+    let game_assets = if content.game_assets.is_empty() {
+        None
+    } else {
+        Some(Box::new(pack_game_assets_ref(
+            &content.game_assets,
+            pool,
+            blobs,
+        )?))
+    };
+    let scene_graph = if content.scene_graph.is_empty() {
+        None
+    } else {
+        Some(Box::new(pack_scene_graph_ref(
+            &content.scene_graph,
+            pool,
+            blobs,
+        )?))
+    };
     Ok(BinaryContentV2Ref {
         components: &content.components,
         program,
         mesh,
         selections: pack_selections(&content.selections),
         outputs: pack_selections(&content.outputs),
+        game_assets,
+        scene_graph,
     })
 }
 
 fn unpack_content_v2(
     content: BinaryContentV2,
     pool: &[PolyMesh],
+    blobs: &[Vec<u8>],
     content_pool_refs: &mut [bool],
 ) -> Result<Content> {
     let mesh = lookup_content_mesh(pool, content.mesh, content_pool_refs)?;
@@ -1730,12 +2128,22 @@ fn unpack_content_v2(
         }),
         None => None,
     };
+    let game_assets = match content.game_assets {
+        Some(ga) => unpack_game_assets(*ga, pool, blobs)?,
+        None => GameAssetState::default(),
+    };
+    let scene_graph = match content.scene_graph {
+        Some(sg) => unpack_scene_graph(*sg, pool, blobs, Some(content_pool_refs))?,
+        None => SceneGraph::default(),
+    };
     Ok(Content {
         components: content.components,
         program,
         mesh,
         selections: unpack_selections(content.selections)?,
         outputs: unpack_selections(content.outputs)?,
+        game_assets,
+        scene_graph,
     })
 }
 
@@ -1775,13 +2183,14 @@ fn decode_v1_checkpoint(
 fn decode_v2_checkpoint(
     metadata_bytes: &[u8],
     pool: &[PolyMesh],
+    blobs: &[Vec<u8>],
     content_pool_refs: &mut [bool],
 ) -> Result<Checkpoint> {
     let meta: BinaryCheckpointV2 = serde_json::from_slice(metadata_bytes)?;
     let mut history: Vec<HistoryEntry> = Vec::with_capacity(meta.history.len());
     for entry in meta.history {
         let before = match entry.before {
-            Some(c) => unpack_content_v2(c, pool, content_pool_refs)?,
+            Some(c) => unpack_content_v2(c, pool, blobs, content_pool_refs)?,
             None => {
                 let prev = history.last().ok_or_else(|| {
                     DocumentError::Invalid(
@@ -1791,8 +2200,8 @@ fn decode_v2_checkpoint(
                 prev.after.clone()
             }
         };
-        let after = unpack_content_v2(entry.after, pool, content_pool_refs)?;
-        let commands = unpack_commands(entry.commands, pool)?;
+        let after = unpack_content_v2(entry.after, pool, blobs, content_pool_refs)?;
+        let commands = unpack_commands(entry.commands, pool, blobs)?;
         let receipt = unpack_receipt(entry.receipt, Some(&after.outputs))?;
         history.push(HistoryEntry(Arc::new(Entry {
             before,
@@ -1804,7 +2213,7 @@ fn decode_v2_checkpoint(
     }
 
     let content = match meta.content {
-        Some(c) => unpack_content_v2(c, pool, content_pool_refs)?,
+        Some(c) => unpack_content_v2(c, pool, blobs, content_pool_refs)?,
         None => {
             if meta.cursor > 0 {
                 history
@@ -1840,7 +2249,7 @@ fn decode_v2_checkpoint(
                 })?
                 .commands
                 .clone(),
-            (None, Some(cmds)) => unpack_commands(cmds, pool)?,
+            (None, Some(cmds)) => unpack_commands(cmds, pool, blobs)?,
             (Some(_), Some(_)) | (None, None) => {
                 return Err(DocumentError::Invalid(
                     "binary checkpoint request must specify exactly one of commands or commands_from_history".into(),
@@ -1925,6 +2334,7 @@ impl Document {
             self.check()?;
 
             let mut pool = MeshPool::new();
+            let mut blobs = BlobPool::new();
             let mut history = Vec::with_capacity(self.state.history.len());
             let mut history_by_request_id: HashMap<&str, usize> =
                 HashMap::with_capacity(self.state.history.len());
@@ -1936,10 +2346,10 @@ impl Document {
                 {
                     None
                 } else {
-                    Some(pack_content_v2_ref(&entry.before, &mut pool)?)
+                    Some(pack_content_v2_ref(&entry.before, &mut pool, &mut blobs)?)
                 };
-                let after = pack_content_v2_ref(&entry.after, &mut pool)?;
-                let commands = pack_commands_ref(&entry.commands, &mut pool)?;
+                let after = pack_content_v2_ref(&entry.after, &mut pool, &mut blobs)?;
+                let commands = pack_commands_ref(&entry.commands, &mut pool, &mut blobs)?;
                 let receipt = pack_receipt_ref(&entry.receipt, Some(&entry.after.outputs));
                 history.push(BinaryEntryV2Ref {
                     before,
@@ -1964,7 +2374,11 @@ impl Document {
             let content = if cursor_matches_history {
                 None
             } else {
-                Some(pack_content_v2_ref(&self.state.content, &mut pool)?)
+                Some(pack_content_v2_ref(
+                    &self.state.content,
+                    &mut pool,
+                    &mut blobs,
+                )?)
             };
 
             let mut requests = BTreeMap::new();
@@ -1980,7 +2394,7 @@ impl Document {
                     .transpose()?;
                 let commands = match commands_idx {
                     Some(_) => None,
-                    None => Some(pack_commands_ref(&request.commands, &mut pool)?),
+                    None => Some(pack_commands_ref(&request.commands, &mut pool, &mut blobs)?),
                 };
                 let receipt = match receipt_idx {
                     Some(_) => None,
@@ -2015,8 +2429,10 @@ impl Document {
             let metadata_len = to_u32_len(metadata_json.len(), "metadata length")?;
             let unique_meshes = pool.len();
             let mesh_count = to_u32_len(unique_meshes, "mesh pool count")?;
+            let blob_count = to_u32_len(blobs.len(), "blob pool count")?;
 
-            let total_len = HEADER_LEN + pool.data.len() + 4 + metadata_json.len() + 8;
+            let total_len =
+                HEADER_LEN + pool.data.len() + 4 + blobs.data.len() + 4 + metadata_json.len() + 8;
             if total_len as u64 > MAX_FILE_BYTES {
                 return Err(DocumentError::Invalid(
                     "checkpoint exceeds 64 MiB bound".into(),
@@ -2028,6 +2444,8 @@ impl Document {
             push_u32(&mut out, VERSION);
             push_u32(&mut out, mesh_count);
             out.extend_from_slice(&pool.data);
+            push_u32(&mut out, blob_count);
+            out.extend_from_slice(&blobs.data);
             push_u32(&mut out, metadata_len);
             out.extend_from_slice(&metadata_json);
             let checksum = fnv1a64_bytes(&out);
@@ -2043,7 +2461,7 @@ impl Document {
         })
     }
 
-    /// Decode and fully validate a `GEOMBIN1` binary checkpoint (v1 or v2).
+    /// Decode and fully validate a `GEOMBIN1` binary checkpoint (v1, v2, or v3).
     pub fn from_binary(bytes: &[u8]) -> Result<Self> {
         mesh_model::spatial::with_intersection_audit_reuse(|| {
             if bytes.len() as u64 > MAX_FILE_BYTES {
@@ -2060,7 +2478,7 @@ impl Document {
                 ));
             }
             let version = u32_le(&bytes[8..12]);
-            if version != VERSION_V1 && version != VERSION {
+            if version != VERSION_V1 && version != VERSION_V2 && version != VERSION {
                 return Err(DocumentError::Invalid(format!(
                     "unsupported binary checkpoint version {version}"
                 )));
@@ -2078,7 +2496,7 @@ impl Document {
             let mesh_count = reader.read_u32()? as usize;
             // Minimum encoded size of an empty PolyMesh:
             // - v1: 8 (next_id) + 5 * 4 (map counts) = 28 bytes
-            // - v2: 1 (next_id) + 5 * 1 (varint map counts) = 6 bytes
+            // - v2/v3: 1 (next_id) + 5 * 1 (varint map counts) = 6 bytes
             let min_mesh_bytes = if version == VERSION_V1 { 28 } else { 6 };
             reader.check_count(mesh_count, min_mesh_bytes)?;
             let mut pool = Vec::with_capacity(mesh_count);
@@ -2091,6 +2509,19 @@ impl Document {
                 pool.push(mesh);
             }
 
+            let blobs = if version == VERSION {
+                let blob_count = reader.read_u32()? as usize;
+                reader.check_count(blob_count, 4)?;
+                let mut out_blobs = Vec::with_capacity(blob_count);
+                for _ in 0..blob_count {
+                    let blob_len = reader.read_u32()? as usize;
+                    out_blobs.push(reader.read_bytes(blob_len)?.to_vec());
+                }
+                out_blobs
+            } else {
+                Vec::new()
+            };
+
             let metadata_len = reader.read_u32()? as usize;
             let metadata_bytes = reader.read_bytes(metadata_len)?;
             if reader.remaining() != 0 {
@@ -2102,7 +2533,9 @@ impl Document {
             let mut content_pool_refs = vec![false; pool.len()];
             let mut state = match version {
                 VERSION_V1 => decode_v1_checkpoint(metadata_bytes, &pool, &mut content_pool_refs)?,
-                VERSION => decode_v2_checkpoint(metadata_bytes, &pool, &mut content_pool_refs)?,
+                VERSION_V2 | VERSION => {
+                    decode_v2_checkpoint(metadata_bytes, &pool, &blobs, &mut content_pool_refs)?
+                }
                 _ => unreachable!("version validated above"),
             };
             native::migrate_capabilities(&mut state)?;
@@ -2517,8 +2950,8 @@ mod tests {
         let err = Document::from_binary(&bad_magic).err().unwrap().to_string();
         assert!(err.contains("magic"), "expected magic error, got: {err}");
 
-        // 4) Bad versions (0 and 3)
-        for bad in [0u32, 3u32] {
+        // 4) Bad versions (0 and 4)
+        for bad in [0u32, 4u32] {
             let mut bad_ver = valid.clone();
             bad_ver[8..12].copy_from_slice(&bad.to_le_bytes());
             let err = Document::from_binary(&bad_ver).err().unwrap().to_string();
@@ -2728,5 +3161,139 @@ mod tests {
             reopened_branched.to_compact_json().unwrap(),
             doc.to_compact_json().unwrap()
         );
+    }
+
+    #[test]
+    fn game_assets_transactional_undo_redo_discard_and_geombin_v3_roundtrip() {
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        let mut exec = ReferenceExecutor;
+
+        doc.apply(
+            "req-box",
+            vec![Operation::Primitive(Primitive::Box {
+                size: [1.0, 2.0, 1.8],
+            })],
+            &mut exec,
+        )
+        .unwrap();
+        let base_mesh = doc.mesh().clone();
+        let rev_after_box = doc.revision();
+
+        // Prepare + discard a sidecar mutation; published state must remain empty.
+        let mut staged_assets = GameAssetState::default();
+        staged_assets.materials.insert(
+            0,
+            Material {
+                name: Some("discarded_mat".into()),
+                ..Default::default()
+            },
+        );
+        let staged = doc
+            .prepare_game_assets("req-discarded", staged_assets, &mut exec)
+            .unwrap();
+        assert_eq!(staged.game_assets().materials.len(), 1);
+        drop(staged);
+        assert!(doc.game_assets().is_empty());
+        assert_eq!(doc.revision(), rev_after_box);
+
+        // Build full 9-field GameAssetState and commit transactionally.
+        let next_rev = doc.revision() + 1;
+        let bones =
+            character_skin::preset_bones(&base_mesh, character_skin::RigPreset::Biped, None)
+                .unwrap();
+        let skin = character_skin::auto_bind(
+            &base_mesh,
+            next_rev,
+            bones,
+            &character_skin::AutoSkinOptions::default(),
+        )
+        .unwrap()
+        .definition;
+        let ragdoll = character_skin::fit_ragdoll_capsules(
+            &base_mesh,
+            &skin,
+            &character_skin::RagdollOptions::default(),
+        )
+        .unwrap();
+        let mut full = GameAssetState::default();
+        full.materials.insert(
+            0,
+            Material {
+                name: Some("steel".into()),
+                base_color: [0.6, 0.65, 0.7, 1.0],
+                metallic: 0.85,
+                roughness: 0.25,
+                ..Default::default()
+            },
+        );
+        full.material_names.insert("steel".into(), 0);
+        full.lods.push(DocumentLod {
+            level: 1,
+            target_triangles: 12,
+            actual_triangles: 12,
+            mesh: base_mesh.clone(),
+            max_distance_error: 0.0,
+            max_normal_error_deg: 0.0,
+            source_revision: next_rev,
+        });
+        full.colliders.push(DocumentCollider {
+            name: "UCX_box_0".into(),
+            kind: "box".into(),
+            mesh: base_mesh.clone(),
+            bounds: ([-0.5, -1.0, -0.9], [0.5, 1.0, 0.9]),
+            source_revision: next_rev,
+        });
+        full.embedded_textures.insert(
+            "albedo.png".into(),
+            vec![0x89, b'P', b'N', b'G', 1, 2, 3, 4],
+        );
+        full.high_poly_source = Some(base_mesh.clone());
+        full.character_skin = Some(skin);
+        full.character_ragdoll = Some(ragdoll);
+        full.character_sockets.push(PackSocket {
+            name: "hand_r_grip".into(),
+            bone_index: 0,
+            bone_name: "hips".into(),
+            local_translation: [0.1, 0.2, 0.3],
+            local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        });
+
+        doc.apply_game_assets("req-assets", full.clone(), &mut exec)
+            .unwrap();
+        assert_eq!(doc.game_assets(), &full);
+        assert_eq!(doc.content_revision(), next_rev);
+
+        // GEOMBIN1 v3 roundtrip preserves all 9 fields losslessly.
+        let (bin_v3, report) = doc.to_binary().unwrap();
+        assert_eq!(u32_le(&bin_v3[8..12]), VERSION);
+        assert_eq!(report.unique_meshes, 2); // empty + base_mesh deduplicated across lod/collider/high_poly
+        let reopened_bin = Document::from_binary(&bin_v3).unwrap();
+        assert_eq!(reopened_bin.game_assets(), &full);
+        assert_eq!(reopened_bin.content_revision(), next_rev);
+
+        // JSON checkpoint roundtrip preserves all 9 fields losslessly.
+        let json_str = doc.to_compact_json().unwrap();
+        let reopened_json = Document::from_json(&json_str).unwrap();
+        assert_eq!(reopened_json.game_assets(), &full);
+
+        // Undo atomically reverts all transactional sidecar fields while preserving high_poly_source
+        // for high-to-low baking workflows; redo restores them with content_revision intact.
+        doc.undo().unwrap();
+        let after_undo = doc.game_assets();
+        assert!(after_undo.materials.is_empty());
+        assert!(after_undo.material_names.is_empty());
+        assert!(after_undo.lods.is_empty());
+        assert!(after_undo.colliders.is_empty());
+        assert!(after_undo.embedded_textures.is_empty());
+        assert!(after_undo.character_skin.is_none());
+        assert!(after_undo.character_ragdoll.is_none());
+        assert!(after_undo.character_sockets.is_empty());
+        assert!(after_undo.high_poly_source.is_some());
+        assert_eq!(doc.content_revision(), rev_after_box);
+        doc.redo().unwrap();
+        assert_eq!(doc.game_assets(), &full);
+        assert_eq!(doc.content_revision(), next_rev);
+        doc.set_high_poly_source(None);
+        assert!(doc.game_assets().high_poly_source.is_none());
     }
 }

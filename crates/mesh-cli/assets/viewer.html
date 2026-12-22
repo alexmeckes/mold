@@ -219,7 +219,18 @@ layout(location = 7) in vec4 aWeights;
 layout(location = 8) in vec4 aColor;
 uniform mat4 mvp;
 uniform int uSkinEnabled;
-uniform mat4 uBoneMats[64];
+// WebGL 2 RGBA32F bone-matrix sampler2D (replaces the legacy 64-bone uBoneMats uniform array).
+uniform sampler2D uBoneTex;
+uniform int uBoneCount;
+mat4 fetchBoneMat(int idx) {
+    int b = clamp(idx, 0, max(uBoneCount - 1, 0));
+    return mat4(
+        texelFetch(uBoneTex, ivec2(0, b), 0),
+        texelFetch(uBoneTex, ivec2(1, b), 0),
+        texelFetch(uBoneTex, ivec2(2, b), 0),
+        texelFetch(uBoneTex, ivec2(3, b), 0)
+    );
+}
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vBaseColor;
@@ -231,11 +242,11 @@ void main() {
     vec3 pos = position;
     vec3 nrm = normal;
     if (uSkinEnabled != 0) {
-        ivec4 j = clamp(ivec4(aJoints + 0.5), ivec4(0), ivec4(63));
-        mat4 skinM = aWeights.x * uBoneMats[j.x]
-                   + aWeights.y * uBoneMats[j.y]
-                   + aWeights.z * uBoneMats[j.z]
-                   + aWeights.w * uBoneMats[j.w];
+        ivec4 j = ivec4(aJoints + 0.5);
+        mat4 skinM = aWeights.x * fetchBoneMat(j.x)
+                   + aWeights.y * fetchBoneMat(j.y)
+                   + aWeights.z * fetchBoneMat(j.z)
+                   + aWeights.w * fetchBoneMat(j.w);
         pos = (skinM * vec4(position, 1.0)).xyz;
         vec3 sn = mat3(skinM) * normal;
         float snLen = length(sn);
@@ -428,9 +439,8 @@ const uniforms = Object.fromEntries([
     'normalTexture', 'aoTexture', 'textured', 'hasMrTex', 'hasNormalTex',
     'hasAoTex', 'uHasVertexColors', 'channelMode', 'uvMode',
     'clipEnabled', 'clipNormal', 'clipOffset',
-    'uSkinEnabled',
+    'uSkinEnabled', 'uBoneTex', 'uBoneCount',
 ].map(name => [name, gl.getUniformLocation(program, name)]));
-uniforms.uBoneMats = gl.getUniformLocation(program, 'uBoneMats') || gl.getUniformLocation(program, 'uBoneMats[0]');
 
 function buffer(data, name, size = 3, usage = gl.STATIC_DRAW) {
     const handle = gl.createBuffer();
@@ -470,9 +480,18 @@ let ragdollVertexCount = 0, socketsLineVertexCount = 0, socketsPointCount = 0;
 let bonesVisible = false, hadBones = false;
 let ragdollVisible = false, socketsVisible = false;
 let animPlaying = false, animClipName = null, animTime = 0, animRafId = null, animLastTimestamp = null;
-const MAX_SKIN_BONES = 64;
+const MAX_SKIN_BONES = 1024;
 const boneMatsData = new Float32Array(MAX_SKIN_BONES * 16);
 const lerpedSkinMats = Array.from({ length: MAX_SKIN_BONES }, () => new Float32Array(16));
+let activeBoneCount = 1;
+let boneTexDirty = true;
+const boneTexture = gl.createTexture();
+gl.activeTexture(gl.TEXTURE5);
+gl.bindTexture(gl.TEXTURE_2D, boneTexture);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 function resetBoneMatsIdentity() {
     boneMatsData.fill(0);
     for (let i = 0; i < MAX_SKIN_BONES; i++) {
@@ -482,8 +501,25 @@ function resetBoneMatsIdentity() {
         boneMatsData[o + 10] = 1;
         boneMatsData[o + 15] = 1;
     }
+    activeBoneCount = 1;
+    boneTexDirty = true;
 }
 resetBoneMatsIdentity();
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, MAX_SKIN_BONES, 0, gl.RGBA, gl.FLOAT, boneMatsData);
+boneTexDirty = false;
+function bindBoneTexture(texUniform, countUniform) {
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, boneTexture);
+    if (boneTexDirty) {
+        const rows = Math.max(1, Math.min(MAX_SKIN_BONES, activeBoneCount));
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, rows, gl.RGBA, gl.FLOAT, boneMatsData.subarray(0, rows * 16));
+        boneTexDirty = false;
+    }
+    if (texUniform) gl.uniform1i(texUniform, 5);
+    if (countUniform) gl.uniform1i(countUniform, Math.max(1, Math.min(MAX_SKIN_BONES, activeBoneCount)));
+}
+const loadedTextureBytes = new Map();
+let avgSurfaceLuma = 0.65;
 let hasSkinData = false, hadSkinData = false;
 let skinDeformEnabled = true, skinDeformActive = false, poseBoneMatsActive = false;
 let triPosBuf = null, triNormBuf = null, triColorBuf = null, wirePosBuf = null;
@@ -854,16 +890,27 @@ layout(location = 6) in vec4 aJoints;
 layout(location = 7) in vec4 aWeights;
 uniform mat4 lightMatrix;
 uniform int uSkinEnabled;
-uniform mat4 uBoneMats[64];
+// WebGL 2 RGBA32F bone-matrix sampler2D (replaces the legacy 64-bone uBoneMats uniform array).
+uniform sampler2D uBoneTex;
+uniform int uBoneCount;
+mat4 fetchBoneMat(int idx) {
+    int b = clamp(idx, 0, max(uBoneCount - 1, 0));
+    return mat4(
+        texelFetch(uBoneTex, ivec2(0, b), 0),
+        texelFetch(uBoneTex, ivec2(1, b), 0),
+        texelFetch(uBoneTex, ivec2(2, b), 0),
+        texelFetch(uBoneTex, ivec2(3, b), 0)
+    );
+}
 out vec3 vPosition;
 void main() {
     vec3 pos = position;
     if (uSkinEnabled != 0) {
-        ivec4 j = clamp(ivec4(aJoints + 0.5), ivec4(0), ivec4(63));
-        mat4 skinM = aWeights.x * uBoneMats[j.x]
-                   + aWeights.y * uBoneMats[j.y]
-                   + aWeights.z * uBoneMats[j.z]
-                   + aWeights.w * uBoneMats[j.w];
+        ivec4 j = ivec4(aJoints + 0.5);
+        mat4 skinM = aWeights.x * fetchBoneMat(j.x)
+                   + aWeights.y * fetchBoneMat(j.y)
+                   + aWeights.z * fetchBoneMat(j.z)
+                   + aWeights.w * fetchBoneMat(j.w);
         pos = (skinM * vec4(position, 1.0)).xyz;
     }
     vPosition = pos;
@@ -880,9 +927,8 @@ void main() {
 }`));
 gl.linkProgram(shadowProgram);
 const shadowsReady = shadowAvailable && gl.getProgramParameter(shadowProgram, gl.LINK_STATUS);
-const shadowUniforms = Object.fromEntries(['lightMatrix', 'clipEnabled', 'clipNormal', 'clipOffset', 'uSkinEnabled']
+const shadowUniforms = Object.fromEntries(['lightMatrix', 'clipEnabled', 'clipNormal', 'clipOffset', 'uSkinEnabled', 'uBoneTex', 'uBoneCount']
     .map(name => [name, gl.getUniformLocation(shadowProgram, name)]));
-shadowUniforms.uBoneMats = gl.getUniformLocation(shadowProgram, 'uBoneMats') || gl.getUniformLocation(shadowProgram, 'uBoneMats[0]');
 let cachedLight = null, lightMatrix = new Float32Array(16);
 
 function updateShadow(eye, right, up) {
@@ -913,8 +959,8 @@ function updateShadow(eye, right, up) {
     gl.uniform1f(shadowUniforms.clipOffset, clip.offset);
     const useShadowSkin = activeLodLevel === 0 && skinDeformActive;
     gl.uniform1i(shadowUniforms.uSkinEnabled, useShadowSkin ? 1 : 0);
-    if (useShadowSkin && shadowUniforms.uBoneMats) {
-        gl.uniformMatrix4fv(shadowUniforms.uBoneMats, false, boneMatsData);
+    if (useShadowSkin) {
+        bindBoneTexture(shadowUniforms.uBoneTex, shadowUniforms.uBoneCount);
     }
     const drawVAO = activeLodLevel > 0 ? lodVAO : triVAO;
     const drawCount = activeLodLevel > 0 ? lodVertexCount : vertexCount;
@@ -1000,9 +1046,7 @@ function draw() {
     gl.uniform1i(uniforms.clipEnabled, clip.enabled ? 1 : 0);
     gl.uniform3fv(uniforms.clipNormal, clip.normal);
     gl.uniform1f(uniforms.clipOffset, clip.offset);
-    if (uniforms.uBoneMats) {
-        gl.uniformMatrix4fv(uniforms.uBoneMats, false, boneMatsData);
-    }
+    bindBoneTexture(uniforms.uBoneTex, uniforms.uBoneCount);
 
     if (activeLodLevel > 0) {
         if (lodVertexCount > 0) {
@@ -1078,10 +1122,22 @@ function draw() {
         if (wCount > 0) {
             gl.uniform1i(uniforms.uSkinEnabled, activeLodLevel === 0 && skinDeformActive ? 1 : 0);
             gl.uniform1i(uniforms.lines, 1);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
             gl.bindVertexArray(wVAO);
-            // All logical edges use the same unlit color.
-            gl.vertexAttrib3f(wireColorLocation, .12, .12, .12);
+            // Contrast-aware logical wireframe: crisp light-accent on dark metallic/stone PBR materials,
+            // charcoal-slate on bright clay/pastel surfaces.
+            const darkSurface = mode === 'normals' || lightingPreset === 'dramatic' || avgSurfaceLuma < 0.36;
+            if (darkSurface) {
+                gl.uniform1f(uniforms.uLineAlpha, 0.58);
+                gl.vertexAttrib3f(wireColorLocation, 0.78, 0.88, 0.98);
+            } else {
+                gl.uniform1f(uniforms.uLineAlpha, 0.62);
+                gl.vertexAttrib3f(wireColorLocation, 0.10, 0.12, 0.16);
+            }
             gl.drawArrays(gl.LINES, 0, wCount);
+            gl.uniform1f(uniforms.uLineAlpha, 1.0);
+            gl.disable(gl.BLEND);
         }
     }
 
@@ -1742,6 +1798,8 @@ function uploadSkinMatrices(worldMatrices, enableMeshSkin = true) {
         boneMatsData[o + 14] = (m[2] * ox + m[6] * oy + m[10] * oz + m[14] - oz) * invR;
         boneMatsData[o + 15] = 1;
     }
+    activeBoneCount = Math.max(1, count);
+    boneTexDirty = true;
     poseBoneMatsActive = true;
     skinDeformActive = Boolean(enableMeshSkin);
 }
@@ -2096,14 +2154,41 @@ function setAnimTime(t) {
     draw();
 }
 
+function formatByteBudget(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+function estimateGpuVramBytes() {
+    // Active mesh VBOs: pos(12) + norm(12) + col(12) + mat(12) + emissive(12) + uv(8) = 68 B/v,
+    // plus optional skin joints/weights (32 B/v) and COLOR_0 (16 B/v).
+    const perVertBytes = 68 + (hasSkinData ? 32 : 0) + (hasVertexColors ? 16 : 0);
+    let geomBytes = vertexCount * perVertBytes + edgeVertexCount * (12 + (hasSkinData ? 32 : 0));
+    geomBytes += lodVertexCount * 68 + lodEdgeVertexCount * 12 + colliderVertexCount * 12;
+    let texBytes = 0;
+    for (const b of loadedTextureBytes.values()) texBytes += b;
+    // Include mipmap pyramid overhead (~1.33x) for decoded GPU textures.
+    return geomBytes + Math.round(texBytes * 1.33);
+}
+
 function renderStats() {
     const statsEl = document.getElementById('stats');
     statsEl.replaceChildren();
+    const activeTris = activeLodLevel > 0
+        ? (activeLodData?.actual_triangles ?? (activeLodData?.triangles?.length || 0))
+        : triangles.length;
+    const drawCalls = activeLodLevel > 0
+        ? (lodVertexCount > 0 ? 1 : 0)
+        : (textureRuns.length > 0 ? textureRuns.length : (vertexCount > 0 ? 1 : 0));
+    const vramBytes = estimateGpuVramBytes();
     const entries = [
         ['Vertices', positions.length],
         ['Logical faces', (snapshot.faces || []).length],
-        ['Triangles', triangles.length],
+        ['Triangles', activeLodLevel > 0 ? `${activeTris} (LOD${activeLodLevel})` : triangles.length],
         ['Edges', snapshot.edge_count ?? 0],
+        ['Draw calls', drawCalls],
+        ['Est. GPU VRAM', formatByteBudget(vramBytes)],
     ];
     if (Array.isArray(snapshot.bounds?.size) && snapshot.bounds.size.length === 3
         && snapshot.bounds.size.every(Number.isFinite)) {
@@ -3075,6 +3160,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
 
     for (const texture of loadedTextures.values()) gl.deleteTexture(texture);
     loadedTextures.clear();
+    loadedTextureBytes.clear();
     const textureSources = new Map();
     const linearTextureKeys = new Set();
     if (snapshot.viewer?.textures && typeof snapshot.viewer.textures === 'object') {
@@ -3088,8 +3174,11 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     defaultNormalKey = null;
     defaultAoKey = null;
     for (const tex of embeddedTextures) {
-        if (typeof tex?.uri === 'string' && typeof tex?.data_url === 'string') {
-            textureSources.set(tex.uri, tex.data_url);
+        const src = (typeof tex?.url === 'string' && tex.url.length > 0)
+            ? tex.url
+            : (typeof tex?.data_url === 'string' ? tex.data_url : null);
+        if (typeof tex?.uri === 'string' && src !== null) {
+            textureSources.set(tex.uri, src);
             if (tex.kind === 'albedo') {
                 if (defaultAlbedoKey === null) defaultAlbedoKey = tex.uri;
             } else if (tex.kind === 'metallic_roughness') {
@@ -3108,6 +3197,22 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     }
     materialByFace = new Map((snapshot.faces || []).map(face => [face.id, face.material]));
     const matPropsObj = snapshot.viewer?.material_properties || {};
+    {
+        const matVals = Object.values(matPropsObj);
+        if (matVals.length > 0) {
+            let lumaSum = 0, lumaCnt = 0;
+            for (const m of matVals) {
+                const c = m?.base_color;
+                if (Array.isArray(c) && c.length >= 3) {
+                    lumaSum += 0.2126 * Number(c[0]) + 0.7152 * Number(c[1]) + 0.0722 * Number(c[2]);
+                    lumaCnt++;
+                }
+            }
+            avgSurfaceLuma = lumaCnt > 0 ? (lumaSum / lumaCnt) : 0.65;
+        } else {
+            avgSurfaceLuma = 0.65;
+        }
+    }
     for (const m of Object.values(matPropsObj)) {
         if (typeof m?.metallic_roughness_texture === 'string') linearTextureKeys.add(m.metallic_roughness_texture);
         if (typeof m?.normal_texture === 'string') linearTextureKeys.add(m.normal_texture);
@@ -3156,10 +3261,12 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
             : (defaultAlbedoKey ? 'Mesh has no corner UVs to sample albedo texture' : 'No albedo texture available');
     }
     refreshTextureRuns();
-    // Only referenced embedded PNGs are decoded. External URLs never trigger requests.
+    // Only referenced embedded PNGs or local content-addressed /tex/{hash}.png assets are decoded.
     if (hasUVs) for (const key of allTextureKeys) {
         const source = textureSources.get(key);
-        if (typeof source !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(source)) continue;
+        const isSafeDataUri = typeof source === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(source);
+        const isSafeLocalTex = typeof source === 'string' && /^\/tex\/[0-9a-f]{16}\.png$/.test(source);
+        if (!isSafeDataUri && !isSafeLocalTex) continue;
         const internalFormat = linearTextureKeys.has(key) ? gl.RGBA8 : gl.SRGB8_ALPHA8;
         const image = new Image();
         image.onload = () => {
@@ -3176,7 +3283,9 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
                 gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, gl.RGBA, gl.UNSIGNED_BYTE, image);
                 configureTexture(texture);
                 loadedTextures.set(key, texture);
+                loadedTextureBytes.set(key, image.width * image.height * 4);
                 refreshTextureRuns();
+                renderStats();
                 colorize();
                 draw();
             } catch (_) { gl.deleteTexture(texture); }
@@ -3571,7 +3680,7 @@ if (window.__MESH_LIVE_MODE__) {
     async function loadHistoricalSeq(seq) {
         const reqId = ++scrubRequestId;
         try {
-            const resp = await fetch(`/snapshot/${encodeURIComponent(seq)}.json`, { cache: 'no-store' });
+            const resp = await fetch(`/snapshot/${encodeURIComponent(seq)}.json?tex=url`, { cache: 'no-store' });
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
             if (reqId !== scrubRequestId || liveLocked) return;
@@ -3596,7 +3705,7 @@ if (window.__MESH_LIVE_MODE__) {
         try {
             do {
                 pendingReload = false;
-                const resp = await fetch('/snapshot.json', { cache: 'no-store' });
+                const resp = await fetch('/snapshot.json?tex=url', { cache: 'no-store' });
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const data = await resp.json();
                 if (!liveLocked) return;

@@ -267,7 +267,7 @@ Runtime `describe_command` supplies the exact job and conflict schemas.
 
 ## Recorded original-panel result
 
-The [retained evidence](../artifacts/precise-modeling-boundary/README.md) records
+The retained evidence (`artifacts/precise-modeling-boundary/README.md`, archived) records
 exact reference/Apple M5 Pro Metal agreement for the original 1,023-face cage and
 its 4,092- and 16,368-face subdivisions. All 45 mouth positions and 208 canonical
 coarse targets remain unchanged in construction. Both subdivision levels cover
@@ -278,7 +278,7 @@ fidelity or a production closed-solid workflow.
 
 ## Precise finishing result
 
-The [finishing evidence](../artifacts/precise-junction-finishing/README.md) separates
+The finishing evidence (`artifacts/precise-junction-finishing/README.md`, archived) separates
 bounded operation support from the unresolved surface gates. The independent Y
 finishing workflow passes preview, replay, history and native continuation on CPU
 and actual Metal, with exact mesh agreement. Its unchanged 1,156-sample fidelity

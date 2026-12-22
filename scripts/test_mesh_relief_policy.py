@@ -6,10 +6,10 @@ import sys
 import tempfile
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'sdk/python'))
-from mesh_dimension_policy import dimension_policy_from_spec, retained_dimension_policy
-from mesh_drawing import compile_drawing
-from mesh_panel_check import check_panels
-from mesh_relief_policy import separable_height_grid_policy
+from mold._legacy.mesh_dimension_policy import dimension_policy_from_spec, retained_dimension_policy
+from mold._legacy.mesh_drawing import compile_drawing
+from mold._legacy.mesh_panel_check import check_panels
+from mold._legacy.mesh_relief_policy import separable_height_grid_policy
 
 
 def example():
@@ -96,14 +96,14 @@ class ReliefPolicyTests(unittest.TestCase):
         self.assertFalse(audit(panels['vertices'],triangles)['ok'])
 
     def test_native_build_named_edit_and_target_retention(self):
-        from mesh_drawing import build_drawing
+        from mold._legacy.mesh_drawing import build_drawing
         from mesh import revise
         root=Path(__file__).resolve().parents[1]
         binary=root/'target/release/mesh-cli'
         if not binary.is_file():
             self.skipTest('existing release CLI required')
         # A stale release binary cannot exercise this newly added action.
-        from mesh_kernel import Client
+        from mold._legacy.mesh_kernel import Client
         with Client(binary, reference=True) as client:
             capabilities=client.call({'command':'capabilities'})
         if 'separable_height_grid' not in capabilities.get('modeling_primitives', {}):

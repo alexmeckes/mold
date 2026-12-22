@@ -54,7 +54,7 @@ is not a guarantee that an entire curved mounting footprint conforms. See the
 
 ## Robot forearm acceptance
 
-The [reproducible workflow](../artifacts/finished-asset-editing/README.md) combines
+The reproducible workflow (`artifacts/finished-asset-editing/README.md`, archived) combines
 a twisted cover, reprofiled support cuts and slide, a recessed access panel,
 profiled shell rims, concave rounded cuff openings and six reprojected fasteners.
 A cuff is reused as two assembly instances. Authoring meshes are separate;

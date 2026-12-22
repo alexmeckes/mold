@@ -29,6 +29,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const SSE_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(15);
 const ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(20);
 const MAX_HISTORY_ENTRIES: usize = 64;
+const MAX_HISTORY_BYTES: usize = 64 * 1024 * 1024;
+const DATA_PNG_PREFIX: &str = "data:image/png;base64,";
 const DEFAULT_PACK_MANIFEST: &str = r#"{"pack_mode":false,"title":"","assets":[],"scenes":[]}"#;
 
 const PACK_BAR_CSS: &str = concat!(
@@ -108,7 +110,7 @@ const PACK_BOOT_SCRIPT: &str = r#"<script>
         packSelect.value = String(numeric);
         updatePackHeader(numeric);
         try {
-            const resp = await fetch(`/pack/asset/${numeric}.json`, { cache: 'no-store' });
+            const resp = await fetch(`/pack/asset/${numeric}.json?tex=url`, { cache: 'no-store' });
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
             if (seq !== loadSeq) return;
@@ -201,6 +203,7 @@ struct RevisionRecord {
     skin_clip_count: usize,
     embedded_texture_count: usize,
     snapshot_json: String,
+    texture_hashes: Vec<String>,
 }
 
 pub(crate) struct SnapshotMeta {
@@ -237,11 +240,174 @@ struct LiveState {
     skin_bone_count: usize,
     skin_clip_count: usize,
     embedded_texture_count: usize,
-    snapshot_json: String,
     history: VecDeque<RevisionRecord>,
+    /// Content-addressed FNV-1a64 raw PNG texture store shared across revisions (`/tex/{hash}.png`).
+    textures: BTreeMap<String, Vec<u8>>,
     pack_mode: bool,
     pack_manifest_json: String,
     pack_assets: Vec<String>,
+    pack_texture_hashes: BTreeSet<String>,
+    max_history_entries: usize,
+    max_history_bytes: usize,
+}
+
+fn fnv1a64_hex(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
+fn is_valid_tex_hash(hash: &str) -> bool {
+    hash.len() == 16
+        && hash
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn query_wants_tex_urls(raw_target: &str) -> bool {
+    let Some((_, query)) = raw_target.split_once('?') else {
+        return false;
+    };
+    query.split('&').any(|pair| pair == "tex=url")
+}
+
+fn rehydrate_snapshot_textures(compact_json: &str, textures: &BTreeMap<String, Vec<u8>>) -> String {
+    if !compact_json.contains("\"/tex/") {
+        return compact_json.to_owned();
+    }
+    let Ok(mut val) = serde_json::from_str::<Value>(compact_json) else {
+        return compact_json.to_owned();
+    };
+    let mut changed = false;
+    if let Some(arr) = val
+        .get_mut("embedded_textures")
+        .and_then(Value::as_array_mut)
+    {
+        for entry in arr {
+            let Some(obj) = entry.as_object_mut() else {
+                continue;
+            };
+            if obj.contains_key("data_url") {
+                continue;
+            }
+            let Some(hash) = obj.get("hash").and_then(Value::as_str).map(str::to_owned) else {
+                continue;
+            };
+            if let Some(png_bytes) = textures.get(&hash) {
+                let encoded = BASE64_STANDARD.encode(png_bytes);
+                obj.insert(
+                    "data_url".to_owned(),
+                    Value::String(format!("{DATA_PNG_PREFIX}{encoded}")),
+                );
+                changed = true;
+            }
+        }
+    }
+    if changed {
+        serde_json::to_string(&val).unwrap_or_else(|_| compact_json.to_owned())
+    } else {
+        compact_json.to_owned()
+    }
+}
+
+impl LiveState {
+    fn latest_snapshot_json(&self) -> &str {
+        self.history
+            .back()
+            .map(|rec| rec.snapshot_json.as_str())
+            .unwrap_or("")
+    }
+
+    fn history_json_bytes(&self) -> usize {
+        self.history.iter().map(|rec| rec.snapshot_json.len()).sum()
+    }
+
+    fn texture_store_bytes(&self) -> usize {
+        self.textures.values().map(Vec::len).sum()
+    }
+
+    fn retained_history_bytes(&self) -> usize {
+        self.history_json_bytes() + self.texture_store_bytes()
+    }
+
+    fn intern_snapshot_textures(&mut self, raw_json: String) -> (String, Vec<String>) {
+        if !raw_json.contains(DATA_PNG_PREFIX) {
+            return (raw_json, Vec::new());
+        }
+        let Ok(mut val) = serde_json::from_str::<Value>(&raw_json) else {
+            return (raw_json, Vec::new());
+        };
+        let mut hashes = Vec::new();
+        let mut changed = false;
+        if let Some(arr) = val
+            .get_mut("embedded_textures")
+            .and_then(Value::as_array_mut)
+        {
+            for entry in arr {
+                let Some(obj) = entry.as_object_mut() else {
+                    continue;
+                };
+                let Some(encoded) = obj
+                    .get("data_url")
+                    .and_then(Value::as_str)
+                    .and_then(|s| s.strip_prefix(DATA_PNG_PREFIX))
+                    .map(str::to_owned)
+                else {
+                    continue;
+                };
+                let Ok(png_bytes) = BASE64_STANDARD.decode(&encoded) else {
+                    continue;
+                };
+                let hash = fnv1a64_hex(&png_bytes);
+                self.textures.entry(hash.clone()).or_insert(png_bytes);
+                obj.remove("data_url");
+                obj.insert("hash".to_owned(), Value::String(hash.clone()));
+                obj.insert("url".to_owned(), Value::String(format!("/tex/{hash}.png")));
+                hashes.push(hash);
+                changed = true;
+            }
+        }
+        if !changed {
+            return (raw_json, Vec::new());
+        }
+        let compact = serde_json::to_string(&val).unwrap_or(raw_json);
+        (compact, hashes)
+    }
+
+    fn gc_unreferenced_textures(&mut self) {
+        if self.textures.is_empty() {
+            return;
+        }
+        let mut referenced: BTreeSet<&str> = self
+            .pack_texture_hashes
+            .iter()
+            .map(String::as_str)
+            .collect();
+        for rec in &self.history {
+            for hash in &rec.texture_hashes {
+                referenced.insert(hash.as_str());
+            }
+        }
+        self.textures.retain(|k, _| referenced.contains(k.as_str()));
+    }
+
+    fn evict_history_over_budget(&mut self) {
+        let mut evicted_any = false;
+        while self.history.len() > 1
+            && (self.history.len() > self.max_history_entries
+                || self.retained_history_bytes() > self.max_history_bytes)
+        {
+            self.history.pop_front();
+            evicted_any = true;
+            self.gc_unreferenced_textures();
+        }
+        if evicted_any {
+            self.gc_unreferenced_textures();
+        }
+    }
 }
 
 pub struct LiveServer {
@@ -527,7 +693,7 @@ fn build_lods(session: &crate::Session) -> Result<Vec<Value>> {
     if session.session_mode() != "ordinary" {
         return Ok(Vec::new());
     }
-    let cur_rev = session.document.revision();
+    let cur_rev = session.active_content_revision();
     let mut lods = Vec::new();
     for lod in session
         .lods
@@ -562,7 +728,7 @@ fn build_colliders(session: &crate::Session) -> Vec<Value> {
     if session.session_mode() != "ordinary" {
         return Vec::new();
     }
-    let cur_rev = session.document.revision();
+    let cur_rev = session.active_content_revision();
     let mut colliders = Vec::new();
     for col in session
         .colliders
@@ -1003,7 +1169,7 @@ fn build_embedded_textures(embedded_textures: &BTreeMap<String, Vec<u8>>) -> Vec
 
 pub(crate) fn session_asset_counts(session: &crate::Session) -> SessionAssetCounts {
     let is_ordinary = session.session_mode() == "ordinary";
-    let cur_rev = session.document.revision();
+    let cur_rev = session.active_content_revision();
     let lod_count = if is_ordinary {
         session
             .lods
@@ -1120,7 +1286,8 @@ impl LiveServer {
             skin_bone_count: 0,
             skin_clip_count: 0,
             embedded_texture_count: 0,
-            snapshot_json: init_snapshot.clone(),
+            snapshot_json: init_snapshot,
+            texture_hashes: Vec::new(),
         });
         let state = Arc::new((
             Mutex::new(LiveState {
@@ -1135,11 +1302,14 @@ impl LiveServer {
                 skin_bone_count: 0,
                 skin_clip_count: 0,
                 embedded_texture_count: 0,
-                snapshot_json: init_snapshot,
                 history,
+                textures: BTreeMap::new(),
                 pack_mode: false,
                 pack_manifest_json: DEFAULT_PACK_MANIFEST.to_owned(),
                 pack_assets: Vec::new(),
+                pack_texture_hashes: BTreeSet::new(),
+                max_history_entries: MAX_HISTORY_ENTRIES,
+                max_history_bytes: MAX_HISTORY_BYTES,
             }),
             Condvar::new(),
         ));
@@ -1175,12 +1345,41 @@ impl LiveServer {
             .set_nonblocking(true)
             .map_err(|e| format!("failed to configure nonblocking listener: {e}"))?;
 
-        let init_snapshot = asset_snapshots
+        let mut live_state = LiveState {
+            seq: 0,
+            revision: 0,
+            document_id: title.clone(),
+            vertices: 0,
+            faces: 0,
+            lod_count: 0,
+            collider_count: 0,
+            material_count: 0,
+            skin_bone_count: 0,
+            skin_clip_count: 0,
+            embedded_texture_count: 0,
+            history: VecDeque::with_capacity(1),
+            textures: BTreeMap::new(),
+            pack_mode: true,
+            pack_manifest_json: manifest_json,
+            pack_assets: Vec::with_capacity(asset_snapshots.len()),
+            pack_texture_hashes: BTreeSet::new(),
+            max_history_entries: MAX_HISTORY_ENTRIES,
+            max_history_bytes: MAX_HISTORY_BYTES,
+        };
+        for snap in asset_snapshots {
+            let (compact, hashes) = live_state.intern_snapshot_textures(snap);
+            for h in hashes {
+                live_state.pack_texture_hashes.insert(h);
+            }
+            live_state.pack_assets.push(compact);
+        }
+        let init_snapshot = live_state
+            .pack_assets
             .first()
             .cloned()
             .unwrap_or_else(|| empty_snapshot_json(&title, 0, "mold-preview"));
-        let mut history = VecDeque::with_capacity(1);
-        history.push_back(RevisionRecord {
+        let init_hashes: Vec<String> = live_state.pack_texture_hashes.iter().cloned().collect();
+        live_state.history.push_back(RevisionRecord {
             seq: 0,
             revision: 0,
             vertices: 0,
@@ -1191,29 +1390,10 @@ impl LiveServer {
             skin_bone_count: 0,
             skin_clip_count: 0,
             embedded_texture_count: 0,
-            snapshot_json: init_snapshot.clone(),
+            snapshot_json: init_snapshot,
+            texture_hashes: init_hashes,
         });
-        let state = Arc::new((
-            Mutex::new(LiveState {
-                seq: 0,
-                revision: 0,
-                document_id: title,
-                vertices: 0,
-                faces: 0,
-                lod_count: 0,
-                collider_count: 0,
-                material_count: 0,
-                skin_bone_count: 0,
-                skin_clip_count: 0,
-                embedded_texture_count: 0,
-                snapshot_json: init_snapshot,
-                history,
-                pack_mode: true,
-                pack_manifest_json: manifest_json,
-                pack_assets: asset_snapshots,
-            }),
-            Condvar::new(),
-        ));
+        let state = Arc::new((Mutex::new(live_state), Condvar::new()));
         let shutdown = Arc::new(AtomicBool::new(false));
 
         let accept_state = Arc::clone(&state);
@@ -1261,8 +1441,9 @@ impl LiveServer {
         guard.skin_bone_count = meta.skin_bone_count;
         guard.skin_clip_count = meta.skin_clip_count;
         guard.embedded_texture_count = meta.embedded_texture_count;
-        guard.snapshot_json = snapshot_json.clone();
         guard.history.clear();
+        guard.textures.clear();
+        let (compact_json, texture_hashes) = guard.intern_snapshot_textures(snapshot_json);
         guard.history.push_back(RevisionRecord {
             seq: 0,
             revision: meta.revision,
@@ -1274,7 +1455,8 @@ impl LiveServer {
             skin_bone_count: meta.skin_bone_count,
             skin_clip_count: meta.skin_clip_count,
             embedded_texture_count: meta.embedded_texture_count,
-            snapshot_json,
+            snapshot_json: compact_json,
+            texture_hashes,
         });
     }
 
@@ -1294,7 +1476,7 @@ impl LiveServer {
             guard.skin_bone_count = meta.skin_bone_count;
             guard.skin_clip_count = meta.skin_clip_count;
             guard.embedded_texture_count = meta.embedded_texture_count;
-            guard.snapshot_json = snapshot_json.clone();
+            let (compact_json, texture_hashes) = guard.intern_snapshot_textures(snapshot_json);
             guard.history.push_back(RevisionRecord {
                 seq,
                 revision: meta.revision,
@@ -1306,11 +1488,10 @@ impl LiveServer {
                 skin_bone_count: meta.skin_bone_count,
                 skin_clip_count: meta.skin_clip_count,
                 embedded_texture_count: meta.embedded_texture_count,
-                snapshot_json,
+                snapshot_json: compact_json,
+                texture_hashes,
             });
-            while guard.history.len() > MAX_HISTORY_ENTRIES {
-                guard.history.pop_front();
-            }
+            guard.evict_history_over_budget();
         }
         cvar.notify_all();
     }
@@ -1453,19 +1634,29 @@ fn format_revisions_json(state: &LiveState) -> String {
     serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_owned())
 }
 
+fn write_http_response_with_cache(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    cache_control: &str,
+    body: &[u8],
+) -> io::Result<()> {
+    let header = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: {cache_control}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(header.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()
+}
+
 fn write_http_response(
     stream: &mut TcpStream,
     status: &str,
     content_type: &str,
     body: &[u8],
 ) -> io::Result<()> {
-    let header = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    stream.write_all(header.as_bytes())?;
-    stream.write_all(body)?;
-    stream.flush()
+    write_http_response_with_cache(stream, status, content_type, "no-store", body)
 }
 
 fn serve_sse(
@@ -1574,12 +1765,13 @@ fn handle_connection(
     }
 
     let path = raw_target.split('?').next().unwrap_or(raw_target);
+    let wants_tex_urls = query_wants_tex_urls(raw_target);
     match path {
         "/" | "/index.html" => {
             let (snapshot_json, pack_mode) = {
                 let (lock, _) = &*state;
                 let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-                (guard.snapshot_json.clone(), guard.pack_mode)
+                (guard.latest_snapshot_json().to_owned(), guard.pack_mode)
             };
             let html = render_live_html(&snapshot_json, pack_mode);
             let _ = write_http_response(
@@ -1593,7 +1785,12 @@ fn handle_connection(
             let snapshot_json = {
                 let (lock, _) = &*state;
                 let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-                guard.snapshot_json.clone()
+                let compact = guard.latest_snapshot_json();
+                if wants_tex_urls {
+                    compact.to_owned()
+                } else {
+                    rehydrate_snapshot_textures(compact, &guard.textures)
+                }
             };
             let _ = write_http_response(
                 &mut stream,
@@ -1632,6 +1829,27 @@ fn handle_connection(
             serve_sse(&mut stream, &state, &shutdown);
         }
         _ => {
+            if let Some(hash) = path
+                .strip_prefix("/tex/")
+                .and_then(|rest| rest.strip_suffix(".png"))
+                && is_valid_tex_hash(hash)
+            {
+                let blob = {
+                    let (lock, _) = &*state;
+                    let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    guard.textures.get(hash).cloned()
+                };
+                if let Some(png_bytes) = blob {
+                    let _ = write_http_response_with_cache(
+                        &mut stream,
+                        "200 OK",
+                        "image/png",
+                        "public, max-age=31536000, immutable",
+                        &png_bytes,
+                    );
+                    return;
+                }
+            }
             if let Some(idx_str) = path
                 .strip_prefix("/pack/asset/")
                 .and_then(|rest| rest.strip_suffix(".json"))
@@ -1642,7 +1860,13 @@ fn handle_connection(
                 let found = {
                     let (lock, _) = &*state;
                     let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-                    guard.pack_assets.get(idx).cloned()
+                    guard.pack_assets.get(idx).map(|compact| {
+                        if wants_tex_urls {
+                            compact.clone()
+                        } else {
+                            rehydrate_snapshot_textures(compact, &guard.textures)
+                        }
+                    })
                 };
                 if let Some(snapshot_json) = found {
                     let _ = write_http_response(
@@ -1664,11 +1888,13 @@ fn handle_connection(
                 let found = {
                     let (lock, _) = &*state;
                     let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-                    guard
-                        .history
-                        .iter()
-                        .find(|rec| rec.seq == seq)
-                        .map(|rec| rec.snapshot_json.clone())
+                    guard.history.iter().find(|rec| rec.seq == seq).map(|rec| {
+                        if wants_tex_urls {
+                            rec.snapshot_json.clone()
+                        } else {
+                            rehydrate_snapshot_textures(&rec.snapshot_json, &guard.textures)
+                        }
+                    })
                 };
                 if let Some(snapshot_json) = found {
                     let _ = write_http_response(
@@ -2309,5 +2535,234 @@ mod tests {
         assert!(html.contains(r#"id="pack-bar""#));
         assert!(html.contains(r#"id="pack-asset-select""#));
         assert!(html.contains("/pack/asset/"));
+    }
+
+    fn http_get_raw(port: u16, path: &str) -> (String, Vec<u8>) {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect live server");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .expect("timeout");
+        let req =
+            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+        stream.write_all(req.as_bytes()).expect("write request");
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw).expect("read response");
+        let split = raw
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+            .expect("HTTP header separator");
+        let headers = String::from_utf8_lossy(&raw[..split]).into_owned();
+        let body = raw[split + 4..].to_vec();
+        (headers, body)
+    }
+
+    #[test]
+    fn content_addressed_tex_store_deduplicates_across_revisions_and_serves_immutable_png() {
+        let server = LiveServer::start(0).expect("start live server");
+        let port = server.port();
+
+        // Synthetic 32 KiB PNG payload shared across 12 published revisions.
+        let mut png_blob = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        for i in 0..32_760u32 {
+            png_blob.push((i.wrapping_mul(31) & 0xff) as u8);
+        }
+        let expected_hash = fnv1a64_hex(&png_blob);
+        let expected_url = format!("/tex/{expected_hash}.png");
+        let mut tex_map = BTreeMap::new();
+        tex_map.insert("hero_albedo.png".to_owned(), png_blob.clone());
+        let embedded = build_embedded_textures(&tex_map);
+
+        for rev in 1..=12u64 {
+            let snap = serde_json::to_string(&json!({
+                "document": "tex-dedup-doc",
+                "revision": rev.to_string(),
+                "backend": "reference",
+                "positions": [],
+                "triangles": [],
+                "embedded_textures": embedded,
+            }))
+            .unwrap();
+            server.publish(
+                snap,
+                SnapshotMeta {
+                    document_id: "tex-dedup-doc".into(),
+                    revision: rev,
+                    vertices: 0,
+                    faces: 0,
+                    lod_count: 0,
+                    collider_count: 0,
+                    material_count: 1,
+                    skin_bone_count: 0,
+                    skin_clip_count: 0,
+                    embedded_texture_count: 1,
+                },
+            );
+        }
+
+        // Verify the server stored the 32 KiB blob ONCE (not 12x base64 = ~524 KiB).
+        {
+            let (lock, _) = &*server.state;
+            let guard = lock.lock().unwrap();
+            assert_eq!(guard.textures.len(), 1, "expected 1 deduplicated PNG blob");
+            assert_eq!(guard.texture_store_bytes(), png_blob.len());
+            assert!(
+                guard.history_json_bytes() < 8_192,
+                "expected compact stripped history JSON across 12 revisions, got {} bytes",
+                guard.history_json_bytes()
+            );
+            assert!(
+                guard.retained_history_bytes() < png_blob.len() + 8_192,
+                "retained history RAM should stay near 1x texture size"
+            );
+        }
+
+        // GET /tex/{hash}.png serves raw PNG bytes with immutable cache header.
+        let (tex_headers, tex_body) = http_get_raw(port, &expected_url);
+        assert!(tex_headers.contains("200 OK"), "{tex_headers}");
+        assert!(
+            tex_headers.contains("Content-Type: image/png"),
+            "{tex_headers}"
+        );
+        assert!(
+            tex_headers.contains("Cache-Control: public, max-age=31536000, immutable"),
+            "{tex_headers}"
+        );
+        assert_eq!(tex_body, png_blob);
+
+        // Unknown / invalid texture hashes return 404.
+        let (bad_headers, _) = http_get_raw(port, "/tex/0000000000000000.png");
+        assert!(bad_headers.contains("404 Not Found"), "{bad_headers}");
+
+        // ?tex=url serves compact URL-only embedded_textures (zero base64).
+        let (url_status, url_body) = http_get(port, "/snapshot.json?tex=url");
+        assert!(url_status.contains("200 OK"));
+        let url_val: Value = serde_json::from_str(&url_body).unwrap();
+        let entry = &url_val["embedded_textures"][0];
+        assert_eq!(entry["url"], json!(expected_url));
+        assert_eq!(entry["hash"], json!(expected_hash));
+        assert!(entry.get("data_url").is_none());
+
+        // Default GET /snapshot.json rehydrates data_url for backward compatibility.
+        let (compat_status, compat_body) = http_get(port, "/snapshot.json");
+        assert!(compat_status.contains("200 OK"));
+        let compat_val: Value = serde_json::from_str(&compat_body).unwrap();
+        let compat_entry = &compat_val["embedded_textures"][0];
+        assert_eq!(compat_entry["url"], json!(expected_url));
+        assert!(
+            compat_entry["data_url"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with(DATA_PNG_PREFIX)
+        );
+    }
+
+    #[test]
+    fn history_byte_budget_evicts_oldest_revisions_and_gcs_unreferenced_textures() {
+        let server = LiveServer::start(0).expect("start live server");
+        {
+            let (lock, _) = &*server.state;
+            let mut guard = lock.lock().unwrap();
+            guard.max_history_bytes = 20_000;
+        }
+
+        // Publish 6 revisions each with a unique 6 KiB PNG texture -> 36 KiB total > 20 KiB budget.
+        for rev in 1..=6u64 {
+            let mut blob = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+            blob.resize(6_000, rev as u8);
+            let mut tex_map = BTreeMap::new();
+            tex_map.insert(format!("rev_{rev}_albedo.png"), blob);
+            let snap = serde_json::to_string(&json!({
+                "document": "budget-doc",
+                "revision": rev.to_string(),
+                "backend": "reference",
+                "positions": [],
+                "triangles": [],
+                "embedded_textures": build_embedded_textures(&tex_map),
+            }))
+            .unwrap();
+            server.publish(
+                snap,
+                SnapshotMeta {
+                    document_id: "budget-doc".into(),
+                    revision: rev,
+                    vertices: 0,
+                    faces: 0,
+                    lod_count: 0,
+                    collider_count: 0,
+                    material_count: 0,
+                    skin_bone_count: 0,
+                    skin_clip_count: 0,
+                    embedded_texture_count: 1,
+                },
+            );
+        }
+
+        let (lock, _) = &*server.state;
+        let guard = lock.lock().unwrap();
+        assert!(
+            guard.retained_history_bytes() <= 20_000,
+            "expected retained bytes <= 20000, got {}",
+            guard.retained_history_bytes()
+        );
+        assert!(
+            guard.history.len() <= 3 && !guard.history.is_empty(),
+            "expected oldest revisions evicted under byte budget, remaining={}",
+            guard.history.len()
+        );
+        assert_eq!(
+            guard.textures.len(),
+            guard.history.len(),
+            "unreferenced texture blobs from evicted revisions must be GC'd"
+        );
+        assert_eq!(guard.history.back().unwrap().revision, 6);
+    }
+
+    #[test]
+    fn skeleton_128_bones_serializes_untruncated_and_viewer_uses_rgba32f_bone_texture() {
+        let mut bones = Vec::with_capacity(128);
+        for i in 0..128u32 {
+            bones.push(character_skin::Bone {
+                name: format!("bone_{i:03}"),
+                parent: if i == 0 { None } else { Some(i - 1) },
+                rest_local: Frame {
+                    translation: [0.0, 0.0, 0.05],
+                    rotation: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                },
+            });
+        }
+        let def = character_skin::Definition {
+            version: 1,
+            binding: character_skin::Binding {
+                source_revision: 1,
+                vertex_count: 1,
+                topology_fingerprint: "fp".into(),
+                rest_fingerprint: "rfp".into(),
+            },
+            bones,
+            weights: vec![vec![character_skin::Influence {
+                bone: 127,
+                weight: 1.0,
+            }]],
+            morph_targets: Vec::new(),
+            clips: Vec::new(),
+        };
+
+        let skel = build_skeleton(Some(&def), None, &[], None, &[]).expect("128-bone skeleton");
+        assert_eq!(skel["bone_count"], json!(128));
+        assert_eq!(skel["bones"].as_array().unwrap().len(), 128);
+        assert_eq!(skel["bones"][127]["name"], json!("bone_127"));
+        assert_eq!(skel["skin_joints"][0][0], json!(127));
+
+        // Verify viewer.html uses WebGL 2 RGBA32F sampler2D uBoneTex + texelFetch with no 64-bone cap.
+        assert!(
+            !VIEWER_HTML.contains("uBoneMats[64]"),
+            "viewer.html must not contain legacy uBoneMats[64] cap"
+        );
+        assert!(VIEWER_HTML.contains("uniform sampler2D uBoneTex;"));
+        assert!(VIEWER_HTML.contains("texelFetch(uBoneTex"));
+        assert!(VIEWER_HTML.contains("gl.RGBA32F"));
+        assert!(VIEWER_HTML.contains("const MAX_SKIN_BONES = 1024;"));
+        assert!(VIEWER_HTML.contains("['Draw calls'"));
+        assert!(VIEWER_HTML.contains("['Est. GPU VRAM'"));
     }
 }

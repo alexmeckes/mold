@@ -100,6 +100,6 @@ with positive deltas retained as regressions. Extra rows or different pole contr
 do not promise a generic improvement. These finite samples do not prove continuous
 extrema, analytic tangent continuity, general retopology or a performance advantage.
 
-The [recorded curved shoulder verification](../artifacts/surface-profiles/verification.md)
+The recorded curved shoulder verification (`artifacts/surface-profiles/verification.md`, archived)
 includes complete CPU/Metal agreement, persistence checks, finite termination
 quality measurements and the root visual review. Optimization remains paused.

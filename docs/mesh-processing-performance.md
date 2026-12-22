@@ -16,7 +16,7 @@ native capabilities and quality policies are unchanged.
 
 ## Remeshing measurements
 
-The [accepted report](../benchmarks/mesh-remesh-reference-reuse-2026-10-31.json)
+The accepted report (`benchmarks/mesh-remesh-reference-reuse-2026-10-31.json`, archived)
 records the final executable hashes, all samples, exact semantic hashes, native
 replay and verification. Measurements are local Apple M5 Pro CPU JSONL latency;
 GPU kernel speed was not measured.
@@ -40,7 +40,7 @@ local scheduling and system load affect latency.
 
 ## Earlier experiments and verification
 
-A [separate exploratory run](../benchmarks/mesh-processing-exploration-2026-10-31.json)
+A separate exploratory run (`benchmarks/mesh-processing-exploration-2026-10-31.json`, archived)
 measured prepared nearest-triangle data and allocation/adjacency changes in QEM and
 quad-aware reduction. Their end-to-end gains were inconsistent, so those changes
 were reverted. That pass left those implementations unchanged; the subsequent
@@ -74,7 +74,7 @@ The certificate advances only after orientation and triangle-count acceptance.
 It is local to one reduction call, and neither scoring nor collapse order changes.
 The public full validator and legacy midpoint reduction remain unchanged.
 
-The [accepted reduction report](../benchmarks/mesh-reduction-contact-reuse-2026-10-31.json)
+The accepted reduction report (`benchmarks/mesh-reduction-contact-reuse-2026-10-31.json`, archived)
 retains source/binary hashes, raw stage and latency samples, full-result hashes and
 verification commands. Apple M5 Pro CPU JSONL medians were:
 
@@ -117,7 +117,7 @@ ID-exhaustion and validation failures are observable behavior. Dropping that wor
 would change rejection semantics. Legacy midpoint reduction uses the extracted
 parameter/copy helpers but retains its full validation and reduction algorithm.
 
-The [accepted preparation report](../benchmarks/mesh-reduction-source-preparation-2026-10-31.json)
+The accepted preparation report (`benchmarks/mesh-reduction-source-preparation-2026-10-31.json`, archived)
 compares against the already optimized contact-reuse executable, remeasured in this
 run. Apple M5 Pro CPU JSONL medians were:
 
@@ -153,7 +153,7 @@ baseline for preceding levels and consumes it for the final level. Midpoint chai
 retain their existing route. Validation order, including later zero targets and
 source-copy ID exhaustion, remains unchanged.
 
-The [accepted chain report](../benchmarks/mesh-lod-chain-reuse-2026-10-31.json)
+The accepted chain report (`benchmarks/mesh-lod-chain-reuse-2026-10-31.json`, archived)
 compares the same multi-level requests against the source-preparation executable.
 Apple M5 Pro CPU JSONL medians for a complete three-level chain were:
 

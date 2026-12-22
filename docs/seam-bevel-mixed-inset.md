@@ -72,7 +72,7 @@ python3 scripts/verify_seam_bevel_mixed_inset.py \
   --out artifacts/local/my-seam-bevel-mixed-inset
 ```
 
-[Retained verification](../artifacts/seam-bevel-mixed-inset/README.md) separates
+Retained verification (`artifacts/seam-bevel-mixed-inset/README.md`, archived) separates
 baseline failures from the current results. The unrelated bridge-shell precision
 failure remains outside this milestone. No precision guard, original target or
 comparison tolerance was loosened.

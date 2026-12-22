@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
-from mesh_boxes import box_difference
-from mesh_program import Parameter, Program, ProgramDocument
-from mesh_author import build, revise
-from mesh_kernel import Client, KernelError
+from mold._legacy.mesh_boxes import box_difference
+from mold._legacy.mesh_program import Parameter, Program, ProgramDocument
+from mold._legacy.mesh_author import build, revise
+from mold._legacy.mesh_kernel import Client, KernelError
 
 
 def box(lo, hi):
@@ -136,7 +136,7 @@ class BoxDifferenceTests(unittest.TestCase):
                   [box([0]*3, [20]*3)]*15 +
                   [box([2*i+1]*3, [2*i+2]*3) for i in range(6)]))
         for stock, cuts in cases:
-            with self.subTest(stock=len(stock), cuts=len(cuts)), patch('mesh_boxes.cell_solid') as emit:
+            with self.subTest(stock=len(stock), cuts=len(cuts)), patch('mold._legacy.mesh_boxes.cell_solid') as emit:
                 with self.assertRaises(ValueError):
                     box_difference(stock, cuts)
                 emit.assert_not_called()

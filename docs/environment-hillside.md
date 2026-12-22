@@ -9,7 +9,7 @@ diagonals. Every support and conformity check uses those piecewise triangles.
 
 Both cases pass on explicit reference and Apple M5 Pro / Metal, with exact source
 meshes, assemblies and GLB bytes across executors. See the
-[retained evidence and checkpoint limitations](../artifacts/terrain-environment/README.md).
+retained evidence and checkpoint limitations (`artifacts/terrain-environment/README.md`, archived).
 
 ```sh
 CARGO_PROFILE_RELEASE_LTO=off cargo build --locked --release -p mesh-cli

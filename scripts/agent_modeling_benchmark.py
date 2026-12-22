@@ -742,7 +742,7 @@ def bench_binary_checkpoint_persistence(sess: BenchSession) -> tuple[str, dict[s
     json_path = sess.work_dir / "checkpoint.json"
     saved_bin = sess.call("export_mesh", {"action": "save_binary", "path": str(bin_path)})["data"]
     saved_json = sess.call("export_mesh", {"action": "save_compact", "path": str(json_path)})["data"]
-    assert saved_bin.get("encoding") == "binary_v1"
+    assert saved_bin.get("encoding") == "binary_v3"
     assert saved_json.get("encoding") == "compact_json"
 
     bin_size = bin_path.stat().st_size
@@ -1478,7 +1478,7 @@ def bench_multiparts_assembly_clearance_stl_3mf(sess: BenchSession) -> tuple[str
 
     base_gbin = sess.work_dir / "base_smooth.gbin"
     saved_bin = sess.call("export_mesh", {"action": "save_binary", "path": str(base_gbin)})["data"]
-    assert saved_bin.get("encoding") == "binary_v1", f"unexpected checkpoint encoding: {saved_bin}"
+    assert saved_bin.get("encoding") == "binary_v3", f"unexpected checkpoint encoding: {saved_bin}"
     assert base_gbin.stat().st_size > 0, "saved GEOMBIN1 checkpoint is empty"
 
     asm_glb_path = sess.work_dir / "stacked_assembly.glb"
@@ -1955,7 +1955,7 @@ def bench_instanced_biome_scene_scatter_glb(sess: BenchSession) -> tuple[str, di
             "path": str(rock_gbin),
         },
     )["data"]
-    assert saved.get("encoding") == "binary_v1", f"expected binary_v1 checkpoint: {saved}"
+    assert saved.get("encoding") == "binary_v3", f"expected binary_v3 checkpoint: {saved}"
 
     glb_path = sess.work_dir / "biome_scene.glb"
     scene = sess.call(

@@ -56,7 +56,7 @@ and compares all returned quality/attribute reports to separate Rust inspections
 Output goes to a fresh ignored directory. The driver fails if the fixed acceptance
 policy is not met; no limits or coordinates are adjusted from observations.
 
-See the [recorded result](../artifacts/triangle-quality-repair/README.md) for
+See the recorded result (`artifacts/triangle-quality-repair/README.md`, archived) for
 exact source/candidate meshes, reports, policy and verification scope.
 
 ## Use before quality LOD derivation or export

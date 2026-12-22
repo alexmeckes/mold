@@ -16,8 +16,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "sdk" / "python"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts" / "oracles"))
 from python_export_checks import mesh_triangle_contacts as oracle
-import mesh_triangle_contacts
-from mesh_triangle_contacts import check_self_intersections
+from mold._legacy import mesh_triangle_contacts
+from mold._legacy.mesh_triangle_contacts import check_self_intersections
 
 
 def obj(points, faces):

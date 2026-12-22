@@ -8,9 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_intent import model
-from mesh_kernel import Client, KernelError
-from mesh_program import ProgramDocument
+from mold._legacy.mesh_intent import model
+from mold._legacy.mesh_kernel import Client, KernelError
+from mold._legacy.mesh_program import ProgramDocument
 
 CLI = Path(os.environ.get("MESH_CLI", ROOT / "target/release/mesh-cli"))
 BASE = model.box(120, 80, 40)

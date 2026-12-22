@@ -10,19 +10,20 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
+from mold._legacy import install_legacy_aliases; install_legacy_aliases()
 sys.path.insert(0, str(ROOT / "scripts" / "oracles"))
 
-import mesh_box_check as boxes
-from mesh_kernel import Client
-import mesh_material_intervals as material
-import mesh_measure as measurement
-import mesh_obj_check as obj_check
-import mesh_panel_check as panels
-import mesh_plane_profile_policy as plane_profile
-import mesh_profile_check as profile
-from mesh_rust_checks import _binary, verify
-import mesh_triangle_contacts as contacts
-from mesh_polygon import IndexedMesh, PolygonDocument
+from mold._legacy import mesh_box_check as boxes
+from mold._legacy.mesh_kernel import Client
+from mold._legacy import mesh_material_intervals as material
+from mold._legacy import mesh_measure as measurement
+from mold._legacy import mesh_obj_check as obj_check
+from mold._legacy import mesh_panel_check as panels
+from mold._legacy import mesh_plane_profile_policy as plane_profile
+from mold._legacy import mesh_profile_check as profile
+from mold._legacy.mesh_rust_checks import _binary, verify
+from mold._legacy import mesh_triangle_contacts as contacts
+from mold._legacy.mesh_polygon import IndexedMesh, PolygonDocument
 from python_export_checks import (
     mesh_box_check as py_boxes,
     mesh_material_intervals as py_material,
@@ -181,7 +182,7 @@ class RustGeometryParityTests(unittest.TestCase):
                      cuboid(), probes=batched, tolerance=0, ok=False)
 
     def test_native_discovery_identity_and_session_scope(self):
-        from mesh_kernel import KernelError
+        from mold._legacy.mesh_kernel import KernelError
         self.path.write_text(obj(*cuboid()), encoding="utf-8")
         with Client(self.binary, reference=True) as client:
             before = client.inspect()
@@ -212,9 +213,9 @@ class RustGeometryParityTests(unittest.TestCase):
     def test_publication_handoff_and_failed_gate_use_pinned_binary(self):
         import os
         from unittest.mock import patch
-        from mesh_author import build
-        from mesh_handoff import check_handoff
-        from mesh_indexed import Program, ring_solid
+        from mold._legacy.mesh_author import build
+        from mold._legacy.mesh_handoff import check_handoff
+        from mold._legacy.mesh_indexed import Program, ring_solid
         rows = [[(0,0,0), (3,0,0), (3,1,0), (0,1,0)],
                 [(0,0,1), (3,0,1), (3,1,1), (0,1,1)]]
         program = Program().add("body", ring_solid(rows, side_triangles=True))

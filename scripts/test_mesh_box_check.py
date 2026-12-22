@@ -6,8 +6,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sdk/python'))
-from mesh_box_check import check_box_union
-from mesh_obj_check import ObjCheckError
+from mold._legacy.mesh_box_check import check_box_union
+from mold._legacy.mesh_obj_check import ObjCheckError
 
 
 def box(lo=(0, 0, 0), hi=(1, 1, 1)):

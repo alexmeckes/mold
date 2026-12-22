@@ -1,7 +1,7 @@
 # Frozen local-part acceptance fixtures
 
 These fixtures retain the dimensions and final placements of the building and
-organic trials in [the retained evidence](../../../artifacts/asset-modeling-trials/README.md).
+organic trials in the retained evidence (`artifacts/asset-modeling-trials/README.md`, archived).
 Each `parts` entry supplies an independent ordinary Scalar program. No program
 contains a temporary staging offset. Final placement belongs to `instances`,
 which the asset checkpoint retains together with each editable part document.

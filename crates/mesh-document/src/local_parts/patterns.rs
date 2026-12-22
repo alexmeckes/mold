@@ -369,7 +369,9 @@ fn place_patterns(
         if !snapshot.parts.contains_key(&p.part) {
             return Err(part_invalid(&p.part, "missing pattern part"));
         }
-        p.base_frame.validate().map_err(DocumentError::Model)?;
+        p.base_frame
+            .validate()
+            .map_err(|e| DocumentError::Model(e.into()))?;
         parametric::check_tolerance(p.tolerance)?;
         let ids = indices(snapshot, p, &values, analytic.as_ref())?;
         total += ids.len();

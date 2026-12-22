@@ -66,8 +66,8 @@ not GPU-throughput, peak-memory or general scaling claims.
 
 ## Recorded results
 
-The [accepted report](../benchmarks/mesh-deep-runtime-2026-11-01.json) retains
-all samples and checks. Its [evidence archive](../benchmarks/mesh-deep-runtime-2026-11-01-evidence.tar.gz)
+The accepted report (`benchmarks/mesh-deep-runtime-2026-11-01.json`, archived) retains
+all samples and checks. Its evidence archive (`benchmarks/mesh-deep-runtime-2026-11-01-evidence.tar.gz`, archived)
 contains source snapshots/hashes, drivers, literal response bodies, native files,
 profiles and validation logs, excluding executables. Apple M5 Pro CPU medians:
 
@@ -150,7 +150,7 @@ python3 scripts/benchmark_native_reopen.py --baseline OLD --candidate NEW \
   --out artifacts/local/fresh-native-reopen
 ```
 
-The [paired report](../benchmarks/mesh-native-reopen-2026-11-04.json) records three alternating
+The paired report (`benchmarks/mesh-native-reopen-2026-11-04.json`, archived) records three alternating
 CPU reference samples per fixture after one warmup. Each sample adds the timed
 load and immediately following preview.
 
@@ -184,7 +184,7 @@ and preview reporting have separate markers. Durations include their child stage
 | Preview | 1033.1 ms | 316.4 ms | 3.26× |
 | Apply | 1007.2 ms | 284.9 ms | 3.54× |
 
-The [paired CPU report](../benchmarks/mesh-live-shape-edit-2026-11-04.json) records all samples, separate
+The paired CPU report (`benchmarks/mesh-live-shape-edit-2026-11-04.json`, archived) records all samples, separate
 instrumented observations and the host load. Each measured edit starts from the
 same reloaded and warmed revision. Complete responses, applied meshes, saved bytes
 and reopened assemblies matched across binaries. Independent geometry checks cover
@@ -225,8 +225,8 @@ On both CPU reference and Apple M5 Pro / Metal, the two routes produced identica
 preview payloads, commit receipts, part meshes, assemblies and native bytes,
 including after reopening. The independent physical checks covered the panel
 outline, 32 seal sections and 496 clip positions and tangents. The Metal run
-checked correctness only. See the [samples, executor identities and hashes](../benchmarks/mesh-asset-prepare-2026-11-04.json)
-with the [request logs and focused checks](../benchmarks/mesh-asset-prepare-2026-11-04-evidence.tar.gz).
+checked correctness only. See the samples, executor identities and hashes (`benchmarks/mesh-asset-prepare-2026-11-04.json`, archived)
+with the request logs and focused checks (`benchmarks/mesh-asset-prepare-2026-11-04-evidence.tar.gz`, archived).
 The [API contract](local-parts.md#prepare-and-commit-an-edit) covers token recovery.
 
 To reproduce with the pinned release executable built with

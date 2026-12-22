@@ -35,7 +35,7 @@ fn operation(source: &PolyMesh, p: Params) -> Operation {
 #[track_caller]
 fn rejected(m: &PolyMesh, op: Operation) -> ModelError {
     let before = serde_json::to_vec(m).unwrap();
-    let error = plan(m, &op).err().expect("invalid plane trim was accepted");
+    let error = plan(m, &op).expect_err("invalid plane trim was accepted");
     assert_eq!(before, serde_json::to_vec(m).unwrap());
     error
 }
@@ -461,15 +461,14 @@ fn child_chart_matches_one_frozen_parent_triangle(source: &PolyMesh, planned: &O
                         .colors
                         .get(&planned.provenance[&id][0])
                     {
-                        for k in 0..4 {
+                        for (k, &actual) in planned.topology.game_attributes.colors[&id][corner]
+                            .iter()
+                            .enumerate()
+                        {
                             let expected = (0..3)
                                 .map(|i| weights[i] * f64::from(values[triangle[i]][k]))
                                 .sum::<f64>();
-                            if (f64::from(planned.topology.game_attributes.colors[&id][corner][k])
-                                - expected)
-                                .abs()
-                                > 1e-5
-                            {
+                            if (f64::from(actual) - expected).abs() > 1e-5 {
                                 return false;
                             }
                         }

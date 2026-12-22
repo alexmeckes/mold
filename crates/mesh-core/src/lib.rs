@@ -6,7 +6,7 @@ mod changed_region;
 mod predicates;
 pub mod scoring;
 pub use changed_region::{ChangedRegionStats, PreparedValidation};
-pub use predicates::orient2d_filtered;
+pub use predicates::{incircle_filtered, orient2d_filtered, orient3d_filtered};
 pub use scoring::{ScorePolicy, materialized_score};
 pub mod validation;
 use num_bigint::BigInt;
@@ -62,6 +62,80 @@ pub fn orient2d(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> Result<i8, KernelError
         std::cmp::Ordering::Greater => 1,
     })
 }
+/// Exact 3D orientation sign relative to represented finite binary32 coordinates; rejects NaN/infinity.
+///
+/// Follows Shewchuk's `orient3d(a, b, c, d)` convention: returns the sign of
+/// `det([a - d, b - d, c - d]) = ((a - d) × (b - d)) · (c - d)`.
+/// Positive when `d` lies strictly below the CCW-oriented plane `(a, b, c)`,
+/// negative when `d` lies strictly above `(a, b, c)` (on the `+(b-a)×(c-a)` side),
+/// and `0` when all four points are coplanar.
+pub fn orient3d(a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3]) -> Result<i8, KernelError> {
+    if a.into_iter()
+        .chain(b)
+        .chain(c)
+        .chain(d)
+        .any(|v| !v.is_finite())
+    {
+        return Err(invalid("nonfinite predicate input"));
+    }
+    let ad = [
+        dyadic(a[0]) - dyadic(d[0]),
+        dyadic(a[1]) - dyadic(d[1]),
+        dyadic(a[2]) - dyadic(d[2]),
+    ];
+    let bd = [
+        dyadic(b[0]) - dyadic(d[0]),
+        dyadic(b[1]) - dyadic(d[1]),
+        dyadic(b[2]) - dyadic(d[2]),
+    ];
+    let cd = [
+        dyadic(c[0]) - dyadic(d[0]),
+        dyadic(c[1]) - dyadic(d[1]),
+        dyadic(c[2]) - dyadic(d[2]),
+    ];
+    let det = &ad[2] * (&bd[0] * &cd[1] - &cd[0] * &bd[1])
+        + &bd[2] * (&cd[0] * &ad[1] - &ad[0] * &cd[1])
+        + &cd[2] * (&ad[0] * &bd[1] - &bd[0] * &ad[1]);
+    Ok(match det.cmp(&BigInt::from(0)) {
+        std::cmp::Ordering::Less => -1,
+        std::cmp::Ordering::Equal => 0,
+        std::cmp::Ordering::Greater => 1,
+    })
+}
+
+/// Exact 2D incircle sign relative to represented finite binary32 coordinates; rejects NaN/infinity.
+///
+/// Follows Shewchuk's `incircle(a, b, c, d)` convention: positive when `d` lies strictly
+/// inside the circumcircle of CCW triangle `(a, b, c)`, negative when outside, and `0` when
+/// cocircular (or when `(a, b, c)` are collinear).
+pub fn incircle(a: [f32; 2], b: [f32; 2], c: [f32; 2], d: [f32; 2]) -> Result<i8, KernelError> {
+    if a.into_iter()
+        .chain(b)
+        .chain(c)
+        .chain(d)
+        .any(|v| !v.is_finite())
+    {
+        return Err(invalid("nonfinite predicate input"));
+    }
+    let adx = dyadic(a[0]) - dyadic(d[0]);
+    let ady = dyadic(a[1]) - dyadic(d[1]);
+    let bdx = dyadic(b[0]) - dyadic(d[0]);
+    let bdy = dyadic(b[1]) - dyadic(d[1]);
+    let cdx = dyadic(c[0]) - dyadic(d[0]);
+    let cdy = dyadic(c[1]) - dyadic(d[1]);
+    let alift = &adx * &adx + &ady * &ady;
+    let blift = &bdx * &bdx + &bdy * &bdy;
+    let clift = &cdx * &cdx + &cdy * &cdy;
+    let det = &alift * (&bdx * &cdy - &cdx * &bdy)
+        + &blift * (&cdx * &ady - &adx * &cdy)
+        + &clift * (&adx * &bdy - &bdx * &ady);
+    Ok(match det.cmp(&BigInt::from(0)) {
+        std::cmp::Ordering::Less => -1,
+        std::cmp::Ordering::Equal => 0,
+        std::cmp::Ordering::Greater => 1,
+    })
+}
+
 pub fn triangle_degenerate(p: [[f32; 3]; 3]) -> bool {
     [(0, 1), (0, 2), (1, 2)].into_iter().all(|(x, y)| {
         orient2d([p[0][x], p[0][y]], [p[1][x], p[1][y]], [p[2][x], p[2][y]]).is_ok_and(|s| s == 0)

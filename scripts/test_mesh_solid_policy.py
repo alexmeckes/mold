@@ -4,8 +4,8 @@ import sys
 import tempfile
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'sdk/python'))
-from mesh_solid_policy import box_union_policy, faceted_sections_policy
-from mesh_panel_check import check_panels
+from mold._legacy.mesh_solid_policy import box_union_policy, faceted_sections_policy
+from mold._legacy.mesh_panel_check import check_panels
 
 
 class SolidPolicyTests(unittest.TestCase):

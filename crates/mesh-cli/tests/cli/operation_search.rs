@@ -136,7 +136,7 @@ fn reference_operation_search_direct_other_shapes_ties_bounds_and_no_hits() {
     assert_eq!(capped["returned_count"], 1);
     assert_eq!(capped["truncated"], true);
     let wire = client.send(json!({"command":"search_operations","query":"profile","limit":8}));
-    assert!(serde_json::to_vec(&wire).unwrap().len() + 1 <= 8192);
+    assert!(serde_json::to_vec(&wire).unwrap().len() < 8192);
     for query in ["", "__", "é", "?", &"a".repeat(65)] {
         assert_eq!(
             client.send(json!({"command":"search_operations","query":query}))["ok"],

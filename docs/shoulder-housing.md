@@ -1,6 +1,6 @@
 # Editable shoulder housing
 
-The [shoulder program](../artifacts/shoulder-primitives/program.json) combines
+The shoulder program (`artifacts/shoulder-primitives/program.json`, archived) combines
 variable profile bevels, surface-matched bridging and filling, a three-loop
 branch, and quad-preserving shells in a small mechanical assembly. Optimization
 is paused. The housing and raised access cover are two separate components;
@@ -33,7 +33,7 @@ settings.
 
 The seven scalar controls are `ledge_narrow`, `ledge_wide`, `junction_height`,
 `blend_strength`, `housing_thickness`, `cover_match`, and `cover_thickness`.
-[Regenerated values](../artifacts/shoulder-primitives/regenerated-values.json)
+Regenerated values (`artifacts/shoulder-primitives/regenerated-values.json`, archived)
 exercise every control. The example uses uniform positive thickness within each
 part; vertex-group thickness weights remain available through the
 [quad shell](quad-shell.md) operation.

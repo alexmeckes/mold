@@ -169,10 +169,33 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "remesh_mesh",
-            "Deterministically re-triangulate the active mesh into near-equilateral triangles with uniform target_edge_length (Botsch-Kobbelt split/collapse/flip/tangential-smoothing + surface projection) while preserving sharp feature creases (feature_angle_deg) and material slots. Commits atomically through the document transaction log with full undo/redo support.",
+            "Re-mesh the active model either via feature-preserving Botsch-Kobbelt isotropic re-triangulation (mode='isotropic', default) or Voxel Mesh-to-SDF Shrinkwrap repair / arbitrary 3D offset / closed-solid shelling (mode='voxel_shrinkwrap'). Commits atomically through the document transaction log with full undo/redo support.",
             json!({
                 "type": "object",
                 "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["isotropic", "voxel_shrinkwrap"],
+                        "default": "isotropic",
+                        "description": "Remesh algorithm: 'isotropic' (Botsch-Kobbelt edge-length remeshing) or 'voxel_shrinkwrap' (watertight SDF shrinkwrap repair, 3D offset, or hollow shelling)."
+                    },
+                    "resolution": {
+                        "type": "integer",
+                        "minimum": 12,
+                        "maximum": 128,
+                        "default": 48,
+                        "description": "Voxel grid resolution along the longest padded bbox axis for mode='voxel_shrinkwrap' (12..=128, default 48)."
+                    },
+                    "offset": {
+                        "type": "number",
+                        "default": 0.0,
+                        "description": "3D solid offset in world units for mode='voxel_shrinkwrap' (>0 expands outward, <0 shrinks inward, default 0.0)."
+                    },
+                    "shell_thickness": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional hollow shell wall thickness (> 0) for mode='voxel_shrinkwrap'."
+                    },
                     "target_edge_length": {
                         "type": "number",
                         "exclusiveMinimum": 0.0,
@@ -505,7 +528,6 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         }
     }
 
-    let before_rev = session.document.revision();
     let request_id = optional_str(args, "request_id")?
         .map(str::to_owned)
         .unwrap_or_else(|| session.next_mcp_request_id("import_mesh"));
@@ -517,71 +539,76 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         }),
         output_prefix: Some(output_prefix),
     }];
-    let apply_res = session.execute(Request::Apply {
-        detail: ResponseDetail::Compact,
-        request_id,
-        expected_revision,
-        commands,
-    })?;
 
-    let after_rev = session.document.revision();
     let mut embedded_textures_imported = 0usize;
     let mut skin_imported = false;
     let mut skin_bones = 0usize;
     let mut skin_morph_targets = 0usize;
     let mut skin_clips = 0usize;
-    if replace {
-        session.reset_game_asset_state();
-        session.materials = report.materials;
-        session.material_names = report.material_names;
-        if !imported_textures.is_empty() {
-            embedded_textures_imported = imported_textures.len();
-            session.embedded_textures = imported_textures;
-        }
-        if let Some(skin) = imported_skin {
-            let rebound = character_skin::rebind(session.document.mesh(), after_rev, &skin)?;
-            skin_bones = rebound.bones.len();
-            skin_morph_targets = rebound.morph_targets.len();
-            skin_clips = rebound.clips.len();
-            skin_imported = true;
-            session.character_skin = Some(rebound);
-        }
-    } else {
-        if after_rev != before_rev {
-            session.lods.clear();
-            session.colliders.clear();
-        }
-        for (old_slot, mat) in report.materials {
-            let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
-            session.materials.entry(target_slot).or_insert(mat);
-        }
-        if !imported_textures.is_empty() {
-            embedded_textures_imported = imported_textures.len();
-            for (tex_name, bytes) in imported_textures {
-                session.embedded_textures.entry(tex_name).or_insert(bytes);
-            }
-        }
-        for (mat_name, old_slot) in report.material_names {
-            let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
-            let final_name = if session.material_names.contains_key(&mat_name) {
-                let mut suffix = 2u32;
-                let unique = loop {
-                    let candidate = format!("{mat_name}_{suffix}");
-                    if !session.material_names.contains_key(&candidate) {
-                        break candidate;
-                    }
-                    suffix += 1;
-                };
-                if let Some(m) = session.materials.get_mut(&target_slot) {
-                    m.name = Some(unique.clone());
+    let report_materials = report.materials;
+    let report_material_names = report.material_names;
+    let apply_res = session.apply_or_prepare_commands_with_assets(
+        request_id,
+        expected_revision,
+        commands,
+        false,
+        ResponseDetail::Compact,
+        |new_mesh, new_rev, assets| {
+            if replace {
+                assets.clear();
+                assets.materials = report_materials;
+                assets.material_names = report_material_names;
+                if !imported_textures.is_empty() {
+                    embedded_textures_imported = imported_textures.len();
+                    assets.embedded_textures = imported_textures;
                 }
-                unique
+                if let Some(skin) = imported_skin {
+                    let rebound = character_skin::rebind(new_mesh, new_rev, &skin)?;
+                    skin_bones = rebound.bones.len();
+                    skin_morph_targets = rebound.morph_targets.len();
+                    skin_clips = rebound.clips.len();
+                    skin_imported = true;
+                    assets.character_skin = Some(rebound);
+                }
             } else {
-                mat_name
-            };
-            session.material_names.insert(final_name, target_slot);
-        }
-    }
+                assets.lods.clear();
+                assets.colliders.clear();
+                for (old_slot, mat) in report_materials {
+                    let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
+                    assets.materials.entry(target_slot).or_insert(mat);
+                }
+                if !imported_textures.is_empty() {
+                    embedded_textures_imported = imported_textures.len();
+                    for (tex_name, bytes) in imported_textures {
+                        assets.embedded_textures.entry(tex_name).or_insert(bytes);
+                    }
+                }
+                for (mat_name, old_slot) in report_material_names {
+                    let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
+                    let final_name = if assets.material_names.contains_key(&mat_name) {
+                        let mut suffix = 2u32;
+                        let unique = loop {
+                            let candidate = format!("{mat_name}_{suffix}");
+                            if !assets.material_names.contains_key(&candidate) {
+                                break candidate;
+                            }
+                            suffix += 1;
+                        };
+                        if let Some(m) = assets.materials.get_mut(&target_slot) {
+                            m.name = Some(unique.clone());
+                        }
+                        unique
+                    } else {
+                        mat_name
+                    };
+                    assets.material_names.insert(final_name, target_slot);
+                }
+            }
+            Ok(())
+        },
+    )?;
+
+    let after_rev = session.document.revision();
 
     let mesh = session.document.mesh();
     let roles = apply_res
@@ -654,7 +681,6 @@ fn call_repair_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         })));
     }
 
-    let before_rev = session.document.revision();
     let request_id = optional_str(args, "request_id")?
         .map(str::to_owned)
         .unwrap_or_else(|| session.next_mcp_request_id("repair_mesh"));
@@ -662,18 +688,20 @@ fn call_repair_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         operation: Operation::Game(GameOperation::RepairMesh { options }),
         output_prefix: Some(output_prefix),
     }];
-    let apply_res = session.execute(Request::Apply {
-        detail: ResponseDetail::Compact,
+    let apply_res = session.apply_or_prepare_commands_with_assets(
         request_id,
         expected_revision,
         commands,
-    })?;
+        false,
+        ResponseDetail::Compact,
+        |_mesh, _rev, assets| {
+            assets.lods.clear();
+            assets.colliders.clear();
+            Ok(())
+        },
+    )?;
 
     let after_rev = session.document.revision();
-    if after_rev != before_rev {
-        session.lods.clear();
-        session.colliders.clear();
-    }
 
     let mesh = session.document.mesh();
     let roles = apply_res
@@ -704,6 +732,106 @@ fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         return Err(
             "remesh_mesh requires a non-empty active mesh; build or import geometry first".into(),
         );
+    }
+
+    let mode = optional_str(args, "mode")?.unwrap_or("isotropic");
+    let output_prefix = parse_output_prefix(args, "remesh_mesh", "remeshed")?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("remesh_mesh"));
+
+    if mode == "voxel_shrinkwrap" {
+        let resolution = optional_u32(args, "resolution")?.unwrap_or(48);
+        if !(12..=128).contains(&resolution) {
+            return Err(format!(
+                "remesh_mesh(mode='voxel_shrinkwrap') 'resolution' must be in 12..=128 (got {resolution})"
+            )
+            .into());
+        }
+        let offset_f64 = optional_f64(args, "offset")?.unwrap_or(0.0);
+        if !offset_f64.is_finite() {
+            return Err("remesh_mesh 'offset' must be finite".into());
+        }
+        let offset = offset_f64 as f32;
+        if !offset.is_finite() {
+            return Err("remesh_mesh 'offset' exceeds finite f32 range".into());
+        }
+        let shell_thickness = match optional_f64(args, "shell_thickness")? {
+            None => None,
+            Some(v) => {
+                if !v.is_finite() || v <= 0.0 {
+                    return Err(format!(
+                        "remesh_mesh 'shell_thickness' must be finite and > 0 (got {v})"
+                    )
+                    .into());
+                }
+                let t = v as f32;
+                if !t.is_finite() || t <= 0.0 {
+                    return Err(
+                        "remesh_mesh 'shell_thickness' exceeds finite positive f32 range".into(),
+                    );
+                }
+                Some(t)
+            }
+        };
+        let voxel_opts = mesh_model::game::VoxelRemeshOptions {
+            resolution: resolution as usize,
+            offset,
+            shell_thickness,
+            ..Default::default()
+        };
+        let res = mesh_model::game::voxel_remesh_mesh(session.document.mesh(), &voxel_opts)?;
+        let commands = vec![DocumentCommand::Operation {
+            operation: Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(res.mesh),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix: Some(output_prefix),
+        }];
+        let apply_res = session.apply_or_prepare_commands_with_assets(
+            request_id,
+            expected_revision,
+            commands,
+            false,
+            ResponseDetail::Compact,
+            |_mesh, _rev, assets| {
+                assets.lods.clear();
+                assets.colliders.clear();
+                assets.character_skin = None;
+                Ok(())
+            },
+        )?;
+        let after_rev = session.document.revision();
+        let mesh = session.document.mesh();
+        let roles = apply_res
+            .pointer("/receipt/outputs/roles")
+            .cloned()
+            .unwrap_or_else(|| json!([]));
+        return Ok(ToolSuccess::Json(json!({
+            "status": "ok",
+            "mode": "voxel_shrinkwrap",
+            "document_id": session.document.id(),
+            "revision": after_rev,
+            "mesh": mesh_counts_json(mesh),
+            "bounds": mesh_bounds_json(mesh),
+            "stats": {
+                "resolution": res.resolution,
+                "grid_dims": res.grid_dims,
+                "cell_size": res.cell_size,
+                "input_triangles": res.input_triangle_count,
+                "output_triangles": res.triangle_count,
+                "vertex_count": res.vertex_count,
+                "projected_to_surface": res.projected_to_surface,
+            },
+            "output_roles": roles,
+        })));
+    }
+    if mode != "isotropic" {
+        return Err(format!(
+            "invalid remesh_mesh mode {mode:?}; expected \"isotropic\" or \"voxel_shrinkwrap\""
+        )
+        .into());
     }
 
     let target_edge_length = match optional_f64(args, "target_edge_length")? {
@@ -753,8 +881,6 @@ fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         )
         .into());
     }
-    let output_prefix = parse_output_prefix(args, "remesh_mesh", "remeshed")?;
-
     let options = IsotropicRemeshOptions {
         target_edge_length,
         iterations,
@@ -766,10 +892,6 @@ fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
 
     let report = isotropic_remesh(session.document.mesh(), &options)?;
 
-    let before_rev = session.document.revision();
-    let request_id = optional_str(args, "request_id")?
-        .map(str::to_owned)
-        .unwrap_or_else(|| session.next_mcp_request_id("remesh_mesh"));
     let commands = vec![DocumentCommand::Operation {
         operation: Operation::Game(GameOperation::LoadMesh {
             mesh: Box::new(report.mesh),
@@ -778,19 +900,21 @@ fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         }),
         output_prefix: Some(output_prefix),
     }];
-    let apply_res = session.execute(Request::Apply {
-        detail: ResponseDetail::Compact,
+    let apply_res = session.apply_or_prepare_commands_with_assets(
         request_id,
         expected_revision,
         commands,
-    })?;
+        false,
+        ResponseDetail::Compact,
+        |_mesh, _rev, assets| {
+            assets.lods.clear();
+            assets.colliders.clear();
+            assets.character_skin = None;
+            Ok(())
+        },
+    )?;
 
     let after_rev = session.document.revision();
-    if after_rev != before_rev {
-        session.lods.clear();
-        session.colliders.clear();
-        session.character_skin = None;
-    }
 
     let mesh = session.document.mesh();
     let roles = apply_res

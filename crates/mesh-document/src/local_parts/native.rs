@@ -5,11 +5,13 @@ use super::*;
 /// Diagnostic-only wall-clock stages; never changes checkpoint or response data.
 /// Set MESH_ASSET_LOAD_TIMING=1 to write timings to stderr.
 struct LoadTiming {
+    #[cfg(not(target_arch = "wasm32"))]
     clock: Option<(std::time::Instant, std::time::Instant)>,
 }
 impl LoadTiming {
     fn new() -> Self {
         Self {
+            #[cfg(not(target_arch = "wasm32"))]
             clock: (std::env::var_os("MESH_ASSET_LOAD_TIMING").as_deref()
                 == Some(std::ffi::OsStr::new("1")))
             .then(|| {
@@ -19,12 +21,16 @@ impl LoadTiming {
         }
     }
     fn stage(&mut self, stage: &str) {
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some((_, previous)) = &mut self.clock {
             let now = std::time::Instant::now();
             Self::report(stage, now.duration_since(*previous));
             *previous = now;
         }
+        #[cfg(target_arch = "wasm32")]
+        let _ = stage;
     }
+    #[cfg(not(target_arch = "wasm32"))]
     fn report(stage: &str, elapsed: std::time::Duration) {
         use std::io::Write;
         // A closed diagnostic stream must not turn a valid load into a failure.
@@ -37,6 +43,7 @@ impl LoadTiming {
 }
 impl Drop for LoadTiming {
     fn drop(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some((start, _)) = self.clock {
             Self::report("total", start.elapsed());
         }

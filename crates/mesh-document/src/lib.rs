@@ -13,6 +13,7 @@ use std::{
 pub mod assembly;
 mod binary;
 pub mod components;
+pub mod game_assets;
 pub mod guards;
 pub mod local_parts;
 pub mod mesh_edit;
@@ -82,16 +83,19 @@ pub mod program_surface_resources;
 pub mod program_surface_topology;
 pub mod program_variable_shell;
 pub mod program_vegetation;
+pub mod scene_graph;
 pub mod schema;
 mod selection_ops;
 pub mod targets;
 mod types;
 pub use binary::BinaryCheckpointReport;
+pub use game_assets::{DocumentCollider, DocumentLod, GameAssetState};
 use native::capabilities;
 pub use native::{
     CurrentCheckpointReport, DIMENSION_TARGET_KINDS, MAX_DIMENSION_TARGET_BYTES,
     MAX_DIMENSION_TARGET_DEPTH, MAX_DIMENSION_TARGET_NODES,
 };
+pub use scene_graph::{MateConstraint, SceneGraph, SceneNode};
 const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
@@ -173,13 +177,59 @@ impl PreparedTransaction {
     pub fn provenance(&self) -> &[Provenance] {
         &self.provenance
     }
+    pub fn game_assets(&self) -> &GameAssetState {
+        &self.candidate.game_assets
+    }
+    /// Attach an updated transactional [`GameAssetState`] to this staged candidate without
+    /// mutating the published document. Updates the staged command list so replay stays faithful.
+    pub fn set_game_assets(&mut self, state: GameAssetState) {
+        self.candidate.game_assets = state.clone();
+        if let Some(Command::SetGameAssets { state: existing }) = self.commands.last_mut() {
+            **existing = state;
+        } else {
+            self.commands.push(Command::SetGameAssets {
+                state: Box::new(state),
+            });
+        }
+    }
+    pub fn scene_graph(&self) -> &SceneGraph {
+        &self.candidate.scene_graph
+    }
+    /// Attach an updated transactional [`SceneGraph`] to this staged candidate without
+    /// mutating the published document.
+    pub fn set_scene_graph(&mut self, graph: SceneGraph) {
+        self.candidate.scene_graph = graph.clone();
+        if let Some(Command::SetSceneGraph { graph: existing }) = self.commands.last_mut() {
+            **existing = graph;
+        } else {
+            self.commands.push(Command::SetSceneGraph {
+                graph: Box::new(graph),
+            });
+        }
+    }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn new_document_id() -> Result<String> {
     let mut entropy = [0u8; 16];
     getrandom::fill(&mut entropy).map_err(|e| {
         DocumentError::Invalid(format!("OS document identity entropy unavailable: {e}"))
     })?;
     Ok(entropy.iter().map(|v| format!("{v:02x}")).collect())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn new_document_id() -> Result<String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(1);
+    fn mix64(mut x: u64) -> u64 {
+        x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        x ^ (x >> 31)
+    }
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let hi = mix64(seq.wrapping_add(0x9e37_79b9_7f4a_7c15));
+    let lo = mix64(hi.wrapping_add(0x9e37_79b9_7f4a_7c15));
+    Ok(format!("{hi:016x}{lo:016x}"))
 }
 fn model<T>(r: std::result::Result<T, mesh_model::ModelError>) -> Result<T> {
     r.map_err(DocumentError::Model)
@@ -299,6 +349,23 @@ struct CandidateValidation {
     selections_outputs_validated: bool,
 }
 
+fn content_eq_ignoring_high_poly(a: &Content, b: &Content) -> bool {
+    a.components == b.components
+        && a.program == b.program
+        && a.mesh == b.mesh
+        && a.selections == b.selections
+        && a.outputs == b.outputs
+        && a.game_assets.materials == b.game_assets.materials
+        && a.game_assets.material_names == b.game_assets.material_names
+        && a.game_assets.lods == b.game_assets.lods
+        && a.game_assets.colliders == b.game_assets.colliders
+        && a.game_assets.embedded_textures == b.game_assets.embedded_textures
+        && a.game_assets.character_skin == b.game_assets.character_skin
+        && a.game_assets.character_ragdoll == b.game_assets.character_ragdoll
+        && a.game_assets.character_sockets == b.game_assets.character_sockets
+        && a.scene_graph == b.scene_graph
+}
+
 fn check_content_with(c: &Content, check: ContentCheck) -> Result<()> {
     if let Some(p) = &c.program {
         if check.program_definition {
@@ -325,6 +392,9 @@ fn check_content_with(c: &Content, check: ContentCheck) -> Result<()> {
             }
             check_selection(&c.mesh, s)?;
         }
+    }
+    if !c.scene_graph.is_empty() {
+        c.scene_graph.validate_with(check.mesh)?;
     }
     components::check(c)?;
     Ok(())
@@ -353,6 +423,8 @@ impl Document {
                     mesh,
                     selections: BTreeMap::new(),
                     outputs: BTreeMap::new(),
+                    game_assets: GameAssetState::default(),
+                    scene_graph: SceneGraph::default(),
                 },
                 history: vec![],
                 cursor: 0,
@@ -368,6 +440,177 @@ impl Document {
     }
     pub fn revision(&self) -> u64 {
         self.state.revision
+    }
+    /// Revision at which the currently active `Content` snapshot was originally committed.
+    /// Matches `revision()` on forward commits and points to the restored revision after `undo`/`redo`.
+    pub fn content_revision(&self) -> u64 {
+        if self.state.cursor > 0 {
+            self.state.history[self.state.cursor - 1].receipt.revision
+        } else if !self.state.history.is_empty() {
+            self.state.history_base_revision.unwrap_or(0)
+        } else {
+            self.state.revision
+        }
+    }
+    pub fn game_assets(&self) -> &GameAssetState {
+        &self.state.content.game_assets
+    }
+    /// Update the high-poly baking reference mesh on this document without consuming a history slot.
+    /// Preserved across `undo`/`redo` (for high-to-low baking workflows) and serialized in checkpoints.
+    pub fn set_high_poly_source(&mut self, mesh: Option<PolyMesh>) {
+        self.state.content.game_assets.high_poly_source = mesh;
+    }
+    pub fn prepare_game_assets(
+        &mut self,
+        request_id: impl Into<String>,
+        state: GameAssetState,
+        executor: &mut impl Executor,
+    ) -> Result<PreparedTransaction> {
+        self.prepare_commands(
+            request_id,
+            vec![Command::SetGameAssets {
+                state: Box::new(state),
+            }],
+            executor,
+        )
+    }
+    pub fn apply_game_assets(
+        &mut self,
+        request_id: impl Into<String>,
+        state: GameAssetState,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let prepared = self.prepare_game_assets(request_id, state, executor)?;
+        self.commit(prepared)
+    }
+    pub fn scene_graph(&self) -> &SceneGraph {
+        &self.state.content.scene_graph
+    }
+    pub fn prepare_scene_graph(
+        &mut self,
+        request_id: impl Into<String>,
+        graph: SceneGraph,
+        executor: &mut impl Executor,
+    ) -> Result<PreparedTransaction> {
+        self.prepare_commands(
+            request_id,
+            vec![Command::SetSceneGraph {
+                graph: Box::new(graph),
+            }],
+            executor,
+        )
+    }
+    pub fn apply_scene_graph(
+        &mut self,
+        request_id: impl Into<String>,
+        graph: SceneGraph,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let prepared = self.prepare_scene_graph(request_id, graph, executor)?;
+        self.commit(prepared)
+    }
+    /// Transactionally inserts or replaces a named [`SceneNode`] inside the document's scene graph.
+    pub fn upsert_scene_node(
+        &mut self,
+        request_id: impl Into<String>,
+        node: SceneNode,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        graph.nodes.insert(node.name.clone(), node);
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Transactionally removes a named [`SceneNode`] (rejecting unknown names or parents with children).
+    pub fn remove_scene_node(
+        &mut self,
+        request_id: impl Into<String>,
+        name: &str,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        if !graph.nodes.contains_key(name) {
+            return Err(DocumentError::Invalid(format!(
+                "unknown scene node '{name}'"
+            )));
+        }
+        if graph
+            .nodes
+            .values()
+            .any(|n| n.parent.as_deref() == Some(name))
+        {
+            return Err(DocumentError::Invalid(format!(
+                "cannot remove scene node '{name}' while child nodes reference it"
+            )));
+        }
+        graph.nodes.remove(name);
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Transactionally updates one scene node's local rigid transform.
+    pub fn set_scene_node_transform(
+        &mut self,
+        request_id: impl Into<String>,
+        name: &str,
+        local_transform: mesh_model::assembly::Frame,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        let node = graph
+            .nodes
+            .get_mut(name)
+            .ok_or_else(|| DocumentError::Invalid(format!("unknown scene node '{name}'")))?;
+        node.local_transform = local_transform;
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Solves a geometric [`MateConstraint`] for `node_name`, updates its `local_transform` and
+    /// `mate`, and commits the updated scene graph atomically.
+    pub fn apply_mate_constraint(
+        &mut self,
+        request_id: impl Into<String>,
+        node_name: &str,
+        mate: MateConstraint,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        let solved_local = graph.solve_mate_constraint(node_name, &mate)?;
+        let node = graph
+            .nodes
+            .get_mut(node_name)
+            .ok_or_else(|| DocumentError::Invalid(format!("unknown scene node '{node_name}'")))?;
+        node.local_transform = solved_local;
+        node.mate = Some(mate);
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Resolves world-space transforms for every node in the published [`SceneGraph`].
+    pub fn resolve_world_transforms(
+        &self,
+    ) -> Result<BTreeMap<String, mesh_model::assembly::Frame>> {
+        self.state.content.scene_graph.resolve_world_transforms()
+    }
+    /// Appends a parametric step directly to an active [`program::Program`] without baking it,
+    /// regenerating and committing the updated document atomically.
+    pub fn append_program_step_live(
+        &mut self,
+        request_id: impl Into<String>,
+        step: program::Step,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut definition = self
+            .state
+            .content
+            .program
+            .as_ref()
+            .ok_or_else(|| program::failure(None, "no active program"))?
+            .definition
+            .clone();
+        definition.append_step_live(step)?;
+        let prepared = self.prepare_commands(
+            request_id,
+            vec![Command::ReplaceProgram {
+                program: definition,
+            }],
+            executor,
+        )?;
+        self.commit(prepared)
     }
     /// Read-only delivery metadata. A stamp older than revision() is stale data.
     pub fn dimension_target(&self) -> Option<&DimensionTarget> {
@@ -422,6 +665,9 @@ impl Document {
         }
         if let Some(program) = &self.state.content.program {
             mesh_model::spatial::remember_validated_mesh(&program.base);
+        }
+        for node in self.state.content.scene_graph.nodes.values() {
+            mesh_model::spatial::remember_validated_mesh(&node.mesh);
         }
     }
     fn with_published_mesh_reuse<T>(&self, f: impl FnOnce() -> T) -> T {
@@ -638,6 +884,15 @@ impl Document {
                 if candidate.program.take().is_none() {
                     return Err(program::failure(None, "no active program"));
                 }
+                return Ok(());
+            }
+            Command::SetGameAssets { state } => {
+                candidate.game_assets = (**state).clone();
+                return Ok(());
+            }
+            Command::SetSceneGraph { graph } => {
+                graph.validate()?;
+                candidate.scene_graph = (**graph).clone();
                 return Ok(());
             }
             _ if candidate.program.is_some() => {
@@ -958,6 +1213,8 @@ impl Document {
             | Command::SetParameters { .. }
             | Command::ReplaceProgram { .. }
             | Command::BakeProgram {}
+            | Command::SetGameAssets { .. }
+            | Command::SetSceneGraph { .. }
             | Command::CheckGoals { .. } => unreachable!("handled before ordinary commands"),
             Command::ApplyToTarget { .. }
             | Command::SelectTarget { .. }
@@ -1033,12 +1290,16 @@ impl Document {
     ) -> Result<()> {
         state.definition.validate()?;
         let (created, removed) = diff_mesh_entities(&candidate.mesh, &state.base);
+        let preserved_game_assets = candidate.game_assets.clone();
+        let preserved_scene_graph = candidate.scene_graph.clone();
         *candidate = Content {
             components: BTreeMap::new(),
             program: None,
             mesh: state.base.clone(),
             selections: BTreeMap::new(),
             outputs: BTreeMap::new(),
+            game_assets: preserved_game_assets,
+            scene_graph: preserved_scene_graph,
         };
         let mut regen_validation = CandidateValidation {
             mesh_validated: true,
@@ -1226,9 +1487,13 @@ impl Document {
             .revision
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
+        let preserved_high_poly = self.state.content.game_assets.high_poly_source.clone();
         self.state.cursor -= 1;
         self.query_index.reset(false);
         self.state.content = self.state.history[self.state.cursor].before.clone();
+        if self.state.content.game_assets.high_poly_source.is_none() {
+            self.state.content.game_assets.high_poly_source = preserved_high_poly;
+        }
         self.state.revision = revision;
         Ok(())
     }
@@ -1241,8 +1506,12 @@ impl Document {
             .revision
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
+        let preserved_high_poly = self.state.content.game_assets.high_poly_source.clone();
         self.query_index.reset(false);
         self.state.content = self.state.history[self.state.cursor].after.clone();
+        if self.state.content.game_assets.high_poly_source.is_none() {
+            self.state.content.game_assets.high_poly_source = preserved_high_poly;
+        }
         self.state.cursor += 1;
         self.state.revision = revision;
         Ok(())
@@ -1317,17 +1586,19 @@ impl Document {
                 ));
             }
             previous_revision = entry.receipt.revision;
-            let before_matches_previous = previous.is_some_and(|p| p == &entry.before);
-            let before_matches_current =
-                index == 0 && self.state.cursor == 0 && entry.before == self.state.content;
+            let before_matches_previous =
+                previous.is_some_and(|p| content_eq_ignoring_high_poly(p, &entry.before));
+            let before_matches_current = index == 0
+                && self.state.cursor == 0
+                && content_eq_ignoring_high_poly(&entry.before, &self.state.content);
             if before_matches_current {
                 cursor_matches_content = true;
             }
             if !before_matches_previous && !before_matches_current {
                 check_content_with(&entry.before, content_check)?;
             }
-            let after_matches_current =
-                index + 1 == self.state.cursor && entry.after == self.state.content;
+            let after_matches_current = index + 1 == self.state.cursor
+                && content_eq_ignoring_high_poly(&entry.after, &self.state.content);
             if after_matches_current {
                 cursor_matches_content = true;
             } else {

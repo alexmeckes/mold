@@ -238,10 +238,10 @@ is 9,522,255 bytes, within the unchanged 64 MiB bound. All ten area-normal shell
 reject on each backend; shell subdivision is therefore unexecuted. These are
 required failures, so the construction workflow and full milestone do not pass.
 
-The [retained evidence](../artifacts/dimensional-junction-modeling/README.md)
+The retained evidence (`artifacts/dimensional-junction-modeling/README.md`, archived)
 records implementation revision `9703a12` and frozen workflow executable SHA256
 `73a729388b7bce5222397e67f3b9242266f5667a02400292d1864f08e4ce257d`.
-Its [stage and quality matrix](../artifacts/dimensional-junction-modeling/runs/matrix-comparison/stage-and-quality-matrix.json)
+Its stage and quality matrix (`artifacts/dimensional-junction-modeling/runs/matrix-comparison/stage-and-quality-matrix.json`, archived)
 retains every per-domain metric and all diagnostic increases relative to nominal.
 Each Y variant uses its own frozen target; those differences are not an original-
 panel same-target quality comparison or a new Y fidelity gate. Portable native
@@ -406,7 +406,7 @@ the exact 242-face selection,
 `-0.5` and radius `0.125` reject atomically at `physical radius requires straight
 sampled collar and wall bands`. No original candidate publishes; its unchanged
 2,890-sample joint quality evaluation remains unexecuted. The independently
-reproduced [coordinate diagnostic](../artifacts/curved-junction-precision/curved-coordinate-diagnostic/README.md)
+reproduced coordinate diagnostic (`artifacts/curved-junction-precision/curved-coordinate-diagnostic/README.md`, archived)
 finds sufficient physical room for every radius trim. Its lower-mouth chart wall
 residuals are approximately `2.15e-5`, above the unchanged `1e-5` anchor bound,
 although the authored physical 3D walls are nearly straight. This diagnostic uses
@@ -436,7 +436,7 @@ The [coordinate precision prototype](coordinate-precision-prototype.md) separate
 compares complete private f64 and anchored shell candidates against the frozen
 placement failures. Its numerical results support a deliberate representation
 change; they do not provide production shell publication, native replay or GPU
-execution of precise coordinates. The [retained fidelity reassessment](../artifacts/curved-junction-precision/fidelity/README.md)
+execution of precise coordinates. The retained fidelity reassessment (`artifacts/curved-junction-precision/fidelity/README.md`, archived)
 also leaves every previously constructed Y variant below the adopted shape gate.
 The retained nearest-mode milestone remains partial. Improved junction shape
 fidelity and the production solid workflow still require independent acceptance;
@@ -509,7 +509,7 @@ alone never changes blend length, and the original probe has no such override.
 The nominal synthetic blend-2 placement rejection remains a separate required
 regression result rather than being relabeled as this control.
 
-The [inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) records
+The inverse-chart evidence (`artifacts/inverse-profile-charts/README.md`, archived) records
 45 successful original-mouth kernel inverses with passing band validation and
 independent per-sample agreement. This clears the recorded nearest-chart band
 mismatch for the bounded inverse mode. It does not clear the following placement

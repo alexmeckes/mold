@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'sdk/python'))
-from mesh_glb_check import check_glb, GlbCheckError
+from mold._legacy.mesh_glb_check import check_glb, GlbCheckError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "oracles"))
 

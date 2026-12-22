@@ -2,74 +2,8 @@
 use super::*;
 use serde_json::{Value, json};
 mod textures;
+pub use mold_runtime::{AlphaMode, ClearcoatSpec, Material, TextureReference, UvTransform};
 pub use textures::{EmbeddedTextures, validate_embedded_textures};
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum AlphaMode {
-    #[default]
-    Opaque,
-    Mask,
-    Blend,
-}
-/// External URI relative to the GLB; resources must be distributed beside the asset.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct TextureReference {
-    pub uri: String,
-    #[serde(default)]
-    pub tex_coord: u32,
-}
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Material {
-    pub base_color: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub double_sided: bool,
-    #[serde(default)]
-    pub alpha_mode: Option<AlphaMode>,
-    #[serde(default = "default_cutoff")]
-    pub alpha_cutoff: f32,
-    #[serde(default)]
-    pub base_color_texture: Option<TextureReference>,
-    #[serde(default)]
-    pub metallic_roughness_texture: Option<TextureReference>,
-    #[serde(default)]
-    pub normal_texture: Option<TextureReference>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub emissive_factor: [f32; 3],
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub normal_scale: Option<f32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub occlusion_texture: Option<TextureReference>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub occlusion_strength: Option<f32>,
-}
-fn default_cutoff() -> f32 {
-    0.5
-}
-impl Default for Material {
-    fn default() -> Self {
-        Self {
-            base_color: [0.7, 0.7, 0.7, 1.],
-            metallic: 0.,
-            roughness: 0.8,
-            double_sided: false,
-            alpha_mode: None,
-            alpha_cutoff: 0.5,
-            base_color_texture: None,
-            metallic_roughness_texture: None,
-            normal_texture: None,
-            name: None,
-            emissive_factor: [0.; 3],
-            normal_scale: None,
-            occlusion_texture: None,
-            occlusion_strength: None,
-        }
-    }
-}
 
 pub struct BundleLod<'a> {
     pub level: usize,
@@ -546,6 +480,7 @@ pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), Mo
             &mat.metallic_roughness_texture,
             &mat.normal_texture,
             &mat.occlusion_texture,
+            &mat.emissive_texture,
         ]
         .into_iter()
         .flatten()
@@ -602,6 +537,45 @@ pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), Mo
             return Err(invalid("occlusion_strength must be finite in 0..1"));
         }
         if mat
+            .emissive_strength
+            .is_some_and(|s| !s.is_finite() || s < 0.0)
+        {
+            return Err(invalid("emissive_strength must be finite and nonnegative"));
+        }
+        if let Some(tf) = mat.uv_transform
+            && (!tf.offset[0].is_finite()
+                || !tf.offset[1].is_finite()
+                || !tf.rotation.is_finite()
+                || !tf.scale[0].is_finite()
+                || !tf.scale[1].is_finite())
+        {
+            return Err(invalid(
+                "uv_transform offset, rotation, and scale must be finite",
+            ));
+        }
+        if let Some(cc) = mat.clearcoat
+            && (!cc.factor.is_finite()
+                || !(0.0..=1.0).contains(&cc.factor)
+                || !cc.roughness.is_finite()
+                || !(0.0..=1.0).contains(&cc.roughness))
+        {
+            return Err(invalid(
+                "clearcoat factor and roughness must be finite in 0..1",
+            ));
+        }
+        if mat
+            .transmission_factor
+            .is_some_and(|t| !t.is_finite() || !(0.0..=1.0).contains(&t))
+        {
+            return Err(invalid("transmission_factor must be finite in 0..1"));
+        }
+        if mat
+            .ior
+            .is_some_and(|ior| !ior.is_finite() || (ior != 0.0 && ior < 1.0))
+        {
+            return Err(invalid("ior must be finite and >= 1.0 (or 0.0)"));
+        }
+        if mat
             .name
             .as_deref()
             .is_some_and(|n| n.is_empty() || n.len() > 256 || n.chars().any(char::is_control))
@@ -645,6 +619,7 @@ fn build_material_json<'a>(
     images: &mut Vec<Value>,
     textures: &mut Vec<Value>,
     embedded_images: &mut Vec<(&'a [u8], usize)>,
+    extensions_used: &mut BTreeSet<&'static str>,
 ) -> Value {
     let fallback_name = format!("material_{material_id}");
     let mat_name = mat.name.as_deref().unwrap_or(&fallback_name);
@@ -680,6 +655,7 @@ fn build_material_json<'a>(
         ),
         (&mat.normal_texture, "normalTexture", false),
         (&mat.occlusion_texture, "occlusionTexture", false),
+        (&mat.emissive_texture, "emissiveTexture", false),
     ] {
         if let Some(texture) = texture {
             let image_index = if let Some(bytes) = embedded.get(&texture.uri) {
@@ -725,12 +701,54 @@ fn build_material_json<'a>(
             {
                 info["strength"] = json!(strength);
             }
+            if let Some(tf) = mat.uv_transform {
+                extensions_used.insert("KHR_texture_transform");
+                info["extensions"] = json!({
+                    "KHR_texture_transform": {
+                        "offset": tf.offset,
+                        "rotation": tf.rotation,
+                        "scale": tf.scale
+                    }
+                });
+            }
             if pbr {
                 value["pbrMetallicRoughness"][name] = info;
             } else {
                 value[name] = info;
             }
         }
+    }
+    let mut mat_extensions = serde_json::Map::new();
+    if let Some(strength) = mat.emissive_strength {
+        extensions_used.insert("KHR_materials_emissive_strength");
+        mat_extensions.insert(
+            "KHR_materials_emissive_strength".to_owned(),
+            json!({ "emissiveStrength": strength }),
+        );
+    }
+    if let Some(cc) = mat.clearcoat {
+        extensions_used.insert("KHR_materials_clearcoat");
+        mat_extensions.insert(
+            "KHR_materials_clearcoat".to_owned(),
+            json!({
+                "clearcoatFactor": cc.factor,
+                "clearcoatRoughnessFactor": cc.roughness
+            }),
+        );
+    }
+    if let Some(tf) = mat.transmission_factor {
+        extensions_used.insert("KHR_materials_transmission");
+        mat_extensions.insert(
+            "KHR_materials_transmission".to_owned(),
+            json!({ "transmissionFactor": tf }),
+        );
+    }
+    if let Some(ior) = mat.ior {
+        extensions_used.insert("KHR_materials_ior");
+        mat_extensions.insert("KHR_materials_ior".to_owned(), json!({ "ior": ior }));
+    }
+    if !mat_extensions.is_empty() {
+        value["extensions"] = Value::Object(mat_extensions);
     }
     value
 }
@@ -1067,6 +1085,7 @@ fn glb_encoded_parts(
     let mut images = Vec::with_capacity(embedded.len());
     let mut textures = Vec::with_capacity(embedded.len());
     let mut embedded_images: Vec<(&[u8], usize)> = Vec::with_capacity(embedded.len());
+    let mut extensions_used = BTreeSet::<&'static str>::new();
     for ((material, tris, mat), (tangents, mikk_compatible)) in
         group_vec.into_iter().zip(tangent_results)
     {
@@ -1086,6 +1105,7 @@ fn glb_encoded_parts(
             &mut images,
             &mut textures,
             &mut embedded_images,
+            &mut extensions_used,
         );
         materials.push(value);
         primitives.push(write_visual_primitive(
@@ -1126,6 +1146,9 @@ fn glb_encoded_parts(
     if !images.is_empty() {
         root["images"] = json!(images);
         root["textures"] = json!(textures);
+    }
+    if !extensions_used.is_empty() {
+        root["extensionsUsed"] = json!(extensions_used.into_iter().collect::<Vec<_>>());
     }
     Ok((root, data, normals))
 }
@@ -1209,6 +1232,7 @@ pub fn glb_bundle(
     let mut images = Vec::<Value>::new();
     let mut texture_entries = Vec::<Value>::new();
     let mut embedded_images: Vec<(&[u8], usize)> = Vec::new();
+    let mut extensions_used = BTreeSet::<&'static str>::new();
     let mut material_indices = BTreeMap::<u32, usize>::new();
 
     let all_visual_meshes: Vec<(usize, &PolyMesh)> = std::iter::once((0usize, bundle.lod0))
@@ -1239,6 +1263,7 @@ pub fn glb_bundle(
             &mut images,
             &mut texture_entries,
             &mut embedded_images,
+            &mut extensions_used,
         );
         materials.push(value);
         material_indices.insert(mat_id, mat_index);
@@ -1506,6 +1531,9 @@ pub fn glb_bundle(
     if !images.is_empty() {
         root["images"] = json!(images);
         root["textures"] = json!(texture_entries);
+    }
+    if !extensions_used.is_empty() {
+        root["extensionsUsed"] = json!(extensions_used.into_iter().collect::<Vec<_>>());
     }
     pack_glb_container(&root, data)
 }

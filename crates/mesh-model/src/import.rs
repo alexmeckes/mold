@@ -3,7 +3,7 @@
 
 use crate::assembly::Frame;
 use crate::character_skin;
-use crate::game::export::{AlphaMode, Material, TextureReference};
+use crate::game::export::{AlphaMode, ClearcoatSpec, Material, TextureReference, UvTransform};
 use crate::{
     EdgeId, FaceId, FaceShading, ModelError, PolyEdge, PolyFace, PolyMesh, QuadDiagonal, VertexId,
     add_vertex, alloc, cross, dot, invalid, key, rebuild_edges_with_boundary, sub, unsupported,
@@ -1870,28 +1870,7 @@ fn json_f64_array<const N: usize>(value: &Value) -> Result<[f64; N], ModelError>
     Ok(out)
 }
 
-fn parse_gltf_node_matrix(node: &Value) -> Result<Mat4, ModelError> {
-    if let Some(mat_val) = node.get("matrix") {
-        let vals = json_f64_array::<16>(mat_val)?;
-        let mut m = [[0.0_f64; 4]; 4];
-        for (col, chunk) in vals.as_chunks::<4>().0.iter().enumerate() {
-            m[col] = *chunk;
-        }
-        return Ok(m);
-    }
-
-    let t = match node.get("translation") {
-        Some(v) => json_f64_array::<3>(v)?,
-        None => [0.0, 0.0, 0.0],
-    };
-    let s = match node.get("scale") {
-        Some(v) => json_f64_array::<3>(v)?,
-        None => [1.0, 1.0, 1.0],
-    };
-    let mut q = match node.get("rotation") {
-        Some(v) => json_f64_array::<4>(v)?,
-        None => [0.0, 0.0, 0.0, 1.0],
-    };
+fn mat4_from_trs(t: [f64; 3], mut q: [f64; 4], s: [f64; 3]) -> Mat4 {
     let q_len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
     if q_len.is_finite() && q_len > 1e-18 {
         q = q.map(|c| c / q_len);
@@ -1911,12 +1890,37 @@ fn parse_gltf_node_matrix(node: &Value) -> Result<Mat4, ModelError> {
     let r12 = 2.0 * (y * z - x * w);
     let r22 = 1.0 - 2.0 * (x * x + y * y);
 
-    Ok([
+    [
         [r00 * s[0], r10 * s[0], r20 * s[0], 0.0],
         [r01 * s[1], r11 * s[1], r21 * s[1], 0.0],
         [r02 * s[2], r12 * s[2], r22 * s[2], 0.0],
         [t[0], t[1], t[2], 1.0],
-    ])
+    ]
+}
+
+fn parse_gltf_node_matrix(node: &Value) -> Result<Mat4, ModelError> {
+    if let Some(mat_val) = node.get("matrix") {
+        let vals = json_f64_array::<16>(mat_val)?;
+        let mut m = [[0.0_f64; 4]; 4];
+        for (col, chunk) in vals.as_chunks::<4>().0.iter().enumerate() {
+            m[col] = *chunk;
+        }
+        return Ok(m);
+    }
+
+    let t = match node.get("translation") {
+        Some(v) => json_f64_array::<3>(v)?,
+        None => [0.0, 0.0, 0.0],
+    };
+    let s = match node.get("scale") {
+        Some(v) => json_f64_array::<3>(v)?,
+        None => [1.0, 1.0, 1.0],
+    };
+    let q = match node.get("rotation") {
+        Some(v) => json_f64_array::<4>(v)?,
+        None => [0.0, 0.0, 0.0, 1.0],
+    };
+    Ok(mat4_from_trs(t, q, s))
 }
 
 fn lod_level_from_name(name: &str) -> Option<u32> {
@@ -2279,6 +2283,28 @@ fn parse_gltf_embedded_pngs(doc: &Value, bin: &[u8]) -> ParsedGltfImages {
     }
 }
 
+fn parse_gltf_uv_transform(tex_info: Option<&Value>) -> Option<UvTransform> {
+    let tf = tex_info?.get("extensions")?.get("KHR_texture_transform")?;
+    let offset = match tf.get("offset") {
+        Some(v) => json_f64_array::<2>(v).ok()?.map(|c| c as f32),
+        None => [0.0, 0.0],
+    };
+    let rotation = match tf.get("rotation").and_then(Value::as_f64) {
+        Some(r) if r.is_finite() => r as f32,
+        Some(_) => return None,
+        None => 0.0,
+    };
+    let scale = match tf.get("scale") {
+        Some(v) => json_f64_array::<2>(v).ok()?.map(|c| c as f32),
+        None => [1.0, 1.0],
+    };
+    Some(UvTransform {
+        offset,
+        rotation,
+        scale,
+    })
+}
+
 fn parse_gltf_texture_ref(
     tex_info: Option<&Value>,
     images: &ParsedGltfImages,
@@ -2375,6 +2401,66 @@ fn parse_gltf_materials(
             && strength.is_finite()
         {
             mat.occlusion_strength = Some(strength as f32);
+        }
+        mat.emissive_texture = parse_gltf_texture_ref(item.get("emissiveTexture"), images);
+        let pbr = item.get("pbrMetallicRoughness");
+        mat.uv_transform = [
+            pbr.and_then(|p| p.get("baseColorTexture")),
+            pbr.and_then(|p| p.get("metallicRoughnessTexture")),
+            item.get("normalTexture"),
+            item.get("occlusionTexture"),
+            item.get("emissiveTexture"),
+        ]
+        .into_iter()
+        .find_map(parse_gltf_uv_transform);
+        if let Some(ext) = item.get("extensions") {
+            if let Some(es) = ext
+                .get("KHR_materials_emissive_strength")
+                .and_then(|e| e.get("emissiveStrength"))
+                .and_then(Value::as_f64)
+                && es.is_finite()
+                && es >= 0.0
+            {
+                mat.emissive_strength = Some(es as f32);
+            }
+            if let Some(cc) = ext.get("KHR_materials_clearcoat") {
+                let factor = cc
+                    .get("clearcoatFactor")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                let roughness = cc
+                    .get("clearcoatRoughnessFactor")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                if factor.is_finite()
+                    && (0.0..=1.0).contains(&factor)
+                    && roughness.is_finite()
+                    && (0.0..=1.0).contains(&roughness)
+                {
+                    mat.clearcoat = Some(ClearcoatSpec {
+                        factor: factor as f32,
+                        roughness: roughness as f32,
+                    });
+                }
+            }
+            if let Some(tf) = ext
+                .get("KHR_materials_transmission")
+                .and_then(|e| e.get("transmissionFactor"))
+                .and_then(Value::as_f64)
+                && tf.is_finite()
+                && (0.0..=1.0).contains(&tf)
+            {
+                mat.transmission_factor = Some(tf as f32);
+            }
+            if let Some(ior) = ext
+                .get("KHR_materials_ior")
+                .and_then(|e| e.get("ior"))
+                .and_then(Value::as_f64)
+                && ior.is_finite()
+                && (ior == 0.0 || ior >= 1.0)
+            {
+                mat.ior = Some(ior as f32);
+            }
         }
         materials.insert(slot, mat);
     }
@@ -3041,7 +3127,48 @@ impl GlbExtractContext<'_> {
                 Some(skin_idx) => self.ensure_active_skin(skin_idx as usize, node_index),
                 None => false,
             };
-            self.extract_mesh(mesh_idx as usize, world, use_skin)?;
+            if let Some(attrs) = node
+                .get("extensions")
+                .and_then(|e| e.get("EXT_mesh_gpu_instancing"))
+                .and_then(|ext| ext.get("attributes"))
+            {
+                let translations = match attrs.get("TRANSLATION").and_then(Value::as_u64) {
+                    Some(idx) => Some(read_glb_vec3_f32(self.doc, self.bin, idx as usize)?),
+                    None => None,
+                };
+                let rotations = match attrs.get("ROTATION").and_then(Value::as_u64) {
+                    Some(idx) => Some(read_glb_vec4_f32(self.doc, self.bin, idx as usize)?),
+                    None => None,
+                };
+                let scales = match attrs.get("SCALE").and_then(Value::as_u64) {
+                    Some(idx) => Some(read_glb_vec3_f32(self.doc, self.bin, idx as usize)?),
+                    None => None,
+                };
+                let count = translations
+                    .as_ref()
+                    .map(Vec::len)
+                    .or_else(|| rotations.as_ref().map(Vec::len))
+                    .or_else(|| scales.as_ref().map(Vec::len))
+                    .unwrap_or(0);
+                for i in 0..count {
+                    let t = translations
+                        .as_ref()
+                        .and_then(|v| v.get(i))
+                        .map_or([0.0; 3], |v| v.map(f64::from));
+                    let q = rotations
+                        .as_ref()
+                        .and_then(|v| v.get(i))
+                        .map_or([0.0, 0.0, 0.0, 1.0], |v| v.map(f64::from));
+                    let s = scales
+                        .as_ref()
+                        .and_then(|v| v.get(i))
+                        .map_or([1.0; 3], |v| v.map(f64::from));
+                    let inst_world = mat4_mul(world, mat4_from_trs(t, q, s));
+                    self.extract_mesh(mesh_idx as usize, inst_world, use_skin)?;
+                }
+            } else {
+                self.extract_mesh(mesh_idx as usize, world, use_skin)?;
+            }
         }
         if let Some(children) = node.get("children").and_then(Value::as_array) {
             for child in children {
@@ -4355,6 +4482,7 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
                 &mat.metallic_roughness_texture,
                 &mat.normal_texture,
                 &mat.occlusion_texture,
+                &mat.emissive_texture,
             ]
         })
         .flatten()

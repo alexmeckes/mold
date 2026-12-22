@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'sdk/python'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mesh_box_check
-from mesh_box_check import check_box_difference
-from mesh_export_checks import check_export
-from mesh_solid_policy import box_difference_policy
+from mold._legacy import mesh_box_check
+from mold._legacy.mesh_box_check import check_box_difference
+from mold._legacy.mesh_export_checks import check_export
+from mold._legacy.mesh_solid_policy import box_difference_policy
 from test_mesh_box_check import box, cuboid, combine
 
 

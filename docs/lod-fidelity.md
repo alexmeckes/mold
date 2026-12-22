@@ -142,9 +142,9 @@ source are retained as rejections, without manufacturing a candidate mesh.
 
 This is a measurement driver: a successful process exit means the reports were
 produced, not that quality passed. Read `candidate_quality_screen` and each
-asset's full quality report. See the [recorded comparison](../artifacts/lod-fidelity/README.md)
+asset's full quality report. See the recorded comparison (`artifacts/lod-fidelity/README.md`, archived)
 for improvements, regressions and unexecuted visual review.
 
-The [whole-surface guard comparison](../artifacts/lod-surface-guards/README.md)
+The whole-surface guard comparison (`artifacts/lod-surface-guards/README.md`, archived)
 records the guarded pod result and the housing source-preflight rejection under
 the same thresholds.

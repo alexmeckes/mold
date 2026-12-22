@@ -7,6 +7,7 @@ pub mod authored_curve;
 pub mod authored_path;
 pub mod authored_surface_profiles;
 pub mod binary;
+pub mod bishop_frame;
 pub mod branch_graph;
 pub mod branch_network;
 pub mod branch_surface;
@@ -32,6 +33,7 @@ pub mod indexed_surface;
 pub mod leaf_blade;
 pub mod mirror_weld;
 pub mod moldpack;
+pub mod nurbs;
 pub mod parting_cut;
 pub mod path_deform;
 pub mod perforated_region_extrude;
@@ -172,6 +174,7 @@ pub mod targeted_collapse;
 pub mod vertex_bevel;
 pub mod vertex_slide;
 pub mod wireframe;
+pub mod world_compiler;
 pub mod world_streamer;
 /// Attribute policy for newly generated isolated prismatic bevel strips.
 #[derive(
@@ -195,6 +198,7 @@ pub mod collision;
 pub mod quality;
 use serde::{Deserialize, Serialize};
 pub mod bevel;
+pub mod bevel_planner;
 pub mod bevel_profile;
 pub mod boolean;
 pub mod closed_path_feature;
@@ -209,6 +213,7 @@ pub mod feature_pattern;
 mod fillet;
 pub mod fitted_panel;
 pub mod game;
+pub mod general_bevel;
 pub mod integrated_panel;
 mod lattice;
 mod local_bevel;
@@ -251,7 +256,11 @@ pub mod subdivision_surface;
 pub mod surface_attach;
 pub mod surface_path;
 pub mod surface_region;
-pub use boolean::BooleanKind;
+pub use boolean::{
+    ArrangementBooleanKind, ArrangementOptions, ArrangementReport, BooleanKind, BooleanMode,
+    boolean_arrangement, boolean_arrangement_nary, boolean_solid_arrangement,
+    generalized_winding_number,
+};
 pub use loft::LoftSection;
 pub mod constructors;
 pub mod quad;

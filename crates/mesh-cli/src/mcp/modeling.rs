@@ -13,11 +13,14 @@ use mesh_document::{
     targets,
 };
 use mesh_model::{
-    BevelAttributePolicy, BooleanKind, EdgeId, FaceId, Operation, PolyMesh, Primitive,
-    RegionAttributePolicy, VertexId,
+    BooleanKind, EdgeId, FaceId, Operation, PolyMesh, Primitive, RegionAttributePolicy, VertexId,
+    bevel_planner::{
+        BevelTarget, filter_trivalent_edges, try_plan_bevel_component,
+        try_plan_planar_cap_chamfers as plan_planar_cap_chamfers, try_plan_prismatic_subset,
+    },
 };
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "modeling_assembly.rs"]
 mod assembly_verb;
@@ -133,13 +136,14 @@ pub(crate) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "bevel_edges",
-            "Chamfer (segments=1) or round-bevel (segments>1) sharp edges from a named edge/face selection or all sharp edges of the current mesh. Automatically falls back to exact planar-cap chamfers on rounded-rectangle, circular, and tessellated-arc perimeters.",
+            "Chamfer (segments=1) or round-bevel (segments>1) sharp edges from a named edge/face selection or all sharp edges of the current mesh. Automatically falls back to exact planar-cap chamfers on rounded-rectangle, circular, and tessellated-arc perimeters; set auto_clamp=true to safely clamp oversized bevel widths and fall back to general-topology beveling on valence-4+, holed, or Boolean seam edges.",
             json!({
                 "type": "object",
                 "properties": {
                     "target": { "type": "string", "description": "Edge or face selection/output name (e.g. '$top', '$body.edges.top_outer', '$body.faces'), or 'all' (default: all sharp edges of the mesh)." },
                     "width": { "type": "number", "exclusiveMinimum": 0.0, "description": "Positive bevel width." },
                     "segments": { "type": "integer", "minimum": 1, "maximum": 16, "default": 1, "description": "1 = flat chamfer (connected_bevel or planar_cap_chamfer); 2..=16 = rounded_bevel." },
+                    "auto_clamp": { "type": "boolean", "default": false, "description": "Safely clamp oversized bevel widths and enable general-topology bevel fallback for valence-4+, holed, or Boolean seam edges (default false)." },
                     "output_prefix": { "type": "string" },
                     "prepare_only": { "type": "boolean", "default": false },
                     "expected_revision": { "type": "integer", "minimum": 0 },
@@ -1184,1077 +1188,32 @@ fn compile_inset_faces(content: &Content, args: &Map<String, Value>) -> Result<C
     })
 }
 
-fn try_plan_bevel_component(
-    mesh: &PolyMesh,
-    edges: &[EdgeId],
-    width: f32,
-    segments: u32,
-    need_mesh: bool,
-) -> Option<(Operation, &'static str, Option<PolyMesh>)> {
-    if edges.is_empty() {
-        return None;
-    }
-
-    // Cheap O(|F| + |E|) precondition scan so we never invoke `mesh_model::plan` on
-    // kernel variants guaranteed to reject (e.g. >64 edges, holed incident faces,
-    // non-trivalent/creased endpoints, width >= 0.5*edge_len, or non-orthogonal planes).
-    let mut affected_verts: BTreeSet<VertexId> = BTreeSet::new();
-    let mut selected_pairs: BTreeSet<[VertexId; 2]> = BTreeSet::new();
-    for eid in edges {
-        if let Some(edge) = mesh.edges.get(eid) {
-            affected_verts.insert(edge.vertices[0]);
-            affected_verts.insert(edge.vertices[1]);
-            selected_pairs.insert(edge_key(edge.vertices));
-        }
-    }
-    let mut any_incident_hole = false;
-    let mut any_incident_quad_diag = false;
-    let mut face_deg: HashMap<VertexId, usize> = HashMap::with_capacity(affected_verts.len());
-    let mut selected_edge_faces: HashMap<[VertexId; 2], Vec<FaceId>> =
-        HashMap::with_capacity(selected_pairs.len());
-    for (&fid, face) in &mesh.faces {
-        let mut touches = false;
-        for &v in &face.vertices {
-            if affected_verts.contains(&v) {
-                touches = true;
-                *face_deg.entry(v).or_default() += 1;
-            }
-        }
-        if touches {
-            if !face.hole_starts.is_empty() {
-                any_incident_hole = true;
-            }
-            if face.quad_diagonal.is_some() {
-                any_incident_quad_diag = true;
-            }
-            if let Ok(pairs) = face.boundary_corner_pairs() {
-                for (i, j) in pairs {
-                    let ek = edge_key([face.vertices[i], face.vertices[j]]);
-                    if selected_pairs.contains(&ek) {
-                        selected_edge_faces.entry(ek).or_default().push(fid);
-                    }
-                }
-            }
-        }
-    }
-    let mut edge_deg: HashMap<VertexId, usize> = HashMap::with_capacity(affected_verts.len());
-    let mut any_incident_crease = false;
-    let mut any_incident_seam = false;
-    let mut bevel_width_ok = true;
-    let width_f64 = f64::from(width);
-    let single_selected = selected_pairs.len() == 1;
-    for edge in mesh.edges.values() {
-        let mut touches = false;
-        for v in edge.vertices {
-            if affected_verts.contains(&v) {
-                touches = true;
-                *edge_deg.entry(v).or_default() += 1;
-            }
-        }
-        if touches {
-            if edge.crease != 0.0 {
-                any_incident_crease = true;
-            }
-            if edge.seam {
-                any_incident_seam = true;
-            }
-            if bevel_width_ok
-                && !(single_selected && selected_pairs.contains(&edge_key(edge.vertices)))
-                && let (Some(pa), Some(pb)) = (
-                    mesh.vertices.get(&edge.vertices[0]),
-                    mesh.vertices.get(&edge.vertices[1]),
-                )
-            {
-                let d = [
-                    f64::from(pb[0]) - f64::from(pa[0]),
-                    f64::from(pb[1]) - f64::from(pa[1]),
-                    f64::from(pb[2]) - f64::from(pa[2]),
-                ];
-                let len = dot_f64(d, d).sqrt();
-                if width_f64 >= 0.5 * len {
-                    bevel_width_ok = false;
-                }
-            }
-        }
-    }
-    let all_trivalent = affected_verts
-        .iter()
-        .all(|v| face_deg.get(v) == Some(&3) && edge_deg.get(v) == Some(&3));
-    let all_trivalent_no_crease = !any_incident_crease && all_trivalent;
-    let all_interior = selected_pairs.iter().all(|ek| {
-        selected_edge_faces
-            .get(ek)
-            .is_some_and(|adj| adj.len() == 2)
-    });
-    let within_8192 = mesh.vertices.len() <= 8192 && mesh.faces.len() <= 8192;
-
-    let mut candidates: Vec<(Operation, &'static str)> = Vec::with_capacity(4);
-    if segments == 1 {
-        if edges.len() <= 64 && within_8192 && !any_incident_hole && all_trivalent_no_crease {
-            candidates.push((
-                Operation::ConnectedBevel {
-                    edges: edges.to_vec(),
-                    width,
-                },
-                "connected_bevel",
-            ));
-        }
-        if edges.len() <= 256
-            && all_trivalent
-            && bevel_width_ok
-            && all_interior
-            && !any_incident_quad_diag
-        {
-            let mut normal_cache: HashMap<FaceId, Option<[f64; 3]>> = HashMap::new();
-            let all_ortho = selected_pairs.iter().all(|ek| {
-                let Some(adj) = selected_edge_faces.get(ek) else {
-                    return false;
-                };
-                if adj.len() != 2 {
-                    return false;
-                }
-                let n0 = *normal_cache
-                    .entry(adj[0])
-                    .or_insert_with(|| face_normal_f64(mesh, adj[0]).ok());
-                let n1 = *normal_cache
-                    .entry(adj[1])
-                    .or_insert_with(|| face_normal_f64(mesh, adj[1]).ok());
-                match (n0, n1) {
-                    (Some(a), Some(b)) => dot_f64(a, b).abs() <= 1e-5,
-                    _ => false,
-                }
-            });
-            if all_ortho {
-                candidates.push((
-                    Operation::BevelEdges {
-                        edges: edges.to_vec(),
-                        width,
-                    },
-                    "bevel_edges",
-                ));
-            }
-        }
-        if edges.len() <= 256
-            && all_trivalent
-            && bevel_width_ok
-            && all_interior
-            && !any_incident_hole
-            && !any_incident_quad_diag
-        {
-            candidates.push((
-                Operation::ChamferNetwork {
-                    edges: edges.to_vec(),
-                    width,
-                },
-                "chamfer_network",
-            ));
-        }
-        if edges.len() <= 64 && !any_incident_hole && !any_incident_crease && !any_incident_seam {
-            candidates.push((
-                Operation::LocalBevel {
-                    edges: edges.to_vec(),
-                    width,
-                    segments: 1,
-                },
-                "local_bevel",
-            ));
-        }
-    } else {
-        if edges.len() <= 64 && within_8192 && !any_incident_hole && all_trivalent_no_crease {
-            candidates.push((
-                Operation::RoundedBevel {
-                    edges: edges.to_vec(),
-                    width,
-                    segments,
-                },
-                "rounded_bevel",
-            ));
-        }
-        if edges.len() <= 64
-            && edges.len() * (segments as usize) <= 512
-            && !any_incident_hole
-            && !any_incident_crease
-            && !any_incident_seam
-        {
-            candidates.push((
-                Operation::LocalBevel {
-                    edges: edges.to_vec(),
-                    width,
-                    segments,
-                },
-                "local_bevel",
-            ));
-        }
-    }
-    for (op, name) in candidates {
-        if need_mesh {
-            if let Ok((_plan, next_mesh)) = mesh_model::plan_and_evaluate(mesh, &op) {
-                return Some((op, name, Some(next_mesh)));
-            }
-        } else if mesh_model::plan(mesh, &op).is_ok() {
-            return Some((op, name, None));
-        }
-    }
-    None
-}
-
-fn filter_trivalent_edges(mesh: &PolyMesh, edges: &[EdgeId]) -> Vec<EdgeId> {
-    let mut edge_deg: HashMap<VertexId, usize> = HashMap::with_capacity(mesh.vertices.len());
-    for edge in mesh.edges.values() {
-        for v in edge.vertices {
-            *edge_deg.entry(v).or_default() += 1;
-        }
-    }
-    let mut face_deg: HashMap<VertexId, usize> = HashMap::with_capacity(mesh.vertices.len());
-    for face in mesh.faces.values() {
-        for &v in &face.vertices {
-            *face_deg.entry(v).or_default() += 1;
-        }
-    }
-    edges
-        .iter()
-        .copied()
-        .filter(|eid| {
-            mesh.edges.get(eid).is_some_and(|e| {
-                e.crease == 0.0
-                    && e.vertices
-                        .iter()
-                        .all(|v| edge_deg.get(v) == Some(&3) && face_deg.get(v) == Some(&3))
-            })
-        })
-        .collect()
-}
-
-fn face_edge_neighbor(
-    face: &mesh_model::PolyFace,
-    v: VertexId,
-    other: VertexId,
-) -> Option<VertexId> {
-    let pairs = face.boundary_corner_pairs().ok()?;
-    for (i, j) in pairs {
-        let a = face.vertices[i];
-        let b = face.vertices[j];
-        if a == v && b != other {
-            return Some(b);
-        }
-        if b == v && a != other {
-            return Some(a);
-        }
-    }
-    None
-}
-
-fn try_plan_prismatic_subset(
-    mesh: &PolyMesh,
-    edges: &[EdgeId],
-    width: f32,
-    segments: u32,
-    need_mesh: bool,
-) -> Option<(Operation, &'static str, usize, Option<PolyMesh>)> {
-    if edges.is_empty()
-        || mesh.vertices.len() > 8192
-        || mesh.faces.len() > 8192
-        || !width.is_finite()
-        || width <= 0.0
-        || !(1..=16).contains(&segments)
-    {
-        return None;
-    }
-
-    // Build one O(|F| + |E|) incidence map and pre-filter candidates in O(1)/edge
-    // matching `mesh_model::bevel_profile` preconditions so we batch up to 32
-    // endpoint-disjoint edges in a single kernel call instead of probing one-by-one.
-    let mut edge_faces: HashMap<[VertexId; 2], Vec<FaceId>> =
-        HashMap::with_capacity(mesh.edges.len());
-    let mut vertex_faces: HashMap<VertexId, Vec<FaceId>> =
-        HashMap::with_capacity(mesh.vertices.len());
-    for (&fid, face) in &mesh.faces {
-        for &v in &face.vertices {
-            vertex_faces.entry(v).or_default().push(fid);
-        }
-        if let Ok(pairs) = face.boundary_corner_pairs() {
-            for (i, j) in pairs {
-                edge_faces
-                    .entry(edge_key([face.vertices[i], face.vertices[j]]))
-                    .or_default()
-                    .push(fid);
-            }
-        }
-    }
-    let mut vertex_edges: HashMap<VertexId, Vec<&mesh_model::PolyEdge>> =
-        HashMap::with_capacity(mesh.vertices.len());
-    for edge in mesh.edges.values() {
-        for v in edge.vertices {
-            vertex_edges.entry(v).or_default().push(edge);
-        }
-    }
-
-    let mut face_normal_cache: HashMap<FaceId, Option<[f64; 3]>> = HashMap::new();
-    let mut get_planar_normal = |fid: FaceId| -> Option<[f64; 3]> {
-        if let Some(&cached) = face_normal_cache.get(&fid) {
-            return cached;
-        }
-        let computed = (|| -> Option<[f64; 3]> {
-            let f = mesh.faces.get(&fid)?;
-            let o = mesh.vertices.get(&f.vertices[0])?;
-            let o64 = [f64::from(o[0]), f64::from(o[1]), f64::from(o[2])];
-            let pairs = f.boundary_corner_pairs().ok()?;
-            let mut n = [0.0f64; 3];
-            for (i, j) in pairs {
-                let pa = mesh.vertices.get(&f.vertices[i])?;
-                let pb = mesh.vertices.get(&f.vertices[j])?;
-                let da = [
-                    f64::from(pa[0]) - o64[0],
-                    f64::from(pa[1]) - o64[1],
-                    f64::from(pa[2]) - o64[2],
-                ];
-                let db = [
-                    f64::from(pb[0]) - o64[0],
-                    f64::from(pb[1]) - o64[1],
-                    f64::from(pb[2]) - o64[2],
-                ];
-                let c = cross_f64(da, db);
-                n[0] += c[0];
-                n[1] += c[1];
-                n[2] += c[2];
-            }
-            let n_len = dot_f64(n, n).sqrt();
-            if !n_len.is_finite() || n_len <= 0.0 {
-                return None;
-            }
-            let nu = [n[0] / n_len, n[1] / n_len, n[2] / n_len];
-            let mut extent = 0.0f64;
-            for &vid in &f.vertices {
-                let pv = mesh.vertices.get(&vid)?;
-                let dv = [
-                    f64::from(pv[0]) - o64[0],
-                    f64::from(pv[1]) - o64[1],
-                    f64::from(pv[2]) - o64[2],
-                ];
-                extent = extent.max(dot_f64(dv, dv).sqrt());
-            }
-            let tol = extent.max(1e-20) * 1e-6;
-            for &vid in &f.vertices {
-                let pv = mesh.vertices.get(&vid)?;
-                let dv = [
-                    f64::from(pv[0]) - o64[0],
-                    f64::from(pv[1]) - o64[1],
-                    f64::from(pv[2]) - o64[2],
-                ];
-                if dot_f64(dv, nu).abs() > tol {
-                    return None;
-                }
-            }
-            Some(nu)
-        })();
-        face_normal_cache.insert(fid, computed);
-        computed
-    };
-
-    let width_f64 = f64::from(width);
-    let mut passing = Vec::new();
-    for &eid in edges {
-        let Some(edge) = mesh.edges.get(&eid) else {
-            continue;
-        };
-        let ek = edge_key(edge.vertices);
-        let Some(adj) = edge_faces.get(&ek) else {
-            continue;
-        };
-        if adj.len() != 2 {
-            continue;
-        }
-        let (f1, f2) = (adj[0], adj[1]);
-        let first = &mesh.faces[&f1];
-        let second = &mesh.faces[&f2];
-        if !first.hole_starts.is_empty() || !second.hole_starts.is_empty() {
-            continue;
-        }
-        let Ok(first_pairs) = first.boundary_corner_pairs() else {
-            continue;
-        };
-        let Some((a, b)) = first_pairs.into_iter().find_map(|(i, j)| {
-            let va = first.vertices[i];
-            let vb = first.vertices[j];
-            (edge_key([va, vb]) == ek).then_some((va, vb))
-        }) else {
-            continue;
-        };
-        let (Some(pa), Some(pb)) = (mesh.vertices.get(&a), mesh.vertices.get(&b)) else {
-            continue;
-        };
-        let edge_vec = [
-            f64::from(pb[0]) - f64::from(pa[0]),
-            f64::from(pb[1]) - f64::from(pa[1]),
-            f64::from(pb[2]) - f64::from(pa[2]),
-        ];
-        let edge_len = dot_f64(edge_vec, edge_vec).sqrt();
-        if !edge_len.is_finite() || edge_len <= 0.0 {
-            continue;
-        }
-        let axis = [
-            edge_vec[0] / edge_len,
-            edge_vec[1] / edge_len,
-            edge_vec[2] / edge_len,
-        ];
-
-        let mut dirs = [([0.0f64; 3], [0.0f64; 3]); 2];
-        let mut endpoints_ok = true;
-        for (idx, (v, other)) in [(a, b), (b, a)].into_iter().enumerate() {
-            let (Some(inc_faces), Some(inc_edges)) = (vertex_faces.get(&v), vertex_edges.get(&v))
-            else {
-                endpoints_ok = false;
-                break;
-            };
-            if inc_faces.len() != 3
-                || inc_edges.len() != 3
-                || inc_edges.iter().any(|e| e.crease != 0.0)
-            {
-                endpoints_ok = false;
-                break;
-            }
-            let Some(&cap_id) = inc_faces.iter().find(|&&fid| fid != f1 && fid != f2) else {
-                endpoints_ok = false;
-                break;
-            };
-            let Some(cap_n) = get_planar_normal(cap_id) else {
-                endpoints_ok = false;
-                break;
-            };
-            if dot_f64(cap_n, axis).abs() < 1.0 - 1e-5 {
-                endpoints_ok = false;
-                break;
-            }
-            let (Some(u), Some(w)) = (
-                face_edge_neighbor(first, v, other),
-                face_edge_neighbor(second, v, other),
-            ) else {
-                endpoints_ok = false;
-                break;
-            };
-            let (Some(pv), Some(pu), Some(pw)) = (
-                mesh.vertices.get(&v),
-                mesh.vertices.get(&u),
-                mesh.vertices.get(&w),
-            ) else {
-                endpoints_ok = false;
-                break;
-            };
-            let du = [
-                f64::from(pu[0]) - f64::from(pv[0]),
-                f64::from(pu[1]) - f64::from(pv[1]),
-                f64::from(pu[2]) - f64::from(pv[2]),
-            ];
-            let dw = [
-                f64::from(pw[0]) - f64::from(pv[0]),
-                f64::from(pw[1]) - f64::from(pv[1]),
-                f64::from(pw[2]) - f64::from(pv[2]),
-            ];
-            let lu = dot_f64(du, du).sqrt();
-            let lw = dot_f64(dw, dw).sqrt();
-            if !lu.is_finite() || !lw.is_finite() || lu <= 0.0 || lw <= 0.0 {
-                endpoints_ok = false;
-                break;
-            }
-            if width_f64 >= 0.5 * lu.min(lw) {
-                endpoints_ok = false;
-                break;
-            }
-            let un = [du[0] / lu, du[1] / lu, du[2] / lu];
-            let wn = [dw[0] / lw, dw[1] / lw, dw[2] / lw];
-            if dot_f64(un, axis).abs() > 1e-5 || dot_f64(wn, axis).abs() > 1e-5 {
-                endpoints_ok = false;
-                break;
-            }
-            dirs[idx] = (un, wn);
-        }
-        if !endpoints_ok {
-            continue;
-        }
-        let matching_ends = (0..3).all(|k| {
-            (dirs[0].0[k] - dirs[1].0[k]).abs() <= 1e-5
-                && (dirs[0].1[k] - dirs[1].1[k]).abs() <= 1e-5
-        });
-        if !matching_ends {
-            continue;
-        }
-        let cos = dot_f64(dirs[0].0, dirs[0].1).clamp(-1.0, 1.0);
-        if !(-0.98..0.98).contains(&cos) {
-            continue;
-        }
-        let (Some(n1), Some(n2)) = (get_planar_normal(f1), get_planar_normal(f2)) else {
-            continue;
-        };
-        let d1 = dot_f64(dirs[0].0, n2);
-        let d2 = dot_f64(dirs[0].1, n1);
-        if d1.abs() < 1e-6 || d2.abs() < 1e-6 || d1.signum() != d2.signum() {
-            continue;
-        }
-        passing.push(eid);
-    }
-
-    if passing.is_empty() {
-        return None;
-    }
-
-    // Fast path: greedily select up to 32 endpoint-disjoint passing edges and run ONE batch call.
-    let mut batch = Vec::with_capacity(passing.len().min(32));
-    let mut used_verts = BTreeSet::new();
-    for &eid in &passing {
-        if batch.len() >= 32 {
-            break;
-        }
-        let edge = &mesh.edges[&eid];
-        if edge.vertices.iter().any(|v| used_verts.contains(v)) {
-            continue;
-        }
-        used_verts.extend(edge.vertices);
-        batch.push(eid);
-    }
-    let batch_count = batch.len();
-    let batch_op = Operation::PrismaticBevel {
-        edges: batch,
-        width,
-        segments,
-        attribute_policy: BevelAttributePolicy::GeneratedCharts,
-    };
-    if need_mesh {
-        if let Ok((_plan, next_mesh)) = mesh_model::plan_and_evaluate(mesh, &batch_op) {
-            return Some((batch_op, "prismatic_bevel", batch_count, Some(next_mesh)));
-        }
-    } else if mesh_model::plan(mesh, &batch_op).is_ok() {
-        return Some((batch_op, "prismatic_bevel", batch_count, None));
-    }
-
-    // Fallback: only if the batch unexpectedly failed (e.g. nearby edges interfering or UV support),
-    // probe the pre-filtered `passing` candidates individually.
-    if batch_count == 1 && passing.len() == 1 {
-        return None;
-    }
-    let mut chosen = Vec::new();
-    let mut fallback_verts = BTreeSet::new();
-    for &eid in &passing {
-        if chosen.len() >= 32 {
-            break;
-        }
-        let edge = &mesh.edges[&eid];
-        if edge.vertices.iter().any(|v| fallback_verts.contains(v)) {
-            continue;
-        }
-        let single = Operation::PrismaticBevel {
-            edges: vec![eid],
-            width,
-            segments,
-            attribute_policy: BevelAttributePolicy::GeneratedCharts,
-        };
-        if mesh_model::plan(mesh, &single).is_ok() {
-            fallback_verts.extend(edge.vertices);
-            chosen.push(eid);
-        }
-    }
-    if chosen.is_empty() {
-        return None;
-    }
-    let count = chosen.len();
-    let op = Operation::PrismaticBevel {
-        edges: chosen,
-        width,
-        segments,
-        attribute_policy: BevelAttributePolicy::GeneratedCharts,
-    };
-    if need_mesh {
-        let (_plan, next_mesh) = mesh_model::plan_and_evaluate(mesh, &op).ok()?;
-        Some((op, "prismatic_bevel", count, Some(next_mesh)))
-    } else if count == 1 {
-        Some((op, "prismatic_bevel", 1, None))
-    } else {
-        let _plan = mesh_model::plan(mesh, &op).ok()?;
-        Some((op, "prismatic_bevel", count, None))
-    }
-}
-
-fn dot_f64(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross_f64(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn mesh_aabb(mesh: &PolyMesh) -> Option<([f64; 3], [f64; 3])> {
-    let mut iter = mesh.vertices.values();
-    let first = iter.next()?;
-    let mut min = [
-        f64::from(first[0]),
-        f64::from(first[1]),
-        f64::from(first[2]),
-    ];
-    let mut max = min;
-    for p in iter {
-        for k in 0..3 {
-            let v = f64::from(p[k]);
-            min[k] = min[k].min(v);
-            max[k] = max[k].max(v);
-        }
-    }
-    Some((min, max))
-}
-
-enum BevelTarget {
-    All,
-    Faces(Vec<FaceId>),
-    Edges(Vec<EdgeId>),
-}
-
-/// Cheap O(N^2) geometric pre-check matching `Operation::Inset` requirements (strictly convex
-/// simple polygon with every offset corner strictly inside all half-planes and no collapsed edge).
-fn can_simple_inset(
-    mesh: &PolyMesh,
-    face: &mesh_model::PolyFace,
-    n_face: [f64; 3],
-    distance: f64,
-) -> bool {
-    if !face.hole_starts.is_empty()
-        || face.vertices.len() < 3
-        || !distance.is_finite()
-        || distance <= 0.0
-    {
-        return false;
-    }
-    let n = face.vertices.len();
-    let Some(p0_raw) = mesh.vertices.get(&face.vertices[0]) else {
-        return false;
-    };
-    let Some(p1_raw) = mesh.vertices.get(&face.vertices[1]) else {
-        return false;
-    };
-    let p0 = [
-        f64::from(p0_raw[0]),
-        f64::from(p0_raw[1]),
-        f64::from(p0_raw[2]),
-    ];
-    let e1 = [
-        f64::from(p1_raw[0]) - p0[0],
-        f64::from(p1_raw[1]) - p0[1],
-        f64::from(p1_raw[2]) - p0[2],
-    ];
-    let e1_len = dot_f64(e1, e1).sqrt();
-    if !e1_len.is_finite() || e1_len <= 1e-12 {
-        return false;
-    }
-    let u = [e1[0] / e1_len, e1[1] / e1_len, e1[2] / e1_len];
-    let v = cross_f64(n_face, u);
-
-    let mut pts = Vec::with_capacity(n);
-    for &vid in &face.vertices {
-        let Some(pr) = mesh.vertices.get(&vid) else {
-            return false;
-        };
-        let d = [
-            f64::from(pr[0]) - p0[0],
-            f64::from(pr[1]) - p0[1],
-            f64::from(pr[2]) - p0[2],
-        ];
-        pts.push([dot_f64(d, u), dot_f64(d, v)]);
-    }
-
-    let mut inner = Vec::with_capacity(n);
-    for i in 0..n {
-        let a = pts[(i + n - 1) % n];
-        let b = pts[i];
-        let c = pts[(i + 1) % n];
-        let ab = [b[0] - a[0], b[1] - a[1]];
-        let bc = [c[0] - b[0], c[1] - b[1]];
-        // Strictly convex CCW corner check.
-        if ab[0] * bc[1] - ab[1] * bc[0] <= 0.0 {
-            return false;
-        }
-        let lab = (ab[0] * ab[0] + ab[1] * ab[1]).sqrt();
-        let lbc = (bc[0] * bc[0] + bc[1] * bc[1]).sqrt();
-        if lab <= 0.0 || lbc <= 0.0 {
-            return false;
-        }
-        let na = [-ab[1] / lab, ab[0] / lab];
-        let nb = [-bc[1] / lbc, bc[0] / lbc];
-        let denom = 1.0 + na[0] * nb[0] + na[1] * nb[1];
-        if denom <= 1e-12 {
-            return false;
-        }
-        let q = [
-            b[0] + distance * (na[0] + nb[0]) / denom,
-            b[1] + distance * (na[1] + nb[1]) / denom,
-        ];
-        for j in 0..n {
-            let x = pts[j];
-            let y = pts[(j + 1) % n];
-            let inside = (y[0] - x[0]) * (q[1] - x[1]) - (y[1] - x[1]) * (q[0] - x[0]);
-            if inside <= 0.0 {
-                return false;
-            }
-        }
-        inner.push(q);
-    }
-    // Reject if any inset edge collapses or reverses relative to its source edge.
-    for i in 0..n {
-        let j = (i + 1) % n;
-        let orig = [pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]];
-        let ins = [inner[j][0] - inner[i][0], inner[j][1] - inner[i][1]];
-        if orig[0] * ins[0] + orig[1] * ins[1] <= 0.0 {
-            return false;
-        }
-    }
-    true
-}
-
-fn try_plan_planar_cap_chamfers(
+fn compile_planar_cap_chamfers(
     mesh: &PolyMesh,
     target: &BevelTarget,
     width: f32,
     output_prefix: Option<&str>,
 ) -> Option<CompiledVerb> {
-    let mut incidence: BTreeMap<[VertexId; 2], Vec<FaceId>> = BTreeMap::new();
-    let mut face_geom: BTreeMap<FaceId, (f64, [f64; 3])> = BTreeMap::new();
-    for (&fid, face) in &mesh.faces {
-        if let Ok(geom) = face_area_and_normal_f64(mesh, fid) {
-            face_geom.insert(fid, geom);
-        }
-        let Ok(pairs) = face.boundary_corner_pairs() else {
-            return None;
-        };
-        for (i, j) in pairs {
-            incidence
-                .entry(edge_key([face.vertices[i], face.vertices[j]]))
-                .or_default()
-                .push(fid);
-        }
-    }
-
-    let outer_edge_outward = |m: &PolyMesh, a: VertexId, b: VertexId, n_face: [f64; 3]| {
-        let pa = m.vertices.get(&a)?;
-        let pb = m.vertices.get(&b)?;
-        let e = [
-            f64::from(pb[0]) - f64::from(pa[0]),
-            f64::from(pb[1]) - f64::from(pa[1]),
-            f64::from(pb[2]) - f64::from(pa[2]),
-        ];
-        let e_unit = normalize_f64(e, "cap edge").ok()?;
-        normalize_f64(cross_f64(e_unit, n_face), "cap outward").ok()
-    };
-
-    let mut candidate_faces: Vec<FaceId> = match target {
-        BevelTarget::Faces(fids) => {
-            let unique: BTreeSet<FaceId> = fids.iter().copied().collect();
-            unique
-                .into_iter()
-                .filter(|fid| {
-                    mesh.faces
-                        .get(fid)
-                        .is_some_and(|f| f.quad_diagonal.is_none() && face_outer_ring(f).len() >= 3)
-                })
-                .collect()
-        }
-        BevelTarget::Edges(eids) => {
-            let target_keys: BTreeSet<[VertexId; 2]> = eids
-                .iter()
-                .filter_map(|eid| mesh.edges.get(eid).map(|e| edge_key(e.vertices)))
-                .collect();
-            if target_keys.is_empty() {
-                return None;
-            }
-            let mut matched = Vec::new();
-            let mut covered: BTreeSet<[VertexId; 2]> = BTreeSet::new();
-            for (&fid, face) in &mesh.faces {
-                if face.quad_diagonal.is_some() {
-                    continue;
-                }
-                let outer = face_outer_ring(face);
-                if outer.len() < 3 {
-                    continue;
-                }
-                let all_match = (0..outer.len()).all(|i| {
-                    target_keys.contains(&edge_key([outer[i], outer[(i + 1) % outer.len()]]))
-                });
-                if all_match {
-                    for i in 0..outer.len() {
-                        covered.insert(edge_key([outer[i], outer[(i + 1) % outer.len()]]));
-                    }
-                    matched.push(fid);
-                }
-            }
-            if matched.is_empty() || covered != target_keys {
-                return None;
-            }
-            matched
-        }
-        BevelTarget::All => {
-            let mut matched = Vec::new();
-            for (&fid, face) in &mesh.faces {
-                if face.quad_diagonal.is_some() {
-                    continue;
-                }
-                let outer = face_outer_ring(face);
-                if outer.len() < 3 || (outer.len() == 4 && face.hole_starts.is_empty()) {
-                    continue;
-                }
-                let Some(&(_area, n_face)) = face_geom.get(&fid) else {
-                    continue;
-                };
-                let mut valid_cap = true;
-                for i in 0..outer.len() {
-                    let a = outer[i];
-                    let b = outer[(i + 1) % outer.len()];
-                    let Some(adj) = incidence.get(&edge_key([a, b])) else {
-                        valid_cap = false;
-                        break;
-                    };
-                    if adj.len() != 2 {
-                        valid_cap = false;
-                        break;
-                    }
-                    let other_fid = if adj[0] == fid { adj[1] } else { adj[0] };
-                    let Some(&(_, n_other)) = face_geom.get(&other_fid) else {
-                        valid_cap = false;
-                        break;
-                    };
-                    let Some(outward) = outer_edge_outward(mesh, a, b, n_face) else {
-                        valid_cap = false;
-                        break;
-                    };
-                    if dot_f64(n_face, n_other).abs() >= 0.05 || dot_f64(n_other, outward) <= 0.95 {
-                        valid_cap = false;
-                        break;
-                    }
-                }
-                if valid_cap {
-                    matched.push(fid);
-                }
-            }
-            matched
-        }
-    };
-
-    if candidate_faces.is_empty() {
-        return None;
-    }
-
-    candidate_faces.sort_by(|a, b| {
-        let fa = &mesh.faces[a];
-        let fb = &mesh.faces[b];
-        let holes_a = !fa.hole_starts.is_empty();
-        let holes_b = !fb.hole_starts.is_empty();
-        let len_a = face_outer_ring(fa).len();
-        let len_b = face_outer_ring(fb).len();
-        let (area_a, na) = face_geom.get(a).copied().unwrap_or((0.0, [0.0; 3]));
-        let (area_b, nb) = face_geom.get(b).copied().unwrap_or((0.0, [0.0; 3]));
-        holes_b
-            .cmp(&holes_a)
-            .then_with(|| len_b.cmp(&len_a))
-            .then_with(|| {
-                if (area_a - area_b).abs() > 1e-6 {
-                    area_b.total_cmp(&area_a)
-                } else {
-                    std::cmp::Ordering::Equal
-                }
-            })
-            .then_with(|| nb[2].total_cmp(&na[2]))
-            .then_with(|| a.cmp(b))
-    });
-
-    let mut working = mesh.clone();
-    let mut used_outer_verts: BTreeSet<VertexId> = BTreeSet::new();
-    let mut planned: Vec<(Operation, Operation, usize)> = Vec::new();
-    // Reuse initial `incidence` for cap 0; only rebuild after `working` mutates.
-    let mut adj_map = incidence;
-    let mut adj_dirty = false;
-
-    for &fid in &candidate_faces {
-        let Some(face) = working.faces.get(&fid) else {
-            continue;
-        };
-        if face.quad_diagonal.is_some() {
-            continue;
-        }
-        let has_holes = !face.hole_starts.is_empty();
-        let outer_verts = face_outer_ring(face).to_vec();
-        if outer_verts.len() < 3 || outer_verts.iter().any(|v| used_outer_verts.contains(v)) {
-            continue;
-        }
-        let Ok(n_face) = face_normal_f64(&working, fid) else {
-            continue;
-        };
-
-        // Record adjacent wall normals before chamfering to ensure every wall is convex and stays uninverted.
-        if adj_dirty {
-            adj_map.clear();
-            let mut adj_valid = true;
-            for (&wfid, wface) in &working.faces {
-                let Ok(pairs) = wface.boundary_corner_pairs() else {
-                    adj_valid = false;
-                    break;
-                };
-                for (i, j) in pairs {
-                    adj_map
-                        .entry(edge_key([wface.vertices[i], wface.vertices[j]]))
-                        .or_default()
-                        .push(wfid);
-                }
-            }
-            if !adj_valid {
-                continue;
-            }
-            adj_dirty = false;
-        }
-        let mut adjacent_walls: Vec<(FaceId, [f64; 3])> = Vec::new();
-        let mut seen_walls: BTreeSet<FaceId> = BTreeSet::new();
-        let mut walls_convex = true;
-        for i in 0..outer_verts.len() {
-            let a = outer_verts[i];
-            let b = outer_verts[(i + 1) % outer_verts.len()];
-            let Some(adj) = adj_map.get(&edge_key([a, b])) else {
-                walls_convex = false;
-                break;
-            };
-            if adj.len() != 2 {
-                walls_convex = false;
-                break;
-            }
-            let other_fid = if adj[0] == fid { adj[1] } else { adj[0] };
-            let Ok(n_other) = face_normal_f64(&working, other_fid) else {
-                walls_convex = false;
-                break;
-            };
-            let Some(outward) = outer_edge_outward(&working, a, b, n_face) else {
-                walls_convex = false;
-                break;
-            };
-            if dot_f64(n_other, outward) <= 0.0 {
-                walls_convex = false;
-                break;
-            }
-            if seen_walls.insert(other_fid) {
-                adjacent_walls.push((other_fid, n_other));
-            }
-        }
-        if !walls_convex {
-            continue;
-        }
-
-        let Some(bbox_before) = mesh_aabb(&working) else {
-            continue;
-        };
-
-        // Step A: Inset the planar cap face (skip simple `Inset` when pre-check shows `InsetRegion` is needed).
-        // For holed caps, inset ONLY the outer boundary ring so interior holes stay untouched at authored positions/diameters.
-        let use_simple_inset =
-            !has_holes && can_simple_inset(&working, face, n_face, f64::from(width));
-        let region_policy = if has_holes {
-            RegionAttributePolicy::GeneratedChartsOuterOnly
-        } else {
-            RegionAttributePolicy::GeneratedCharts
-        };
-        let inset_candidates: Vec<Operation> = if use_simple_inset {
-            vec![
-                Operation::Inset {
-                    face: fid,
-                    distance: width,
-                },
-                Operation::InsetRegion {
-                    faces: vec![fid],
-                    distance: width,
-                    attribute_policy: region_policy,
-                },
-            ]
-        } else {
-            vec![Operation::InsetRegion {
-                faces: vec![fid],
-                distance: width,
-                attribute_policy: region_policy,
-            }]
-        };
-
-        let mut step_a = None;
-        for op in inset_candidates {
-            if let Ok((_plan, next_mesh)) = mesh_model::plan_and_evaluate(&working, &op) {
-                step_a = Some((op, next_mesh));
-                break;
-            }
-        }
-        let Some((inset_op, after_inset)) = step_a else {
-            continue;
-        };
-
-        // Step B: Translate ONLY the original outer perimeter vertices inward along -n_face * width.
-        let Ok(offset) = to_f32_vec3(
-            [
-                -n_face[0] * f64::from(width),
-                -n_face[1] * f64::from(width),
-                -n_face[2] * f64::from(width),
-            ],
-            "planar cap chamfer offset",
-        ) else {
-            continue;
-        };
-        let transform_op = Operation::Transform {
-            vertices: outer_verts.clone(),
-            matrix: IDENTITY_F32,
-            offset,
-        };
-        let Ok((_transform_plan, after_transform)) =
-            mesh_model::plan_and_evaluate(&after_inset, &transform_op)
-        else {
-            continue;
-        };
-        let Some(bbox_after) = mesh_aabb(&after_transform) else {
-            continue;
-        };
-        let bbox_preserved = (0..3).all(|k| {
-            bbox_after.0[k] >= bbox_before.0[k] - 1e-4 && bbox_after.1[k] <= bbox_before.1[k] + 1e-4
-        });
-        if !bbox_preserved {
-            continue;
-        }
-        let walls_preserved = adjacent_walls.iter().all(|&(wfid, old_n)| {
-            face_normal_f64(&after_transform, wfid).is_ok_and(|new_n| dot_f64(old_n, new_n) > 0.99)
-        });
-        if !walls_preserved {
-            continue;
-        }
-
-        working = after_transform;
-        adj_dirty = true;
-        used_outer_verts.extend(outer_verts.iter().copied());
-        planned.push((inset_op, transform_op, outer_verts.len()));
-    }
-
-    if planned.is_empty()
-        || (matches!(target, BevelTarget::Edges(_)) && planned.len() != candidate_faces.len())
-    {
-        return None;
-    }
-
+    let planned = plan_planar_cap_chamfers(mesh, target, width)?;
     let chamfered_caps = planned.len();
     let mut commands = Vec::with_capacity(chamfered_caps * 2);
     let mut inset_roles = Vec::with_capacity(chamfered_caps);
     let mut beveled_edge_count = 0usize;
 
-    for (idx, (inset_op, transform_op, edge_count)) in planned.into_iter().enumerate() {
+    for (idx, cap) in planned.into_iter().enumerate() {
         let cap_prefix = match (output_prefix, chamfered_caps) {
             (Some(p), 1) => p.to_owned(),
             (Some(p), _) => format!("{p}_cap{}", idx + 1),
             (None, _) => format!("_chamfer_cap{}", idx + 1),
         };
         inset_roles.push(format!("{cap_prefix}.inset"));
-        beveled_edge_count += edge_count;
+        beveled_edge_count += cap.edge_count;
         commands.push(DocumentCommand::Operation {
-            operation: inset_op,
+            operation: cap.inset_op,
             output_prefix: Some(cap_prefix),
         });
         commands.push(DocumentCommand::Operation {
-            operation: transform_op,
+            operation: cap.transform_op,
             output_prefix: None,
         });
     }
@@ -2284,6 +1243,7 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     if !(1..=16).contains(&segments) {
         return Err("bevel_edges 'segments' must be in 1..=16".into());
     }
+    let auto_clamp = optional_bool(args, "auto_clamp", false)?;
     let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
 
     let (bevel_target, edges, allow_partial_filter): (BevelTarget, Vec<EdgeId>, bool) =
@@ -2334,9 +1294,10 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     // Fast path for a single connected component: probe directly against content.mesh without cloning.
     if components.len() == 1 {
         let comp = &components[0];
-        if let Some((op, kernel_op, _next)) =
+        if let Some(planned) =
             try_plan_bevel_component(&content.mesh, comp, width_f32, segments, false)
         {
+            let (op, kernel_op) = (planned.operation, planned.kernel_op);
             let mut extra = Map::new();
             extra.insert("kernel_op".into(), json!(kernel_op));
             extra.insert("beveled_edge_count".into(), json!(comp.len()));
@@ -2351,7 +1312,7 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
         }
         if !allow_partial_filter {
             if segments == 1
-                && let Some(compiled) = try_plan_planar_cap_chamfers(
+                && let Some(compiled) = compile_planar_cap_chamfers(
                     &content.mesh,
                     &bevel_target,
                     width_f32,
@@ -2359,6 +1320,35 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
                 )
             {
                 return Ok(compiled);
+            }
+            if auto_clamp {
+                let res = mesh_model::general_bevel::general_bevel_edges(
+                    &content.mesh,
+                    comp,
+                    width_f32,
+                    segments,
+                    true,
+                )?;
+                let mut extra = Map::new();
+                extra.insert("kernel_op".into(), json!(res.strategy));
+                extra.insert("beveled_edge_count".into(), json!(comp.len()));
+                extra.insert("segments".into(), json!(res.segments));
+                extra.insert("requested_width".into(), json!(res.requested_width));
+                extra.insert("applied_width".into(), json!(res.applied_width));
+                extra.insert("clamped".into(), json!(res.clamped));
+                extra.insert("bevel_face_count".into(), json!(res.bevel_faces.len()));
+                extra.insert("corner_face_count".into(), json!(res.corner_faces.len()));
+                return Ok(CompiledVerb {
+                    commands: vec![DocumentCommand::Operation {
+                        operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                            mesh: Box::new(res.mesh),
+                            replace: true,
+                            allow_self_intersections: false,
+                        }),
+                        output_prefix,
+                    }],
+                    extra_metadata: extra,
+                });
             }
             // Preserve the kernel's exact diagnostic for an explicit edge selection.
             let primary = if segments == 1 {
@@ -2414,11 +1404,15 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
             continue;
         }
         if !(single_component_already_failed && idx == 0)
-            && let Some((op, name, next_mesh)) =
+            && let Some(planned) =
                 try_plan_bevel_component(&working, &active, width_f32, segments, has_more)
         {
-            let count = active.len();
-            if let Some(next_mesh) = next_mesh {
+            let (op, name, count) = (
+                planned.operation,
+                planned.kernel_op,
+                planned.beveled_edge_count,
+            );
+            if let Some(next_mesh) = planned.evaluated_mesh {
                 working = next_mesh;
             }
             beveled_count += count;
@@ -2435,11 +1429,15 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
             let sub_comps = connected_edge_components(&working, &trivalent);
             for (sidx, sub) in sub_comps.iter().enumerate() {
                 let need_next = has_more || sidx + 1 < sub_comps.len();
-                if let Some((op, name, next_mesh)) =
+                if let Some(planned) =
                     try_plan_bevel_component(&working, sub, width_f32, segments, need_next)
                 {
-                    let count = sub.len();
-                    if let Some(next_mesh) = next_mesh {
+                    let (op, name, count) = (
+                        planned.operation,
+                        planned.kernel_op,
+                        planned.beveled_edge_count,
+                    );
+                    if let Some(next_mesh) = planned.evaluated_mesh {
                         working = next_mesh;
                     }
                     beveled_count += count;
@@ -2457,7 +1455,7 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     // try exact planar-cap chamfers for segments == 1 (handles rounded rectangles, circles, arcs, and holed caps).
     if planned_ops.is_empty()
         && segments == 1
-        && let Some(compiled) = try_plan_planar_cap_chamfers(
+        && let Some(compiled) = compile_planar_cap_chamfers(
             &content.mesh,
             &bevel_target,
             width_f32,
@@ -2478,10 +1476,15 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
             if active.is_empty() {
                 continue;
             }
-            if let Some((op, name, count, next_mesh)) =
+            if let Some(planned) =
                 try_plan_prismatic_subset(&working, &active, width_f32, segments, has_more)
             {
-                if let Some(next_mesh) = next_mesh {
+                let (op, name, count) = (
+                    planned.operation,
+                    planned.kernel_op,
+                    planned.beveled_edge_count,
+                );
+                if let Some(next_mesh) = planned.evaluated_mesh {
                     working = next_mesh;
                 }
                 beveled_count += count;
@@ -2491,6 +1494,35 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     }
 
     if planned_ops.is_empty() {
+        if auto_clamp {
+            let res = mesh_model::general_bevel::general_bevel_edges(
+                &content.mesh,
+                &edges,
+                width_f32,
+                segments,
+                true,
+            )?;
+            let mut extra = Map::new();
+            extra.insert("kernel_op".into(), json!(res.strategy));
+            extra.insert("beveled_edge_count".into(), json!(edges.len()));
+            extra.insert("segments".into(), json!(res.segments));
+            extra.insert("requested_width".into(), json!(res.requested_width));
+            extra.insert("applied_width".into(), json!(res.applied_width));
+            extra.insert("clamped".into(), json!(res.clamped));
+            extra.insert("bevel_face_count".into(), json!(res.bevel_faces.len()));
+            extra.insert("corner_face_count".into(), json!(res.corner_faces.len()));
+            return Ok(CompiledVerb {
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                        mesh: Box::new(res.mesh),
+                        replace: true,
+                        allow_self_intersections: false,
+                    }),
+                    output_prefix,
+                }],
+                extra_metadata: extra,
+            });
+        }
         // Fall back to emitting the primary op on the first component so the kernel returns its exact diagnostic.
         let primary = if segments == 1 {
             Operation::ConnectedBevel {
@@ -2635,6 +1667,25 @@ fn merge_disjoint_meshes(meshes: &[&PolyMesh]) -> Option<PolyMesh> {
     combined.next_id = next_id;
     mesh_model::validate(&combined).ok()?;
     Some(combined)
+}
+
+pub(super) fn mesh_aabb(mesh: &PolyMesh) -> Option<([f64; 3], [f64; 3])> {
+    let mut iter = mesh.vertices.values();
+    let first = iter.next()?;
+    let mut min = [
+        f64::from(first[0]),
+        f64::from(first[1]),
+        f64::from(first[2]),
+    ];
+    let mut max = min;
+    for p in iter {
+        for k in 0..3 {
+            let v = f64::from(p[k]);
+            min[k] = min[k].min(v);
+            max[k] = max[k].max(v);
+        }
+    }
+    Some((min, max))
 }
 
 struct PendingBooleanChunk {
@@ -3153,31 +2204,7 @@ fn compile_transform_or_pattern(
                 count,
             }
         }
-        "mirror_weld" => {
-            let opts = parse_mirror_weld_options(args)?;
-            let report = mesh_model::game::mirror_weld_mesh(&content.mesh, &opts)?;
-            let mut extra = Map::new();
-            extra.insert("status".into(), json!("ok"));
-            extra.insert("mode".into(), json!("mirror_weld"));
-            extra.insert("source_faces".into(), json!(report.source_faces));
-            extra.insert("mirrored_faces".into(), json!(report.mirrored_faces));
-            extra.insert(
-                "welded_center_vertices".into(),
-                json!(report.welded_center_vertices),
-            );
-            extra.insert("closed_manifold".into(), json!(report.closed_manifold));
-            return Ok(CompiledVerb {
-                commands: vec![DocumentCommand::Operation {
-                    operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
-                        mesh: Box::new(report.mesh),
-                        replace: true,
-                        allow_self_intersections: false,
-                    }),
-                    output_prefix,
-                }],
-                extra_metadata: extra,
-            });
-        }
+        "mirror_weld" => return compile_mirror_weld(content, args),
         other => {
             return Err(format!(
                 "invalid transform_or_pattern mode {other:?}; expected translate, rotate, scale, mirror, mirror_weld, linear_array, or radial_array"
@@ -3278,13 +2305,735 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by the 32 top-level MCP modeling verbs and `explore_variants` `steps`.
+fn compile_mirror_weld(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+    let opts = parse_mirror_weld_options(args)?;
+    let report = mesh_model::game::mirror_weld_mesh(&content.mesh, &opts)?;
+    let mut extra = Map::new();
+    extra.insert("status".into(), json!("ok"));
+    extra.insert("mode".into(), json!("mirror_weld"));
+    extra.insert("source_faces".into(), json!(report.source_faces));
+    extra.insert("mirrored_faces".into(), json!(report.mirrored_faces));
+    extra.insert(
+        "welded_center_vertices".into(),
+        json!(report.welded_center_vertices),
+    );
+    extra.insert("closed_manifold".into(), json!(report.closed_manifold));
+    Ok(CompiledVerb {
+        commands: vec![DocumentCommand::Operation {
+            operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix,
+        }],
+        extra_metadata: extra,
+    })
+}
+
+fn compile_build_primitive(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let primitive = crate::mcp::tools::build_primitive_from_args(args)?;
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+    let mut commands = vec![DocumentCommand::Operation {
+        operation: Operation::Primitive(primitive.clone()),
+        output_prefix,
+    }];
+    if content.mesh.faces.is_empty() && matches!(primitive, Primitive::Box { .. }) {
+        for (role, normal) in [
+            ("top", [0.0, 0.0, 1.0]),
+            ("bottom", [0.0, 0.0, -1.0]),
+            ("front", [0.0, 1.0, 0.0]),
+            ("back", [0.0, -1.0, 0.0]),
+            ("right", [1.0, 0.0, 0.0]),
+            ("left", [-1.0, 0.0, 0.0]),
+        ] {
+            commands.push(DocumentCommand::SelectNormal {
+                name: role.to_owned(),
+                normal,
+                min_dot: 0.9,
+            });
+        }
+    }
+    Ok(CompiledVerb {
+        commands,
+        extra_metadata: Map::new(),
+    })
+}
+
+fn parse_unit_f32_arg(args: &Map<String, Value>, key: &str, default: f64) -> Result<f32> {
+    let val = optional_f64(args, key)?.unwrap_or(default);
+    if !val.is_finite() || !(0.0..=1.0).contains(&val) {
+        return Err(format!("field {key:?} must be in 0.0..=1.0 (got {val})").into());
+    }
+    Ok(val as f32)
+}
+
+fn parse_texture_ref_arg(
+    args: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<mesh_model::game::export::TextureReference>> {
+    let Some(uri) = optional_str(args, key)? else {
+        return Ok(None);
+    };
+    if uri.is_empty() || uri.len() > 4096 || uri.chars().any(char::is_control) {
+        return Err(format!(
+            "field {key:?} must be a non-empty URI (<= 4096 chars, no control chars)"
+        )
+        .into());
+    }
+    Ok(Some(mesh_model::game::export::TextureReference {
+        uri: uri.to_owned(),
+        tex_coord: 0,
+    }))
+}
+
+fn compile_assign_material_transactional(
+    content: &Content,
+    args: &Map<String, Value>,
+) -> Result<CompiledVerb> {
+    use mesh_model::game::export::{AlphaMode, Material};
+
+    let raw_name = require_str(args, "name")?.trim();
+    if raw_name.is_empty() || raw_name.len() > 128 {
+        return Err("assign_material 'name' must be a non-empty string (<= 128 chars)".into());
+    }
+    let name = raw_name.to_owned();
+
+    let base_color: [f32; 4] = match args.get("base_color") {
+        None | Some(Value::Null) => [0.8, 0.8, 0.8, 1.0],
+        Some(v) => {
+            let arr: Vec<f64> = serde_json::from_value(v.clone())
+                .map_err(|e| format!("field \"base_color\" must be [r,g,b] or [r,g,b,a]: {e}"))?;
+            if !matches!(arr.len(), 3 | 4) {
+                return Err("field \"base_color\" must have 3 or 4 components in 0..=1".into());
+            }
+            if arr
+                .iter()
+                .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err("field \"base_color\" components must be finite and in 0..=1".into());
+            }
+            [
+                arr[0] as f32,
+                arr[1] as f32,
+                arr[2] as f32,
+                arr.get(3).copied().unwrap_or(1.0) as f32,
+            ]
+        }
+    };
+    let metallic = parse_unit_f32_arg(args, "metallic", 0.0)?;
+    let roughness = parse_unit_f32_arg(args, "roughness", 0.5)?;
+    let emissive: [f32; 3] = match args.get("emissive") {
+        None | Some(Value::Null) => [0.0, 0.0, 0.0],
+        Some(v) => {
+            let arr: [f64; 3] = serde_json::from_value(v.clone())
+                .map_err(|e| format!("field \"emissive\" must be [r, g, b]: {e}"))?;
+            if arr
+                .iter()
+                .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err("field \"emissive\" components must be finite and in 0..=1".into());
+            }
+            [arr[0] as f32, arr[1] as f32, arr[2] as f32]
+        }
+    };
+    let double_sided = optional_bool(args, "double_sided", false)?;
+    let alpha_mode = match optional_str(args, "alpha_mode")?.unwrap_or("opaque") {
+        "opaque" => AlphaMode::Opaque,
+        "mask" => AlphaMode::Mask,
+        "blend" => AlphaMode::Blend,
+        other => {
+            return Err(format!(
+                "invalid alpha_mode {other:?}; expected \"opaque\", \"mask\", or \"blend\""
+            )
+            .into());
+        }
+    };
+    let alpha_cutoff = match optional_f64(args, "alpha_cutoff")? {
+        Some(v) => {
+            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                return Err(format!("field \"alpha_cutoff\" must be in 0..=1 (got {v})").into());
+            }
+            v as f32
+        }
+        None => 0.5,
+    };
+    let base_color_texture = parse_texture_ref_arg(args, "base_color_texture")?;
+    let metallic_roughness_texture = parse_texture_ref_arg(args, "metallic_roughness_texture")?;
+    let normal_texture = parse_texture_ref_arg(args, "normal_texture")?;
+    let occlusion_texture = parse_texture_ref_arg(args, "occlusion_texture")?;
+    let normal_scale = match optional_f64(args, "normal_scale")? {
+        Some(v) => {
+            if !v.is_finite() || v < 0.0 {
+                return Err(format!("field \"normal_scale\" must be >= 0 (got {v})").into());
+            }
+            Some(v as f32)
+        }
+        None => None,
+    };
+    let occlusion_strength = match optional_f64(args, "occlusion_strength")? {
+        Some(v) => {
+            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                return Err(
+                    format!("field \"occlusion_strength\" must be in 0..=1 (got {v})").into(),
+                );
+            }
+            Some(v as f32)
+        }
+        None => None,
+    };
+
+    let target_opt = optional_str(args, "target")?;
+    let faces_opt = parse_face_ids_arg(args)?;
+    if target_opt.is_some() && faces_opt.is_some() {
+        return Err("assign_material accepts either 'target' or 'faces', not both".into());
+    }
+    let (faces, targeting_all) = if let Some(explicit) = faces_opt {
+        if explicit.is_empty() {
+            return Err("assign_material 'faces' must be non-empty".into());
+        }
+        let unique: BTreeSet<FaceId> = explicit.iter().copied().collect();
+        let all = !content.mesh.faces.is_empty() && unique.len() == content.mesh.faces.len();
+        (explicit, all)
+    } else {
+        match target_opt {
+            None | Some("all") | Some("$all") => {
+                if content.mesh.faces.is_empty() {
+                    return Err(
+                        "assign_material requires a non-empty mesh; build geometry first".into(),
+                    );
+                }
+                (content.mesh.faces.keys().copied().collect(), true)
+            }
+            Some(target_name) => {
+                let resolved = match resolve_target_faces(content, Some(target_name)) {
+                    Ok(f) => f,
+                    Err(_) => resolve_named_entities(content, target_name)?
+                        .into_iter()
+                        .filter_map(|e| match e {
+                            EntityRef::Face(id) => Some(id),
+                            _ => None,
+                        })
+                        .collect(),
+                };
+                if resolved.is_empty() {
+                    return Err(format!(
+                        "assign_material target {target_name:?} resolved zero faces"
+                    )
+                    .into());
+                }
+                let unique: BTreeSet<FaceId> = resolved.iter().copied().collect();
+                let all = unique.len() == content.mesh.faces.len();
+                (resolved, all)
+            }
+        }
+    };
+
+    let assets = &content.game_assets;
+    let slot = if let Some(explicit) = optional_u32(args, "slot")? {
+        explicit
+    } else if let Some(&existing) = assets.material_names.get(&name) {
+        existing
+    } else if targeting_all {
+        if assets.materials.is_empty() {
+            0
+        } else {
+            assets
+                .materials
+                .keys()
+                .copied()
+                .max()
+                .and_then(|m| m.checked_add(1))
+                .ok_or("material slot counter exhausted")?
+        }
+    } else if assets.materials.is_empty() {
+        let slot_zero_in_use = content.mesh.faces.values().any(|f| f.material == 0);
+        u32::from(slot_zero_in_use)
+    } else {
+        assets
+            .materials
+            .keys()
+            .copied()
+            .max()
+            .and_then(|m| m.checked_add(1))
+            .ok_or("material slot counter exhausted")?
+    };
+
+    let material = Material {
+        base_color,
+        metallic,
+        roughness,
+        double_sided,
+        alpha_mode: Some(alpha_mode),
+        alpha_cutoff,
+        base_color_texture,
+        metallic_roughness_texture,
+        normal_texture,
+        occlusion_texture,
+        name: Some(name.clone()),
+        emissive_factor: emissive,
+        normal_scale,
+        occlusion_strength,
+        ..Material::default()
+    };
+
+    let mut updated_assets = assets.clone();
+    updated_assets
+        .material_names
+        .retain(|k, v| *v != slot || k == &name);
+    updated_assets.materials.insert(slot, material);
+    updated_assets.material_names.insert(name.clone(), slot);
+
+    let mut extra = Map::new();
+    extra.insert("slot".into(), json!(slot));
+    extra.insert("name".into(), json!(name));
+    extra.insert("assigned_faces".into(), json!(faces.len()));
+    Ok(CompiledVerb {
+        commands: vec![
+            DocumentCommand::Operation {
+                operation: Operation::SetMaterial {
+                    faces,
+                    material: slot,
+                },
+                output_prefix: None,
+            },
+            DocumentCommand::SetGameAssets {
+                state: Box::new(updated_assets),
+            },
+        ],
+        extra_metadata: extra,
+    })
+}
+
+fn compile_remesh_mesh(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    if content.mesh.faces.is_empty() || content.mesh.vertices.is_empty() {
+        return Err(
+            "remesh_mesh requires a non-empty active mesh; build or import geometry first".into(),
+        );
+    }
+    let mode = optional_str(args, "mode")?.unwrap_or("isotropic");
+    let output_prefix = optional_str(args, "output_prefix")?
+        .map(str::to_owned)
+        .or_else(|| Some("remeshed".to_owned()));
+
+    let remeshed_mesh = match mode {
+        "voxel_shrinkwrap" => {
+            let resolution = optional_u32(args, "resolution")?.unwrap_or(48);
+            if !(12..=128).contains(&resolution) {
+                return Err(format!(
+                    "remesh_mesh(mode='voxel_shrinkwrap') 'resolution' must be in 12..=128 (got {resolution})"
+                )
+                .into());
+            }
+            let offset_f64 = optional_f64(args, "offset")?.unwrap_or(0.0);
+            if !offset_f64.is_finite() {
+                return Err("remesh_mesh 'offset' must be finite".into());
+            }
+            let shell_thickness = match optional_f64(args, "shell_thickness")? {
+                None => None,
+                Some(v) => {
+                    if !v.is_finite() || v <= 0.0 {
+                        return Err(format!(
+                            "remesh_mesh 'shell_thickness' must be finite and > 0 (got {v})"
+                        )
+                        .into());
+                    }
+                    Some(v as f32)
+                }
+            };
+            let opts = mesh_model::game::VoxelRemeshOptions {
+                resolution: resolution as usize,
+                offset: offset_f64 as f32,
+                shell_thickness,
+                ..Default::default()
+            };
+            mesh_model::game::voxel_remesh_mesh(&content.mesh, &opts)?.mesh
+        }
+        "isotropic" => {
+            let target_edge_length = match optional_f64(args, "target_edge_length")? {
+                None => None,
+                Some(v) => {
+                    if !v.is_finite() || v <= 0.0 {
+                        return Err(format!(
+                            "remesh_mesh 'target_edge_length' must be > 0 (got {v})"
+                        )
+                        .into());
+                    }
+                    Some(v as f32)
+                }
+            };
+            let iterations = optional_u32(args, "iterations")?.unwrap_or(5);
+            if !(1..=20).contains(&iterations) {
+                return Err(format!(
+                    "remesh_mesh 'iterations' must be in 1..=20 (got {iterations})"
+                )
+                .into());
+            }
+            let feature_angle_deg = optional_f64(args, "feature_angle_deg")?.unwrap_or(30.0);
+            if !feature_angle_deg.is_finite() || !(0.0..=180.0).contains(&feature_angle_deg) {
+                return Err(format!(
+                    "remesh_mesh 'feature_angle_deg' must be in 0..=180 (got {feature_angle_deg})"
+                )
+                .into());
+            }
+            let relaxation = optional_f64(args, "relaxation")?.unwrap_or(0.5);
+            if !relaxation.is_finite() || !(0.0..=1.0).contains(&relaxation) {
+                return Err(format!(
+                    "remesh_mesh 'relaxation' must be in 0..=1 (got {relaxation})"
+                )
+                .into());
+            }
+            let project_to_surface = optional_bool(args, "project_to_surface", true)?;
+            let max_triangles = optional_u64(args, "max_triangles")?.unwrap_or(50_000);
+            if !(100..=250_000).contains(&max_triangles) {
+                return Err(format!(
+                    "remesh_mesh 'max_triangles' must be in 100..=250000 (got {max_triangles})"
+                )
+                .into());
+            }
+            let opts = mesh_model::remesh::IsotropicRemeshOptions {
+                target_edge_length,
+                iterations,
+                feature_angle_deg: feature_angle_deg as f32,
+                relaxation: relaxation as f32,
+                project_to_surface,
+                max_triangles: max_triangles as usize,
+            };
+            mesh_model::remesh::isotropic_remesh(&content.mesh, &opts)?.mesh
+        }
+        other => {
+            return Err(format!(
+                "invalid remesh_mesh mode {other:?}; expected \"isotropic\" or \"voxel_shrinkwrap\""
+            )
+            .into());
+        }
+    };
+
+    let mut commands = vec![DocumentCommand::Operation {
+        operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+            mesh: Box::new(remeshed_mesh),
+            replace: true,
+            allow_self_intersections: false,
+        }),
+        output_prefix,
+    }];
+    if !content.game_assets.lods.is_empty()
+        || !content.game_assets.colliders.is_empty()
+        || content.game_assets.character_skin.is_some()
+    {
+        let mut updated_assets = content.game_assets.clone();
+        updated_assets.lods.clear();
+        updated_assets.colliders.clear();
+        updated_assets.character_skin = None;
+        commands.push(DocumentCommand::SetGameAssets {
+            state: Box::new(updated_assets),
+        });
+    }
+
+    let mut extra = Map::new();
+    extra.insert("mode".into(), json!(mode));
+    Ok(CompiledVerb {
+        commands,
+        extra_metadata: extra,
+    })
+}
+
+fn compile_generate_lods(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    use mesh_model::game::derived::{LodMethod, LodOptions, lod_chain_with_options};
+
+    let source = &content.mesh;
+    if source.faces.is_empty() || source.vertices.is_empty() {
+        return Err("generate_lods requires a non-empty mesh; build geometry first".into());
+    }
+    let source_triangles = mesh_model::triangulate(source)?.mesh.triangles.len();
+    if source_triangles == 0 {
+        return Err("generate_lods requires a mesh with at least 1 triangle".into());
+    }
+
+    let ratios_opt = args.get("ratios").filter(|v| !v.is_null());
+    let targets_opt = args.get("targets").filter(|v| !v.is_null());
+    if ratios_opt.is_some() && targets_opt.is_some() {
+        return Err("generate_lods accepts either 'ratios' or 'targets', not both".into());
+    }
+    let targets: Vec<usize> = if let Some(tval) = targets_opt {
+        let raw: Vec<u64> = serde_json::from_value(tval.clone())
+            .map_err(|e| format!("field \"targets\" must be an array of positive integers: {e}"))?;
+        if !(1..=8).contains(&raw.len()) {
+            return Err(format!(
+                "generate_lods 'targets' requires 1..=8 levels (got {})",
+                raw.len()
+            )
+            .into());
+        }
+        let mut parsed = Vec::with_capacity(raw.len());
+        for &n in &raw {
+            let count = usize::try_from(n).map_err(|_| "LOD target exceeds usize")?;
+            if count < 4 {
+                return Err(format!("generate_lods target must be >= 4 (got {count})").into());
+            }
+            parsed.push(count);
+        }
+        if parsed.windows(2).any(|w| w[1] >= w[0]) {
+            return Err("generate_lods 'targets' must be strictly decreasing".into());
+        }
+        parsed
+    } else {
+        let ratios: Vec<f64> = if let Some(rval) = ratios_opt {
+            serde_json::from_value(rval.clone())
+                .map_err(|e| format!("field \"ratios\" must be an array of numbers: {e}"))?
+        } else {
+            vec![0.5, 0.25]
+        };
+        if !(1..=8).contains(&ratios.len()) {
+            return Err(format!(
+                "generate_lods 'ratios' requires 1..=8 levels (got {})",
+                ratios.len()
+            )
+            .into());
+        }
+        for &r in &ratios {
+            if !r.is_finite() || r <= 0.05 || r >= 0.99 {
+                return Err(format!(
+                    "generate_lods ratios must be finite and in (0.05, 0.99) (got {r})"
+                )
+                .into());
+            }
+        }
+        let max_target = source_triangles.saturating_sub(1).max(4);
+        let mut derived = Vec::with_capacity(ratios.len());
+        for r in ratios {
+            let raw = ((source_triangles as f64) * r).round() as usize;
+            let clamped = raw.clamp(4, max_target);
+            match derived.last().copied() {
+                Some(prev) if clamped >= prev => {
+                    if prev > 4 {
+                        derived.push(prev - 1);
+                    }
+                }
+                _ => derived.push(clamped),
+            }
+        }
+        if derived.is_empty() {
+            derived.push(source_triangles.clamp(1, 4));
+        }
+        derived
+    };
+
+    let method = match optional_str(args, "method")?.unwrap_or("qem") {
+        "qem" => LodMethod::Qem,
+        "quad_aware" => LodMethod::QuadAware,
+        "midpoint" => LodMethod::Midpoint,
+        other => {
+            return Err(format!(
+                "invalid generate_lods method {other:?}; expected \"qem\", \"quad_aware\", or \"midpoint\""
+            )
+            .into());
+        }
+    };
+    let preserve_material_boundaries = optional_bool(args, "preserve_material_boundaries", true)?;
+    let default_diag = mesh_bounds_f64(source).map_or(1.0, |(lo, hi)| {
+        let dx = hi[0] - lo[0];
+        let dy = hi[1] - lo[1];
+        let dz = hi[2] - lo[2];
+        (dx * dx + dy * dy + dz * dz).sqrt().max(1.0)
+    });
+    let max_error = optional_f64(args, "max_error")?.unwrap_or(default_diag) as f32;
+    if !max_error.is_finite() || max_error <= 0.0 {
+        return Err("generate_lods 'max_error' must be finite and positive".into());
+    }
+    let lod_options = LodOptions {
+        method,
+        attribute_weight: if preserve_material_boundaries {
+            1.0
+        } else {
+            0.0
+        },
+        ..LodOptions::default()
+    };
+    let quality_lods = lod_chain_with_options(source, &targets, max_error, &lod_options)?;
+    let stored_lods: Vec<mesh_document::DocumentLod> = quality_lods
+        .into_iter()
+        .enumerate()
+        .map(|(idx, q)| mesh_document::DocumentLod {
+            level: idx + 1,
+            target_triangles: q.lod.requested_triangles,
+            actual_triangles: q.lod.actual_triangles,
+            mesh: q.lod.mesh,
+            max_distance_error: q.max_cluster_error as f32,
+            max_normal_error_deg: 0.0,
+            source_revision: 0,
+        })
+        .collect();
+    let lod_count = stored_lods.len();
+    let mut updated_assets = content.game_assets.clone();
+    updated_assets.lods = stored_lods;
+
+    let mut extra = Map::new();
+    extra.insert("lod_count".into(), json!(lod_count));
+    Ok(CompiledVerb {
+        commands: vec![DocumentCommand::SetGameAssets {
+            state: Box::new(updated_assets),
+        }],
+        extra_metadata: extra,
+    })
+}
+
+fn compile_build_collision_hull(
+    content: &Content,
+    args: &Map<String, Value>,
+) -> Result<CompiledVerb> {
+    use mesh_model::collision::{
+        AutoCollisionMode, VhacdOptions, decompose_convex_vhacd, fit_collision,
+    };
+
+    let source = &content.mesh;
+    if source.faces.is_empty() || source.vertices.is_empty() {
+        return Err("build_collision_hull requires a non-empty mesh; build geometry first".into());
+    }
+    let mode_str = optional_str(args, "mode")?.unwrap_or("convex_hull");
+    let mode = match mode_str {
+        "convex_hull" => AutoCollisionMode::ConvexHull,
+        "box" => AutoCollisionMode::Box,
+        "obb" => AutoCollisionMode::Obb,
+        "capsule" => AutoCollisionMode::Capsule,
+        "compound_convex" => AutoCollisionMode::CompoundConvex,
+        "vhacd" => AutoCollisionMode::Vhacd,
+        other => {
+            return Err(format!(
+                "invalid build_collision_hull mode {other:?}; expected convex_hull, box, obb, capsule, compound_convex, or vhacd"
+            )
+            .into());
+        }
+    };
+    let max_parts = optional_u32(args, "max_parts")?.unwrap_or(8);
+    if !(1..=32).contains(&max_parts) {
+        return Err(format!(
+            "build_collision_hull 'max_parts' must be in 1..=32 (got {max_parts})"
+        )
+        .into());
+    }
+    let max_hull_vertices = optional_u32(args, "max_hull_vertices")?.unwrap_or(32);
+    if !(8..=64).contains(&max_hull_vertices) {
+        return Err(format!(
+            "build_collision_hull 'max_hull_vertices' must be in 8..=64 (got {max_hull_vertices})"
+        )
+        .into());
+    }
+    let max_concavity = optional_f64(args, "max_concavity")?.unwrap_or(0.03);
+    if !max_concavity.is_finite() || !(0.0..=1.0).contains(&max_concavity) {
+        return Err(format!(
+            "build_collision_hull 'max_concavity' must be in 0..=1 (got {max_concavity})"
+        )
+        .into());
+    }
+    let resolution_splits = optional_u32(args, "resolution_splits")?.unwrap_or(8);
+    if !(1..=32).contains(&resolution_splits) {
+        return Err(format!(
+            "build_collision_hull 'resolution_splits' must be in 1..=32 (got {resolution_splits})"
+        )
+        .into());
+    }
+    let min_thickness_f64 = optional_f64(args, "min_thickness")?.unwrap_or(0.01);
+    if !min_thickness_f64.is_finite() || min_thickness_f64 <= 0.0 {
+        return Err("build_collision_hull 'min_thickness' must be positive".into());
+    }
+    let name_prefix = optional_str(args, "name_prefix")?.unwrap_or("asset").trim();
+    if name_prefix.is_empty() || name_prefix.len() > 64 {
+        return Err(
+            "build_collision_hull 'name_prefix' must be a non-empty string (<= 64 chars)".into(),
+        );
+    }
+    let append = optional_bool(args, "append", false)?;
+
+    let fitted_parts = if mode == AutoCollisionMode::Vhacd {
+        let vhacd_opts = VhacdOptions {
+            max_hulls: max_parts as usize,
+            max_concavity,
+            max_vertices_per_hull: max_hull_vertices as usize,
+            resolution_splits: resolution_splits as usize,
+        };
+        let mut parts = decompose_convex_vhacd(source, &vhacd_opts)?;
+        for (idx, part) in parts.iter_mut().enumerate() {
+            part.name = format!("UCX_{name_prefix}_{idx:02}");
+        }
+        parts
+    } else {
+        fit_collision(
+            source,
+            mode,
+            max_parts as usize,
+            max_hull_vertices as usize,
+            min_thickness_f64 as f32,
+            name_prefix,
+        )?
+        .parts
+    };
+
+    let new_colliders: Vec<mesh_document::DocumentCollider> = fitted_parts
+        .into_iter()
+        .map(|part| {
+            let bounds = mesh_bounds_f64(&part.mesh).map_or(([0.0; 3], [0.0; 3]), |(lo, hi)| {
+                (
+                    [lo[0] as f32, lo[1] as f32, lo[2] as f32],
+                    [hi[0] as f32, hi[1] as f32, hi[2] as f32],
+                )
+            });
+            mesh_document::DocumentCollider {
+                name: part.name,
+                kind: part.kind,
+                mesh: part.mesh,
+                bounds,
+                source_revision: 0,
+            }
+        })
+        .collect();
+    let collider_count = new_colliders.len();
+    let mut updated_assets = content.game_assets.clone();
+    if append {
+        updated_assets.colliders.extend(new_colliders);
+    } else {
+        updated_assets.colliders = new_colliders;
+    }
+
+    let mut extra = Map::new();
+    extra.insert("mode".into(), json!(mode_str));
+    extra.insert("collider_count".into(), json!(collider_count));
+    Ok(CompiledVerb {
+        commands: vec![DocumentCommand::SetGameAssets {
+            state: Box::new(updated_assets),
+        }],
+        extra_metadata: extra,
+    })
+}
+
+fn mesh_bounds_f64(mesh: &PolyMesh) -> Option<([f64; 3], [f64; 3])> {
+    let mut iter = mesh.vertices.values();
+    let first = iter.next()?;
+    let mut lo = [
+        f64::from(first[0]),
+        f64::from(first[1]),
+        f64::from(first[2]),
+    ];
+    let mut hi = lo;
+    for p in iter {
+        for k in 0..3 {
+            let v = f64::from(p[k]);
+            lo[k] = lo[k].min(v);
+            hi[k] = hi[k].max(v);
+        }
+    }
+    Some((lo, hi))
+}
+
+/// Shared flat-verb compiler used by top-level MCP modeling verbs and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
     args: &Map<String, Value>,
 ) -> Result<CompiledVerb> {
     match verb {
+        "build_primitive" => compile_build_primitive(content, args),
         "select_geometry" => compile_select_geometry(args),
         "extrude_faces" => compile_extrude_faces(content, args),
         "inset_faces" => compile_inset_faces(content, args),
@@ -3292,7 +3041,12 @@ pub(crate) fn compile_verb(
         "boolean_op" => compile_boolean_op(content, args),
         "sketch_extrude" => compile_sketch_extrude(args),
         "transform_or_pattern" => compile_transform_or_pattern(content, args),
+        "mirror_weld" => compile_mirror_weld(content, args),
         "subdivide_or_smooth" => compile_subdivide_or_smooth(content, args),
+        "assign_material" => compile_assign_material_transactional(content, args),
+        "remesh_mesh" => compile_remesh_mesh(content, args),
+        "generate_lods" => compile_generate_lods(content, args),
+        "build_collision_hull" => compile_build_collision_hull(content, args),
         other if cad::is_cad_tool(other) => cad::compile_cad_verb(content, other, args),
         other if game::is_compiled_game_verb(other) => {
             game::compile_game_verb(content, other, args)
@@ -3515,32 +3269,23 @@ fn tool_mirror_weld(session: &mut Session, args: &Map<String, Value>) -> Result<
         }),
         output_prefix,
     }];
-    let before_rev = session.document.revision();
-    let req = if prepare_only {
-        Request::Prepare {
-            detail,
-            request_id,
-            expected_revision,
-            commands,
-        }
-    } else {
-        Request::Apply {
-            detail,
-            request_id,
-            expected_revision,
-            commands,
-        }
-    };
     let res = session
-        .execute(req)
+        .apply_or_prepare_commands_with_assets(
+            request_id,
+            expected_revision,
+            commands,
+            prepare_only,
+            detail,
+            |_mesh, _rev, assets| {
+                assets.lods.clear();
+                assets.colliders.clear();
+                assets.character_skin = None;
+                Ok(())
+            },
+        )
         .map_err(crate::mcp::tools::sanitize_mcp_error)?;
 
     let after_rev = session.document.revision();
-    if !prepare_only && after_rev != before_rev {
-        session.lods.clear();
-        session.colliders.clear();
-        session.character_skin = None;
-    }
 
     let mut payload = json!({
         "status": "ok",

@@ -19,13 +19,29 @@ fn offset(v: &mut Value, k: &str, base: usize) {
 /// pivot must be zero; part pivots have already been baked into local meshes.
 pub fn glb(output: &assembly::Output, options: &export::Options) -> Result<Vec<u8>, ModelError> {
     assembly::validate_output(output)?;
-    glb_validated(output, options)
+    glb_validated_with_part_materials(output, options, &BTreeMap::new())
 }
-/// Only reached after a public export entry point has validated this immutable
-/// output, including every part's complete mesh and placed-position checks.
+/// Validates and exports assembly output with optional per-part PBR material tables.
+pub fn glb_with_part_materials(
+    output: &assembly::Output,
+    options: &export::Options,
+    part_materials: &BTreeMap<String, BTreeMap<u32, export::Material>>,
+) -> Result<Vec<u8>, ModelError> {
+    assembly::validate_output(output)?;
+    glb_validated_with_part_materials(output, options, part_materials)
+}
 fn glb_validated(
     output: &assembly::Output,
     options: &export::Options,
+) -> Result<Vec<u8>, ModelError> {
+    glb_validated_with_part_materials(output, options, &BTreeMap::new())
+}
+/// Only reached after a public export entry point has validated this immutable
+/// output, including every part's complete mesh and placed-position checks.
+fn glb_validated_with_part_materials(
+    output: &assembly::Output,
+    options: &export::Options,
+    part_materials: &BTreeMap<String, BTreeMap<u32, export::Material>>,
 ) -> Result<Vec<u8>, ModelError> {
     if options.pivot != [0.; 3] {
         return Err(invalid(
@@ -39,12 +55,28 @@ fn glb_validated(
     }
     let (mut data, mut views, mut accessors, mut materials, mut images, mut textures, mut meshes) =
         (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+    let mut extensions_used = BTreeSet::<String>::new();
     let mut part_indices = BTreeMap::new();
     for (name, part) in &output.parts {
-        let bytes = export::glb_validated(&part.mesh, options)?;
+        let part_opts;
+        let effective_opts = if let Some(mats) = part_materials.get(name) {
+            part_opts = export::Options {
+                materials: mats.clone(),
+                pivot: [0.0; 3],
+            };
+            &part_opts
+        } else {
+            options
+        };
+        let bytes = export::glb_validated(&part.mesh, effective_opts)?;
         let jl = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
         let mut source: Value =
             serde_json::from_slice(&bytes[20..20 + jl]).map_err(|e| invalid(e.to_string()))?;
+        if let Some(exts) = source.get("extensionsUsed").and_then(Value::as_array) {
+            for ext in exts.iter().filter_map(Value::as_str) {
+                extensions_used.insert(ext.to_owned());
+            }
+        }
         let bin = 28 + jl;
         let data_base = data.len();
         let view_base = views.len();
@@ -76,7 +108,7 @@ fn glb_validated(
                     offset(info, "index", texture_base);
                 }
             }
-            for key in ["normalTexture", "occlusionTexture"] {
+            for key in ["normalTexture", "occlusionTexture", "emissiveTexture"] {
                 if let Some(info) = m.get_mut(key) {
                     offset(info, "index", texture_base);
                 }
@@ -128,6 +160,9 @@ fn glb_validated(
     }
     nodes[0]["children"] = json!(roots);
     let mut root = json!({"asset":{"version":"2.0","generator":"geometry assembly"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":nodes,"meshes":meshes,"materials":materials,"buffers":[{"byteLength":data.len()}],"bufferViews":views,"accessors":accessors});
+    if !extensions_used.is_empty() {
+        root["extensionsUsed"] = json!(extensions_used.into_iter().collect::<Vec<_>>());
+    }
     if !images.is_empty() {
         root["images"] = json!(images);
         root["textures"] = json!(textures);

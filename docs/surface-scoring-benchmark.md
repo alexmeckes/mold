@@ -32,9 +32,9 @@ All 70 workspace tests pass on Metal, along with formatting and strict Clippy. A
 
 Release build, Rust 1.98.1, wgpu 30.0.1, 18 available CPU cores/threads. All conditions use changed-region validation, the same target and scoring arithmetic, and a complete host winner mesh. No tests, builds or other agent performance jobs overlapped the benchmark runs. This is an ordinary desktop measurement; GPU latency varies considerably.
 
-The retained [centered schema 1 matrix](../benchmarks/surface-m5-pro-matrix.json) has 576 successful attempts. It predates the shared-metadata shader change and is a diagnostic control, not the primary scaling evidence: its exact target match admits a shortcut. Do not attribute differences between that report and the following reports solely to the shader change.
+The retained centered schema 1 matrix (`benchmarks/surface-m5-pro-matrix.json`, archived) has 576 successful attempts. It predates the shared-metadata shader change and is a diagnostic control, not the primary scaling evidence: its exact target match admits a shortcut. Do not attribute differences between that report and the following reports solely to the shader change.
 
-The primary [offset matrix](../benchmarks/surface-m5-pro-offset-matrix.json) covers 512–131,072 faces, 1–128 candidates, both score policies and all three backends, with five measured trials and one warmup: **576 accepted attempts, no failures**. The [offset repeat](../benchmarks/surface-m5-pro-offset-repeat.json) covers 32,768 and 131,072 faces across all four batch sizes, ten measured trials and two warmups: **576 accepted attempts, no failures**. Selected brush-score p50 totals:
+The primary offset matrix (`benchmarks/surface-m5-pro-offset-matrix.json`, archived) covers 512–131,072 faces, 1–128 candidates, both score policies and all three backends, with five measured trials and one warmup: **576 accepted attempts, no failures**. The offset repeat (`benchmarks/surface-m5-pro-offset-repeat.json`, archived) covers 32,768 and 131,072 faces across all four batch sizes, ten measured trials and two warmups: **576 accepted attempts, no failures**. Selected brush-score p50 totals:
 
 | Faces | Candidates | Matrix CPU 1 | Matrix CPU parallel | Matrix GPU | Repeat CPU 1 | Repeat CPU parallel | Repeat GPU |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -82,7 +82,7 @@ The CPU serial scoring and target rows are included in its candidate total, and 
 
 Both scoring and publication matter: even before output materialization, the measured GPU candidate stage exceeds parallel CPU in this repeat. Removing readback alone is therefore not evidence that GPU will beat an equally resident CPU implementation.
 
-The final [separated diagnostic](../benchmarks/surface-m5-pro-offset-separated.json) uses the same source, target, 131,072-face base and 128 candidates, with ten measured trials and two warmups. All 36 attempts pass. It adds a completion fence between assembly and readback:
+The final separated diagnostic (`benchmarks/surface-m5-pro-offset-separated.json`, archived) uses the same source, target, 131,072-face base and 128 candidates, with ten measured trials and two warmups. All 36 attempts pass. It adds a completion fence between assembly and readback:
 
 | GPU phase | p50 milliseconds |
 |---|---:|

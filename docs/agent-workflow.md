@@ -123,7 +123,7 @@ both equal to one. The comparison uses exact represented coordinates. The five
 measurements are the base and candidate ring counts, the base and candidate
 corner counts, and the number of matching rings. Native checkpoints that retain
 commands using this goal require `preserve_face_boundary_v1`.
-The [battery housing workflow](../benchmarks/agent-modeling/spring-discovery-development/battery-boundary.json)
+The battery housing workflow (`benchmarks/agent-modeling/spring-discovery-development/battery-boundary.json`, archived)
 compares the regenerated floor before publication, including an edit that changes
 corners while preserving their overall bounds.
 
@@ -148,7 +148,7 @@ with client.prepare([change], goals=[goal], detail="compact") as preview:
         receipt = preview.commit()
 ```
 
-The [authored finish workflow](../benchmarks/agent-modeling/spring-discovery-development/battery-finish.json)
+The authored finish workflow (`benchmarks/agent-modeling/spring-discovery-development/battery-finish.json`, archived)
 checks the regenerated floor on both executors and records which changes the
 guard rejected before publication.
 
@@ -203,8 +203,8 @@ The goal's overall pass flag covers every submitted goal, including omitted rows
 The guarded coolant-elbow edit exercises both response modes on the reference
 and wgpu executors. Reproduce the wire-size and saved-state comparison with
 `python3 scripts/benchmark_compact_responses.py` using a current release build.
-See the [elbow measurements](../benchmarks/agent-modeling/compact-elbow-development/elbow-parity.json)
-and the [four-agent development pilot](../benchmarks/agent-modeling/compact-elbow-development/agent-pilot.json).
+See the elbow measurements (`benchmarks/agent-modeling/compact-elbow-development/elbow-parity.json`, archived)
+and the four-agent development pilot (`benchmarks/agent-modeling/compact-elbow-development/agent-pilot.json`, archived).
 
 Global difference detail lists clamp the requested limit to 256; region inspection
 rejects limits above 256. Newly created output roles can be visualized on the
@@ -243,7 +243,7 @@ current `value`, `min` and `max`. A document without a program returns
 `"program":null`. The summary includes stored mesh counts, undo/redo availability
 and the checkpoint's history base. A successful load replaces the document and
 clears its pending previews. Use `inspect` for the full program steps, selections
-and mesh details. The [elbow reopen measurements](../benchmarks/agent-modeling/compact-elbow-development/load-parity.json)
+and mesh details. The elbow reopen measurements (`benchmarks/agent-modeling/compact-elbow-development/load-parity.json`, archived)
 record response sizes, reference timings and the subsequent guarded edit on both executors.
 
 To find a published path by name after reopening, list the program steps and
@@ -268,7 +268,7 @@ definition when you need to review step arguments or body-local resources.
 
 ## Python client and task baseline
 
-The standard-library [Python client](../sdk/python/mesh_kernel.py) handles lossless
+The standard-library [Python client](../sdk/python/mold/_legacy/mesh_kernel.py) handles lossless
 integer IDs, finite JSON, bounded requests, serialized calls, streamed responses,
 stderr capture, revisions, focused discovery and preview cleanup. GPU is the default;
 reference execution must be explicit. See its [usage guide](../sdk/python/README.md)
@@ -293,7 +293,7 @@ mesh reads, fixture/binary hashes, independent geometry checks and actual execut
 This is a **scripted contract baseline**, not a model-success benchmark, asset-quality
 evaluation or measured advantage over Blender. A future agent comparison must pin
 model, instructions, tool budget and grader; do not infer that result from these tests.
-The [recorded verification](../artifacts/agent-workflow/verification.md) retains the
+The recorded verification (`artifacts/agent-workflow/verification.md`, archived) retains the
 fixture baseline, single exploratory agent trial, review findings and executor details.
 
 Run with a fresh output directory:

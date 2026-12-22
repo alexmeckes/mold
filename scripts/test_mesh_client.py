@@ -9,8 +9,8 @@ from unittest.mock import patch
 from types import MappingProxyType
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "sdk" / "python"))
-from mesh_kernel import Client, KernelError, RequestTimeout
-from mesh_program import ProgramDocument
+from mold._legacy.mesh_kernel import Client, KernelError, RequestTimeout
+from mold._legacy.mesh_program import ProgramDocument
 
 FAKE = '''#!/usr/bin/env python3
 import json, sys, time
@@ -77,7 +77,7 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(client.calls, [[{"command": "set_parameters", "values": values}]] * 2)
 
     def test_program_parameter_values_legacy_full_wire_is_unchanged(self):
-        with Client(self.binary) as client, patch("mesh_kernel.uuid.uuid4", return_value="fixed"):
+        with Client(self.binary) as client, patch("mold._legacy.mesh_kernel.uuid.uuid4", return_value="fixed"):
             client.revision = 7
             result = ProgramDocument(client).set_parameters(detail=0.12, values=2.35, request_id=-0.27)
             self.assertEqual(result["request"], {

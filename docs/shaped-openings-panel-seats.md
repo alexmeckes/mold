@@ -46,7 +46,7 @@ behavior is implied by the assembled contact.
 
 ## Equipment enclosure workflow
 
-The [acceptance fixture](../artifacts/shaped-openings-panel-seats/README.md) builds
+The acceptance fixture (`artifacts/shaped-openings-panel-seats/README.md`, archived) builds
 a housing with a concave access opening and three rounded slot vents, a matching
 cover/seat/gasket, a separately offset concave trim ring with a hole, and four
 instanced fasteners. Changing parameters rebuilds the mesh and a corresponding
@@ -55,5 +55,5 @@ assembly manifest places the parts at the updated housing depth.
 Acceptance checks the actual GPU and reference paths, boundary-line distances,
 component volumes, support heights, rim sections, open bores, attributes, atomic
 rejection, undo/redo, native continuation and exported game-engine geometry.
-See the [verification record](../artifacts/shaped-openings-panel-seats/verification.md)
+See the verification record (`artifacts/shaped-openings-panel-seats/verification.md`, archived)
 for measured results and limitations.

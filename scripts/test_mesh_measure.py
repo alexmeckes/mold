@@ -11,11 +11,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk' / 'python'))
 sys.path.insert(0, str(ROOT / 'scripts' / 'oracles'))
-from mesh_kernel import Client
-from mesh_measure import MeasurementError, measure
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_measure import MeasurementError, measure
 from python_export_checks.mesh_measure import MeasurementError as OracleMeasurementError, measure as oracle_measure
-from mesh_polygon import IndexedMesh, PolygonDocument
-from mesh_surface import profile_surface
+from mold._legacy.mesh_polygon import IndexedMesh, PolygonDocument
+from mold._legacy.mesh_surface import profile_surface
 
 
 class MeasurementDiagnosticTests(unittest.TestCase):
@@ -82,13 +82,13 @@ class MeasureTests(unittest.TestCase):
             native, checks = Path(directory) / 'source.mesh', Path(directory) / 'checks.json'
             self.client.save_current(native)
             checks.write_text(json.dumps(self.spec()))
-            completed = subprocess.run([sys.executable, '-m', 'mesh_measure', '--binary', self.client.binary,
+            completed = subprocess.run([sys.executable, '-m', 'mold._legacy.mesh_measure', '--binary', self.client.binary,
                 '--reference', '--source', str(native), '--checks', str(checks), '--metres-per-model-unit', '2'],
                 cwd=ROOT / 'sdk/python', capture_output=True, text=True)
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertTrue(json.loads(completed.stdout)['ok'])
             checks.write_text('{"components":1,"components":2}')
-            failed = subprocess.run([sys.executable, '-m', 'mesh_measure', '--binary', self.client.binary,
+            failed = subprocess.run([sys.executable, '-m', 'mold._legacy.mesh_measure', '--binary', self.client.binary,
                 '--reference', '--source', str(native), '--checks', str(checks)],
                 cwd=ROOT / 'sdk/python', capture_output=True, text=True)
             self.assertEqual(failed.returncode, 1)

@@ -6,7 +6,21 @@ use num_rational::BigRational as R;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
+mod arrangement;
 mod attributed;
+mod cdt2d;
+mod classify;
+mod implicit;
+mod repolygonize;
+mod snap_round;
+
+pub use arrangement::MAX_ARRANGEMENT_TRIANGLES;
+pub use classify::{ArrangementBooleanKind, BooleanMode, generalized_winding_number};
+pub use implicit::{ImplicitArena, ImplicitPoint};
+pub use repolygonize::{
+    ArrangementOptions, ArrangementReport, boolean_arrangement, boolean_arrangement_nary,
+    boolean_solid_arrangement,
+};
 pub const MAX_INPUT_TRIANGLES: usize = 256;
 pub const MAX_SOURCE_TRIANGLES: usize = 4096;
 pub const MAX_OUTPUT_POLYGONS: usize = 8192;
@@ -4480,7 +4494,23 @@ pub(crate) fn apply_solid(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<BooleanOutput, ModelError> {
-    apply_impl(
+    if source.faces.len() > MAX_SOURCE_TRIANGLES
+        || operand.faces.len() > MAX_SOURCE_TRIANGLES
+        || source.vertices.len() > MAX_SOURCE_TRIANGLES * 2
+        || operand.vertices.len() > MAX_SOURCE_TRIANGLES * 2
+    {
+        return repolygonize::apply_arrangement_solid(
+            source,
+            out,
+            kind,
+            operand,
+            operand_roles,
+            recipes,
+            provenance,
+        );
+    }
+    let saved_next_id = out.next_id;
+    match apply_impl(
         source,
         out,
         kind,
@@ -4490,7 +4520,35 @@ pub(crate) fn apply_solid(
         false,
         recipes,
         provenance,
-    )
+    ) {
+        Ok(res) => Ok(res),
+        Err(err) if should_fallback_to_arrangement(&err) => {
+            out.next_id = saved_next_id;
+            repolygonize::apply_arrangement_solid(
+                source,
+                out,
+                kind,
+                operand,
+                operand_roles,
+                recipes,
+                provenance,
+            )
+            .or(Err(err))
+        }
+        Err(err) => Err(err),
+    }
+}
+
+fn should_fallback_to_arrangement(err: &ModelError) -> bool {
+    let msg = err.to_string();
+    msg.contains("4096")
+        || msg.contains("8192 output polygons")
+        || msg.contains("16384 intermediate fragments")
+        || msg.contains("work budget exceeded")
+        || msg.contains("depth limit")
+        || msg.contains("collapse under f32 rounding")
+        || msg.contains("rounding quotient")
+        || msg.contains("Boolean rounding")
 }
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_attributed_solid(
@@ -5481,7 +5539,7 @@ mod rounding_tests {
             1.0,
             -1.0,
             0.125,
-            3.1415927,
+            std::f32::consts::PI,
             -1024.5,
             f32::from_bits(0x3f80_0001),
             f32::from_bits(1),

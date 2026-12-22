@@ -32,7 +32,7 @@ fn frame_error(document: &Document, length: f64, k0: f64, k1: f64) -> f64 {
         .collect::<Vec<_>>();
     assert_eq!(vertices.len(), 49 * 4);
     let mut maximum = 0f64;
-    for (i, ring) in vertices.chunks_exact(4).enumerate() {
+    for (i, ring) in vertices.as_chunks::<4>().0.iter().enumerate() {
         let t = i as f64 / 48.;
         let angle = length * t * (k0 + 0.5 * (k1 - k0) * t);
         let expected = [angle.cos(), angle.sin(), 0.];

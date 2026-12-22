@@ -155,7 +155,7 @@ diagnostic separate from canonical f64 volume acceptance. Exact executed reports
 establish acceptance for their source revision and actual adapter. This guide
 does not establish a performance, cross-backend or earlier surface-quality claim.
 
-The [retained acceptance](../artifacts/precise-solid-detailing/README.md) passes all
+The retained acceptance (`artifacts/precise-solid-detailing/README.md`, archived) passes all
 five cases on explicit reference and Apple M5 Pro / Metal, with exact paired meshes,
 attributes, named roles, source snapshots, GLBs and normalized requests. Worst
 canonical volume error is 1.7053025658242404e-13 and decoded GLB position error is

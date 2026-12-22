@@ -215,7 +215,7 @@ The cover's bow changes while both detail source documents remain exact. Positiv
 stand-off is intentional; this fixture tests placement dependencies and selected
 clearances, not joined construction or a finished mechanical fit.
 
-The [retained report and gallery](../artifacts/surface-asset-attachments/README.md)
+The retained report and gallery (`artifacts/surface-asset-attachments/README.md`, archived)
 record 52 passing focused Rust tests and the first-attempt CPU reference workflow.
 Both detail source documents remain exact through the bow edit, preview and native
 recovery. The earlier curve-pattern checkpoint resaves byte-exactly. An initial
@@ -232,5 +232,5 @@ targets a named cap. Lifting the mount and changing the cable length moves both
 ferrules through their snap constraints. The CPU reference and wgpu runs
 produced identical socket transforms before and after the edit. The reference
 clearance query measured gaps of 0.00892 model units at both seats. The
-[workflow report](../benchmarks/agent-modeling/hanging-cable-development/mounted-harness.json)
+workflow report (`benchmarks/agent-modeling/hanging-cable-development/mounted-harness.json`, archived)
 includes both poses and the native reopen checks.

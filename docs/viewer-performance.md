@@ -40,8 +40,8 @@ node scripts/benchmark_viewer.cjs \
 ```
 
 To measure a subsequent change, use `crates/mesh-cli/assets/viewer.html` as
-the candidate. The [summary and round totals](../benchmarks/mesh-viewer-efficiency-2026-11-05.json)
-and [compressed evidence](../benchmarks/mesh-viewer-efficiency-2026-11-05-evidence.tar.gz)
+the candidate. The summary and round totals (`benchmarks/mesh-viewer-efficiency-2026-11-05.json`, archived)
+and compressed evidence (`benchmarks/mesh-viewer-efficiency-2026-11-05-evidence.tar.gz`, archived)
 contain the frozen inputs, per-action measurements and checks for orbit,
 overlays and ray picking.
 
@@ -78,8 +78,8 @@ node scripts/benchmark_viewer_camera.cjs --angle metal --rounds 5 \
   --out "$work/camera-repeat.json"
 ```
 
-The [camera results](../benchmarks/mesh-viewer-camera-2026-11-05.json) include
-the per-case medians. The [evidence archive](../benchmarks/mesh-viewer-camera-2026-11-05-evidence.tar.gz)
+The camera results (`benchmarks/mesh-viewer-camera-2026-11-05.json`, archived) include
+the per-case medians. The evidence archive (`benchmarks/mesh-viewer-camera-2026-11-05-evidence.tar.gz`, archived)
 includes both trial templates, raw samples and the standalone startup and
 framing checks. Shader settings, viewport and camera inputs were identical
 within each paired comparison.
@@ -113,8 +113,8 @@ of the Rust export timer. That forearm opened in 63.2 versus 69.3 ms, while the
 assembled doorway opened in 44.3 versus 41.8 ms. Compact normals saved file
 space on both doorways; only the forearms showed a consistent opening gain.
 
-The [report](../benchmarks/mesh-viewer-loading-2026-11-05.json) separates CLI
-results from historical inputs. The [evidence archive](../benchmarks/mesh-viewer-loading-2026-11-05-evidence.tar.gz)
+The report (`benchmarks/mesh-viewer-loading-2026-11-05.json`, archived) separates CLI
+results from historical inputs. The evidence archive (`benchmarks/mesh-viewer-loading-2026-11-05-evidence.tar.gz`, archived)
 contains the exact CLI-exported pages, paired samples and export driver. To
 repeat opening with Chrome and Playwright installed:
 

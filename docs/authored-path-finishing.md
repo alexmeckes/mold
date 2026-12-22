@@ -176,6 +176,6 @@ they supplement the unchanged original five regions. These finite measurements d
 establish continuous extrema, analytic fillets, tangent continuity, limit-surface
 quality, geodesic accuracy or a performance advantage.
 
-The [retained verification report](../artifacts/authored-path-finishing/verification.md)
+The retained verification report (`artifacts/authored-path-finishing/verification.md`, archived)
 records the frozen inputs, actual executors, complete comparison and quality
 regressions for this milestone.

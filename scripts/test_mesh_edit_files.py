@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SDK = ROOT / "sdk/python"
 sys.path.insert(0, str(SDK))
 import mesh
-from mesh_delivery import _hash
-from mesh_kernel import KernelError
-from mesh_output import _checkpoint_capabilities, publish_files
+from mold._legacy.mesh_delivery import _hash
+from mold._legacy.mesh_kernel import KernelError
+from mold._legacy.mesh_output import _checkpoint_capabilities, publish_files
 
 CLI = Path(os.environ.get("MESH_CLI") or os.environ.get("MESH_TEST_BINARY")
            or ROOT / "target/release/mesh-cli").resolve()

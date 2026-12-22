@@ -883,7 +883,9 @@ fn check_sockets(sockets: &BTreeMap<String, model::Frame>) -> Result<()> {
     }
     for (socket, frame) in sockets {
         name(socket)?;
-        frame.validate().map_err(DocumentError::Model)?;
+        frame
+            .validate()
+            .map_err(|e| DocumentError::Model(e.into()))?;
     }
     Ok(())
 }

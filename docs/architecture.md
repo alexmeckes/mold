@@ -154,7 +154,7 @@ Topology, curve/frame sampling and attribute planning remain on the CPU; modelin
 publication uses GPU recipes and full readback validation. Assembly, collision and
 export remain CPU utilities. Curve checks certify the represented sampled mesh,
 not unsampled curve behavior. Optimization remains paused. The
-[modular verification record](../artifacts/modular-game-assets/verification.md)
+modular verification record (`artifacts/modular-game-assets/verification.md`, archived)
 contains final execution evidence; no performance gate is claimed here.
 
 ## Target architecture

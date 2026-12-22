@@ -200,12 +200,10 @@ fn extrude_perforated_region_direct_named_holes_exact_count_and_retained_fields(
             assert_eq!(f.shading, out.shading);
             assert_eq!(f.hole_starts, out.hole_starts);
             assert_eq!(f.hole_names, out.hole_names);
-            for (a, b) in [(
-                &before.mesh.game_attributes.uv1,
-                &d.mesh().game_attributes.uv1,
-            )] {
-                assert_eq!(a[id], b[id]);
-            }
+            assert_eq!(
+                before.mesh.game_attributes.uv1[id],
+                d.mesh().game_attributes.uv1[id]
+            );
             assert_eq!(
                 before.mesh.game_attributes.colors[id],
                 d.mesh().game_attributes.colors[id]

@@ -38,13 +38,13 @@ Release build, Rust 1.98.1, wgpu 30.0.1, patch size 64, seed 17. Timings below a
 
 ### Diagnosis before optimization
 
-The original [normal timing baseline](../benchmarks/validation-before-normal.json) at 131,072 faces / 128 candidates measured CPU total p50 84.321 ms and shared indexed GPU 92.483 ms. GPU validation alone was 82.768 ms. The [separated baseline](../benchmarks/validation-before-separated.json) exposed assembly submission 0.213 ms, completion wait 0.658 ms, readback 2.092 ms and decoding 0.937 ms; validation was 116.928 ms. CPU validation also rose from 83.556 to 116.875 ms between those runs, so the total increase cannot be attributed to the extra GPU fence.
+The original normal timing baseline (`benchmarks/validation-before-normal.json`, archived) at 131,072 faces / 128 candidates measured CPU total p50 84.321 ms and shared indexed GPU 92.483 ms. GPU validation alone was 82.768 ms. The separated baseline (`benchmarks/validation-before-separated.json`, archived) exposed assembly submission 0.213 ms, completion wait 0.658 ms, readback 2.092 ms and decoding 0.937 ms; validation was 116.928 ms. CPU validation also rose from 83.556 to 116.875 ms between those runs, so the total increase cannot be attributed to the extra GPU fence.
 
-The [original validator profile](../benchmarks/validation-profile-before.txt) identified face geometry/incidence construction as its largest phase. A separate exact geometry sweep took about 32 ms; it overlaps the work represented by that phase and is not another additive stage. This motivated both contiguous incidence/connectivity storage and the exact-fallback orientation filter. The [standalone follow-up](../benchmarks/validation-profile-after.txt) measured full validation around 84.095 ms reference versus 12.737 ms optimized, but uses a fixed order. The interleaved measurements below are the primary comparison.
+The original validator profile (`benchmarks/validation-profile-before.txt`, archived) identified face geometry/incidence construction as its largest phase. A separate exact geometry sweep took about 32 ms; it overlaps the work represented by that phase and is not another additive stage. This motivated both contiguous incidence/connectivity storage and the exact-fallback orientation filter. The standalone follow-up (`benchmarks/validation-profile-after.txt`, archived) measured full validation around 84.095 ms reference versus 12.737 ms optimized, but uses a fixed order. The interleaved measurements below are the primary comparison.
 
 ### Ordinary execution with both validators
 
-The [complete matrix](../benchmarks/validation-m5-pro-both-p64.json) covers 512–131,072 faces and 1–128 candidates, five measured trials and one warmup per pair. It retains 768 attempts: 732 passed every oracle and accounting check; 36 were expected dense-storage capacity errors. Selected p50 results:
+The complete matrix (`benchmarks/validation-m5-pro-both-p64.json`, archived) covers 512–131,072 faces and 1–128 candidates, five measured trials and one warmup per pair. It retains 768 attempts: 732 passed every oracle and accounting check; 36 were expected dense-storage capacity errors. Selected p50 results:
 
 | Faces / candidates | CPU reference | CPU optimized | Shared indexed GPU reference | Shared indexed GPU optimized |
 |---|---:|---:|---:|---:|
@@ -54,7 +54,7 @@ The [complete matrix](../benchmarks/validation-m5-pro-both-p64.json) covers 512�
 | 131,072 / 1 | 118.869 | 21.229 | 121.040 | 24.453 |
 | 131,072 / 128 | 236.686 | 35.802 | 265.686 | 44.997 |
 
-Other CPU and GPU workloads were observed on the desktop, and the last matrix case had substantial variance. The matrix is retained without removing slower trials. A [large-case repeat](../benchmarks/validation-m5-pro-large-repeat.json), with ten measured trials and two warmups, gives:
+Other CPU and GPU workloads were observed on the desktop, and the last matrix case had substantial variance. The matrix is retained without removing slower trials. A large-case repeat (`benchmarks/validation-m5-pro-large-repeat.json`, archived), with ten measured trials and two warmups, gives:
 
 | Faces / candidates | Backend | Reference p50 / p95 | Optimized p50 / p95 | Reference / optimized p50 |
 |---|---|---:|---:|---:|
@@ -72,7 +72,7 @@ The matrix and repeat disagree substantially in absolute latency, and B128 repea
 
 ### Separated costs after optimization
 
-The [optimized fenced diagnostic](../benchmarks/validation-m5-pro-optimized-separated.json) uses 131,072 faces / 128 candidates, five measured trials and one warmup. All 18 runnable attempts passed; six dense capacity errors were retained. Shared indexed GPU phase p50s:
+The optimized fenced diagnostic (`benchmarks/validation-m5-pro-optimized-separated.json`, archived) uses 131,072 faces / 128 candidates, five measured trials and one warmup. All 18 runnable attempts passed; six dense capacity errors were retained. Shared indexed GPU phase p50s:
 
 | Phase | Milliseconds |
 |---|---:|

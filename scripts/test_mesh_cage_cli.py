@@ -15,7 +15,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
 import mesh
-from mesh_solid_cli import main
+from mold._legacy.mesh_solid_cli import main
 
 
 class CageCliTests(unittest.TestCase):

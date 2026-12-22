@@ -6,7 +6,7 @@ sweeps for subsequent shelling. Typed direct commands, precise feature-stack
 parameter edits, discovery and native capability tracking are implemented.
 Sources and station domains remain immutable; parameter regeneration is atomic.
 
-The [paired bent intake](../artifacts/precise-constructors/README.md) passes CPU
+The paired bent intake (`artifacts/precise-constructors/README.md`, archived) passes CPU
 reference and Apple M5 Pro / Metal across baseline, changed and returned states.
 Independent per-component and assembly checks pass unchanged 2e-6 gates, with
 worst canonical volume/position errors 8.881784197001252e-15 and
@@ -21,7 +21,7 @@ anchor/target audit bounds now use the smaller of the generated mesh feature
 and an exact conservative authored-section edge/clearance bound, including open
 hairpins. Final focused verification passes 22 Rust tests, 387 Python tests,
 strict workspace Clippy, two byte-exact legacy checkpoint reopenings and the
-11-request reference example. The [coverage report](../artifacts/precise-constructors/coverage-summary.json)
+11-request reference example. The coverage report (`artifacts/precise-constructors/coverage-summary.json`, archived)
 separates these checks from the supplemental workspace invocation begun before
 that final correction. Static actual-GPU exports were reviewed; browser and
 material/UV appearance acceptance remain unexecuted. Optimization remains paused.
@@ -34,7 +34,7 @@ The same original enclosure source, wall/height/draft controls, mounting domains
 and 2e-6 position/volume gates remain fixed. Radius and sample-count edits use
 the existing precise stack and atomic batch transaction/recovery interfaces.
 
-The [paired rounded workflow](../artifacts/precise-rounded-detailing/README.md)
+The paired rounded workflow (`artifacts/precise-rounded-detailing/README.md`, archived)
 passes all four cases on CPU reference and Apple M5 Pro / Metal, with exact
 meshes, IDs, fields, roles, immutable sources, GLBs and normalized requests.
 Worst canonical volume/position errors are 5.684341886080801e-13 and
@@ -59,7 +59,7 @@ fixed source targets and sparse cap-triangle names tied to normalized corner tri
 Atomic `edit_batch` updates 1–32 distinct named controls before one full regeneration;
 individual actions keep their existing behavior and native history is retained.
 
-The [accepted original enclosure cycle](../artifacts/precise-solid-detailing/README.md)
+The accepted original enclosure cycle (`artifacts/precise-solid-detailing/README.md`, archived)
 passes CPU reference and Apple M5 Pro / Metal with unchanged source coordinates,
 wall/height/draft controls, fixed mounting domains and 2e-6 position/volume gates.
 Worst canonical volume error across all five cases is 1.7053025658242404e-13;
@@ -84,7 +84,7 @@ boundaries and atomic dependent regeneration. Caps are triangulated with exact
 represented-boundary predicates; configured GPU recipes construct positions from
 authored anchors, followed by CPU validation. Ordinary f32 guards remain unchanged.
 
-The [original combined enclosure cycle](../artifacts/precise-profile-solids/README.md)
+The original combined enclosure cycle (`artifacts/precise-profile-solids/README.md`, archived)
 passes the unchanged 2e-6 volume gate on CPU reference and Metal, with error
 5.684341886080802e-14 at the changed parameters. Source hashes, recovery, output
 roles and baseline restoration are checked separately. GLB position quantization
@@ -100,7 +100,7 @@ Named targets, frozen source weight domains, `$base` retirement provenance and
 persistent allocation high-water keep downstream selections and agent recovery
 explicit. Direct geometry/selection mutation rejects while a stack is live.
 
-The [original canopy thickness cycle](../artifacts/precise-feature-stack/README.md)
+The original canopy thickness cycle (`artifacts/precise-feature-stack/README.md`, archived)
 passes `0.1 → 0.12 → 0.1` in one document on explicit CPU reference and actual
 Apple M5 Pro / Metal, including save/reopen at the changed state. Source geometry
 and unrelated parts remain exact; returning thickness restores exact geometry,
@@ -112,13 +112,13 @@ GLB bytes. Independent exported thickness residual peaks at
 original baseline source, not regeneration of the older multi-control changed
 canopy recipe. General Scalar programs, source/topology feature edits and the
 original-panel/Y surface-fidelity gaps remain outside this milestone.
-Optimization remains paused. The [full workspace check](../artifacts/precise-feature-stack/checks/coverage-summary.json)
+Optimization remains paused. The full workspace check (`artifacts/precise-feature-stack/checks/coverage-summary.json`, archived)
 passes 2,284 Rust tests (six existing manual diagnostics ignored), doc tests,
 344 Python tests, strict Clippy and CPU/Metal integration smoke.
 
 Previous work: [precise surface solids](precise-surface-solids.md) implement explicit
 f64 quad shelling, rigid component placement and audited local-coordinate GLB
-export. The [original canopy](../artifacts/precise-surface-solids/README.md) passes
+export. The original canopy (`artifacts/precise-surface-solids/README.md`, archived) passes
 both original parameter sets on CPU reference and actual Apple M5 Pro / Metal,
 with exact meshes, IDs and GLBs. Independent checks cover closed topology,
 coordinates, area, volume, thickness, export connectivity/winding and recovery.
@@ -142,8 +142,8 @@ was corrected to match its existing crease contract; geometry guards are unchang
 Previous work: [connected surface modeling](connected-surface-modeling.md) is
 **partially accepted**. Opt-in quad rail/open sheets, declared variable-section
 rows and exact welded open-chain lofts are implemented with document, program and
-native interfaces. The [retained evidence](../artifacts/connected-surface-modeling/README.md)
-separates a passing [primitive workflow](../artifacts/connected-surface-modeling/primitive-workflow/summary.json)
+native interfaces. The retained evidence (`artifacts/connected-surface-modeling/README.md`, archived)
+separates a passing primitive workflow (`artifacts/connected-surface-modeling/primitive-workflow/summary.json`, archived)
 from the original finished canopy. CPU reference and actual Apple M5 Pro / Metal
 agree exactly on primitive meshes, IDs, assemblies and GLBs, with independent
 vertex/area/topology checks and transactional/native recovery. Only the shell
@@ -151,8 +151,8 @@ step is excluded; source roof/fascia/lip geometry remains welded.
 
 The finished baseline thickness-0.1 and changed thickness-0.12 canopies reject
 `quad_shell` before staging on both executors under unchanged precision guards.
-The [CPU](../artifacts/connected-surface-modeling/connected-surfaces-reference-2/summary.json)
-and [Metal](../artifacts/connected-surface-modeling/connected-surfaces-gpu-2/summary.json)
+The CPU (`artifacts/connected-surface-modeling/connected-surfaces-reference-2/summary.json`, archived)
+and Metal (`artifacts/connected-surface-modeling/connected-surfaces-gpu-2/summary.json`, archived)
 reports retain those failures. Ordinary-f32 finished-shell acceptance remains open;
 the separately specified [precise surface-solids path](precise-surface-solids.md)
 above now passes the canopy. Changing frozen targets, thicknesses or guards would
@@ -164,10 +164,10 @@ Final focused validation passes 191 Rust tests: 17 model, 13 document, 136 nativ
 checks (explicit CPU reference and actual Apple M5 Pro / Metal, 31 Metal
 dispatches). Quick integration passes formatting, strict workspace Clippy, release
 CLI build, reference smoke and 332 Python tests. The primitive
-[post-run audit](../artifacts/connected-surface-modeling/primitive-workflow/post-run-hash-audit.json)
+post-run audit (`artifacts/connected-surface-modeling/primitive-workflow/post-run-hash-audit.json`, archived)
 verifies 967 frozen source hashes and the executable hash; its independent
 coordinate/area/unrelated-volume bounds pass. The
-[legacy proof](../artifacts/connected-surface-modeling/checks/legacy/report.json)
+legacy proof (`artifacts/connected-surface-modeling/checks/legacy/report.json`, archived)
 verifies exact old baseline/changed checkpoint loading and fresh triangle
 regeneration, including IDs and attributes. These results retain the partial
 milestone status. Visual review
@@ -178,7 +178,7 @@ Previous work: [rail-guided surfaces](rail-guided-surfaces.md): explicit immutab
 profile correspondence, physical-distance path lofts, two-rail sheets and open
 section sweeps. The widening canopy and changed controls pass CPU reference and
 actual Apple M5 Pro / Metal with exact meshes, IDs, assemblies and GLB bytes.
-[Retained evidence](../artifacts/rail-guided-surfaces/README.md) records independent
+Retained evidence (`artifacts/rail-guided-surfaces/README.md`, archived) records independent
 vertex, open-sheet area/topology, closed support volume and centroid-anchor
 checks, 956 frozen source hashes, diagnostics and transactional/native recovery.
 Focused model/document/native/CLI/schema and reference/Metal GPU-crate tests pass;
@@ -192,7 +192,7 @@ trim and split, planar offsets, exact endpoint joining, sampled circular corner
 fillets and deformation of an existing ribbed panel along a named path. The
 service corridor passes baseline/changed variants on CPU reference and actual
 Apple M5 Pro / Metal with exact meshes, IDs, assemblies and GLBs.
-[Retained evidence](../artifacts/path-shaping/README.md) records independent vertex,
+Retained evidence (`artifacts/path-shaping/README.md`, archived) records independent vertex,
 volume, physical opening and sampled vertical-gap checks, 948 frozen source
 hashes and recovery. Focused CPU/document/native/CLI and Metal tests pass;
 317 Python tests and quick integration pass. Visual review remains unavailable;
@@ -202,7 +202,7 @@ Previous work: [curve-driven modeling](curve-driven-modeling.md): f64
 trim/split/reverse derivations, closed cubic sweeps, named-curve repetition and
 named-profile lofts. The editable walkway passes baseline/changed variants on
 CPU reference and actual Apple M5 Pro / Metal with exact meshes, IDs, assemblies
-and GLBs. [Retained evidence](../artifacts/curve-driven-modeling/README.md) includes
+and GLBs. Retained evidence (`artifacts/curve-driven-modeling/README.md`, archived) includes
 independent station/frame/volume/topology/opening checks, frozen source hashes,
 recovery and earlier rejected oracle assumptions. The unrelated consumer remains
 exact under fresh IDs. Final focused GPU tests, 311 Python tests and quick
@@ -214,7 +214,7 @@ program-local f64 cubic paths and named planar sections shared by bounded sweep
 consumers. Shared section/path parameter edits regenerate dependent consumers
 while unrelated content remains exact under fresh allocation IDs. Both frozen
 variants pass CPU reference and actual Apple M5 Pro / Metal with exact meshes,
-IDs, assemblies and GLBs; [retained evidence](../artifacts/reusable-curves-profiles/README.md)
+IDs, assemblies and GLBs; retained evidence (`artifacts/reusable-curves-profiles/README.md`, archived)
 includes analytic section/volume checks, CPU diagnostics and native recovery.
 Visual review remains unavailable; the full workspace runtime suite was not rerun.
 Optimization remains paused.
@@ -224,7 +224,7 @@ asymmetric lobed/serrated leaves and connected grass tufts/rosettes. The
 [connected plants workflow](environment-composable-plants.md) joins open root
 flares to tree/shrub graphs with shared collar edges beside the unchanged house.
 Baseline and changed variants pass CPU reference and actual Apple M5 Pro / Metal
-with exact meshes, IDs, assemblies and GLBs. [Retained verification](../artifacts/composable-plants/README.md)
+with exact meshes, IDs, assemblies and GLBs. Retained verification (`artifacts/composable-plants/README.md`, archived)
 records independent geometry/recovery checks and failed-attempt diagnostics.
 Visual review remains unavailable; the full workspace runtime suite was not rerun.
 Optimization remains paused.
@@ -234,7 +234,7 @@ branch networks, sampled leaf blades, joined paired/alternating fronds and lobed
 root flares. Direct operations, f64 Scalar actions, named outputs and native
 recovery are integrated. The [woodland workflow](environment-woodland.md) combines
 these tools beside the unchanged house. Both cases pass CPU and Metal with exact
-source meshes, IDs, assemblies and GLBs. [Retained verification](../artifacts/vegetation-modeling/verification.md)
+source meshes, IDs, assemblies and GLBs. Retained verification (`artifacts/vegetation-modeling/verification.md`, archived)
 records independent geometry/recovery gates and corrected verifier assumptions.
 Optimization remains paused.
 
@@ -242,7 +242,7 @@ Previous work: [building shell modeling](building-shell-modeling.md): joined
 orthogonal walls with editable segment-relative openings, footprint-driven roofs
 and joined L/U stairs. Both [two-story L-house variants](environment-building-shell.md)
 pass CPU and Metal with exact meshes, IDs, assemblies and GLBs. Independent roof,
-foundation, opening and stair/floor checks pass; [retained evidence](../artifacts/building-shell-modeling/verification.md)
+foundation, opening and stair/floor checks pass; retained evidence (`artifacts/building-shell-modeling/verification.md`, archived)
 includes the closure-checker correction. Optimization remains paused; earlier
 precision and surface-quality acceptance gaps remain open.
 
@@ -275,7 +275,7 @@ named through-holes, physical wall offsets and horizontal lid seats. Collapsed
 sections and topology changes reject. Existing extrusion APIs remain unchanged.
 Optimization is paused. Original enclosure and individual draft/step workflows pass.
 The combined wall/height/draft edit has a retained f32 volume-fidelity failure;
-[ordinary-f32 precision failure remains retained](../artifacts/profile-solid-construction/verification.md).
+ordinary-f32 precision failure remains retained (`artifacts/profile-solid-construction/verification.md`, archived).
 The explicit precise continuation above closes this original canonical-volume gate
 without changing those ordinary inputs or guards.
 
@@ -316,7 +316,7 @@ versioned document/API/native recovery, and binary-crease Catmull–Clark on com
 components. Precise local finishing adds physical blending rows, position-constrained
 fairing, f64 spatial selections and read-only fairing diagnostics. These bounded
 operations do not by themselves establish original-panel or Y fidelity. The
-[finishing attempt](../artifacts/precise-junction-finishing/README.md) passes Y
+finishing attempt (`artifacts/precise-junction-finishing/README.md`, archived) passes Y
 operation/recovery checks but fails its frozen fidelity gate. Failing Y samples
 depend on fixed vertices outside the retained local patch; a broader construction
 domain is needed. The first original-panel finishing attempt rejects at the strict
@@ -329,7 +329,7 @@ Junction normal RMS improves, while normal variation and worst height error regr
 The additional second pass also fails its reported quality check. Optimization
 remains paused.
 
-The [reference-guided reconstruction pass](../artifacts/reference-guided-reconstruction/README.md)
+The reference-guided reconstruction pass (`artifacts/reference-guided-reconstruction/README.md`, archived)
 adds exact finite-sample influence inspection and coupled f64 position/frame fitting
 on connected 4–256-face disks. This is a distinct operation; local fairing retains
 its 64-face limit. Boundary, explicit pins, exterior geometry and attributes remain
@@ -350,7 +350,7 @@ fixed support and necessary pairwise conflicts without claiming nonlinear
 feasibility. Private CPU jobs expose checkpoints, retained rejected-step reasons,
 cancellation and deterministic work budgets. They publish nothing; ordinary
 prepare/commit still repeats planning and validates through the configured executor.
-The [bounded orientation attempts](../artifacts/orientation-surface-fitting/README.md)
+The bounded orientation attempts (`artifacts/orientation-surface-fitting/README.md`, archived)
 pass conflict inspection and enter fitting on both unchanged fixtures. All four
 CPU/Metal-configured jobs cancel after their ten-minute fitting window with exact
 post-run mesh preservation. Rejected steps hit fold and frozen-source orientation
@@ -372,9 +372,9 @@ fidelity and dimensional-junction requirements:
    edits without rounding an already precise surface into a legacy chart. The
    precise feature stack does not yet cover that operation family.
 
-The [precise evidence](../artifacts/precise-modeling-boundary/README.md),
-[inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) and
-[earlier precision evidence](../artifacts/curved-junction-precision/README.md)
+The precise evidence (`artifacts/precise-modeling-boundary/README.md`, archived),
+inverse-chart evidence (`artifacts/inverse-profile-charts/README.md`, archived) and
+earlier precision evidence (`artifacts/curved-junction-precision/README.md`, archived)
 separate the opt-in production path from earlier private numerical prototypes
 and historical legacy rejections.
 
@@ -395,7 +395,7 @@ the feature guides and [verification history](verification-history.md).
 Earlier implementation: [subdivision-ready character topology](subdivision-topology-plan.md):
 mixed-face patch replacement, curved quad inset bands and bounded strip removal.
 The connected facial cage passes two smooth subdivision levels on CPU and Metal;
-see the [acceptance report](../artifacts/subdivision-topology-tools/verification.md).
+see the acceptance report (`artifacts/subdivision-topology-tools/verification.md`, archived).
 Optimization remains paused.
 
 Previous implementation: [facial modeling tools](facial-modeling-plan.md): physical
@@ -520,7 +520,7 @@ publication uses GPU recipes and full readback validation. Assembly, collision a
 export remain CPU utilities. Curve checks certify the represented sampled mesh,
 not unsampled curve behavior. Optimization remains paused. The [anatomy modeling plan](anatomy-modeling-plan.md)
 adds authored surface paths, curve brushes, ARAP handles and quad pole templates. The
-[modular verification record](../artifacts/modular-game-assets/verification.md)
+modular verification record (`artifacts/modular-game-assets/verification.md`, archived)
 contains final execution evidence; no performance gate is claimed here.
 
 ## Prior experiments and release gates

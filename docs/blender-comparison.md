@@ -20,7 +20,7 @@ of the Rust kernel or document runtime.
 
 ## Composed modeling workflow
 
-The [composition suite](../artifacts/modeling-composition/blender-final/README.md) adds a
+The composition suite (`artifacts/modeling-composition/blender-final/README.md`, archived) adds a
 native **cut → bevel → directional shell → bend → finite subdivision** sequence.
 Its [driver](../scripts/blender_composition_compare.py) tests scales 0.5, 1 and 2
 with source rotations of 0° and 90°, producing six stages per case. All 36 native
@@ -225,7 +225,7 @@ executors. It does not claim to compare every part of native document state.
 
 ## Run and retained evidence
 
-The retained [comparison summary](../artifacts/local-mesh-modeling/blender-comparison/summary.json)
+The retained comparison summary (`artifacts/local-mesh-modeling/blender-comparison/summary.json`, archived)
 reports **11/11 classified cases passing**: six direct matches, two asserted
 UV/seam policy differences and three controlled support differences. All eleven
 reference/GPU source and result meshes match exactly, using **Apple M5 Pro /
@@ -237,7 +237,7 @@ comparator has seventeen pure-Python regression tests, including separate derive
 triangle reporting, rejection of warped/non-affine join claims, forced diagonal
 checking, nonzero crease inheritance and preservation of the original eleven inputs.
 
-The retained [topology comparison summary](../artifacts/topology-editing/blender-comparison/summary.json)
+The retained topology comparison summary (`artifacts/topology-editing/blender-comparison/summary.json`, archived)
 reports **18/18 classified cases passing**: eleven direct matches, two asserted
 UV/seam policy differences, one explicit-versus-derived quad representation
 difference and four controlled support differences. All eighteen reference/GPU
@@ -245,12 +245,12 @@ source and result meshes match exactly on **Apple M5 Pro / Metal**. Blender is
 **5.1.1, build `b70da489d7f4`**. The maximum accepted vertex error remains
 `1.1920928955078125e-7`. Its frozen kernel SHA-256, equal before and after the run,
 is `cc232c7c4625fd243b78646225b90a3845bc9386c48905e4963500a66a2eaaa2`.
-The [archive manifest](../artifacts/topology-editing/blender-comparison/protocol-archives.json)
+The archive manifest (`artifacts/topology-editing/blender-comparison/protocol-archives.json`, archived)
 records thirty-six compressed protocol logs, each verified to decompress exactly;
 raw originals are retained in the ignored backup location named by that manifest.
 The original eleven-case report and fixtures are unchanged.
 
-The retained [mesh-shaping comparison summary](../artifacts/mesh-shaping/blender-comparison/summary.json)
+The retained mesh-shaping comparison summary (`artifacts/mesh-shaping/blender-comparison/summary.json`, archived)
 reports **23/23 classified native cases passing**: thirteen direct matches, five
 asserted UV/seam policy differences, one explicit-versus-derived quad
 representation difference and four controlled support differences. Two additional
@@ -260,7 +260,7 @@ Metal**, using **Blender 5.1.1, build `b70da489d7f4`**. Maximum accepted vertex 
 is `4.76837158203125e-7`; the cube and planar shrink/fatten fixtures match positions
 exactly. The frozen kernel SHA-256 before and after is
 `5ca6cfee7c76fd7c88342ca8726d99a30b6988feff3677a08efbf167081dbc4f`.
-The [archive manifest](../artifacts/mesh-shaping/blender-comparison/protocol-archives.json)
+The archive manifest (`artifacts/mesh-shaping/blender-comparison/protocol-archives.json`, archived)
 records forty-six losslessly compressed protocol logs and exact decompression
 verification. The original eleven-case and eighteen-case evidence is unchanged.
 

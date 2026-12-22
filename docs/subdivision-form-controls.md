@@ -132,7 +132,7 @@ establish a performance comparison.
 
 ## Recorded acceptance
 
-The [connected head acceptance report](../artifacts/subdivision-form-controls/verification.md)
+The connected head acceptance report (`artifacts/subdivision-form-controls/verification.md`, archived)
 records directional cheek motion, eyelid/lip frame fitting, oblique view fitting,
 native replay and neutral/partial-blink/smile exports on reference and actual Metal.
 It includes geometric error bounds, retained screenshots and the coarse fixture's

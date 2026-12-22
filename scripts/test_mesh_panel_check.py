@@ -5,14 +5,14 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sdk/python'))
-from mesh_panel_check import check_panels, simple_prism_checks
+from mold._legacy.mesh_panel_check import check_panels, simple_prism_checks
 
 
 class PanelTests(unittest.TestCase):
     def test_prism_native_concave_frames_and_winding(self):
         from mesh import extrude, Plane
-        from mesh_solid import SolidDocument
-        from mesh_kernel import Client
+        from mold._legacy.mesh_solid import SolidDocument
+        from mold._legacy.mesh_kernel import Client
         root = Path(__file__).resolve().parents[1]
         binary = root / 'target/release/mesh-cli'
         if not binary.is_file():

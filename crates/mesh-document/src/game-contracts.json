@@ -143,6 +143,13 @@
       "faces"
     ]
   },
+  "smart_unwrap_pack": {
+    "category": "edit",
+    "constraints": "Angle-segmented connected UV islands with LSCM/conformal unwrapping, seam edge tagging, and skyline atlas packing into [0,1]^2 on UV channel 0 or 1 with explicit padding.",
+    "face_roles": [
+      "faces"
+    ]
+  },
   "pack_uv": {
     "category": "edit",
     "constraints": "Preserves continuous islands linked across unmarked edges; common scale and translation into nonoverlapping cells. Existing intrachart overlaps are not repaired.",

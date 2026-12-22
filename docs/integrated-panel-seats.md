@@ -165,7 +165,7 @@ request receipts. GPU recipes materialize the planned geometry and validate
 readback; reference execution is an explicit CPU diagnostic choice. Optimization
 remains paused.
 
-The [hollow enclosure acceptance](../artifacts/integrated-pockets-panels/verification.md)
+The hollow enclosure acceptance (`artifacts/integrated-pockets-panels/verification.md`, archived)
 combines attributed region edits, a slot pocket and the integrated seat, then checks
 parameter replay, GPU/reference equality, independent fit/attribute/volume audits,
 GLB export and Godot import. It records the exact build, limits and results.

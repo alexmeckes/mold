@@ -87,9 +87,9 @@ the source geometry was constructed with GPU execution.
 The recorded binding-only experiment predates prototype-pattern source reuse;
 changed prototype-pattern controls used full regeneration in that experiment.
 
-The [accepted report](../benchmarks/mesh-incremental-bindings-2026-11-01.json)
+The accepted report (`benchmarks/mesh-incremental-bindings-2026-11-01.json`, archived)
 contains raw samples and verification outcomes. The
-[evidence archive](../benchmarks/mesh-incremental-bindings-2026-11-01-evidence.tar.gz)
+evidence archive (`benchmarks/mesh-incremental-bindings-2026-11-01-evidence.tar.gz`, archived)
 retains source snapshots, manifests, drivers, native inputs/outputs and logs,
 excluding executables. Local Apple M5 Pro CPU medians:
 

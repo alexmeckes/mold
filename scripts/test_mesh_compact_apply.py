@@ -4,8 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 ROOT=next(p for p in Path(__file__).resolve().parents if (p/'Cargo.toml').exists())
 sys.path.insert(0, os.environ.get('MESH_TEST_SDK',str(ROOT/'sdk/python')))
-from mesh_kernel import Client
-from mesh_program import ProgramDocument, Program
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import ProgramDocument, Program
 
 def client():
  c=Client.__new__(Client)

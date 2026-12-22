@@ -46,7 +46,7 @@ fn errors(d: &Document, sweep: f64) -> (f64, f64) {
     let mut max_position = 0f64;
     let n = [0., -0.6, 0.8];
     let c = [0.125, -0.25, 0.5];
-    for (i, ring) in vertices.chunks_exact(4).enumerate() {
+    for (i, ring) in vertices.as_chunks::<4>().0.iter().enumerate() {
         let theta = (if i == intervals {
             sweep
         } else {

@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "coordinate_convention": "glTF 2.0 standard right-handed Y-up, meters (1 unit = 1 m).",
+  "briefs": [
+    {
+      "id": "b01_stepped_mounting_flange",
+      "title": "Stepped Mounting Flange with 4 Counterbored Bolt Holes & Beveled Rim",
+      "category": "cad_mechanical",
+      "prompt": "Author a watertight stepped cylindrical/octagonal-or-rounded mounting flange in glTF 2.0 (Y-up, meters) with outer footprint 0.24 m x 0.24 m (X/Z) and total height 0.06 m (Y). Include a raised central stepped boss (0.12 m diameter, +0.025 m above the base flange), a central through-bore, 4 symmetrically placed counterbored bolt holes around the base flange perimeter, and a chamfered/beveled outer rim. Export a single closed, outward-wound, manifold .glb with valid normals and UVs.",
+      "why_non_preset": "Exact multi-step dimensional CAD geometry combining counterbored holes, central bore, stepped boss, and rim chamfers; neither Mold nor Blender has a single preset macro for this part.",
+      "constraints": {
+        "expected_extents": [0.24, 0.06, 0.24],
+        "extent_tolerance": 0.012,
+        "min_triangles": 120,
+        "max_triangles": 25000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05
+      }
+    },
+    {
+      "id": "b02_curved_cable_bracket",
+      "title": "Boolean-Cut Concave Saddle Bracket with Arched Rib & Smooth Fillets",
+      "category": "cad_boolean",
+      "prompt": "Author a watertight concave cable saddle bracket (0.18 m wide along X, 0.10 m tall along Y, 0.14 m deep along Z in glTF Y-up meters). Cut a smooth curved cylindrical saddle trough along the top so a 0.06 m diameter cable seats cleanly, add an arched reinforcement rib under the saddle, and apply smooth fillets/bevels to the outer load-bearing edges. Export a manifold .glb with clean normals and UVs.",
+      "why_non_preset": "Requires exact Boolean subtraction of a curved saddle channel combined with an arched structural rib and edge fillets—exposing Boolean precision and bevel robustness in both tools.",
+      "constraints": {
+        "expected_extents": [0.18, 0.10, 0.14],
+        "extent_tolerance": 0.015,
+        "min_triangles": 150,
+        "max_triangles": 30000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05
+      }
+    },
+    {
+      "id": "b03_dungeon_archway_module",
+      "title": "Concave Stone Archway Module with Navigable Doorway, UV0/UV1 & PBR Maps",
+      "category": "environment_architecture",
+      "prompt": "Author a modular concave stone archway (3.0 m wide X in [-1.5, 1.5], 3.2 m tall Y in [0.0, 3.2], 0.8 m thick Z in [-0.4, 0.4] in glTF Y-up meters). The archway MUST have an unobstructed navigable doorway opening spanning at least X in [-0.75, 0.75], Y in [0.05, 2.15], Z in [-0.45, 0.45] with solid stone jambs on both sides and a stone lintel/arch overhead. Include non-overlapping UV0 (material) and UV1 (lightmap) channels plus embedded PBR textures (albedo, normal, metallic-roughness). If collision hulls are included, they must be concave/compound (VHACD) and must not seal the doorway.",
+      "why_non_preset": "Enforces a strict geometric doorway clearance corridor (preventing naive convex-hull sealing) plus dual UV0/UV1 channels and embedded PBR maps on bespoke archway dimensions.",
+      "constraints": {
+        "expected_extents": [3.0, 3.2, 0.8],
+        "extent_tolerance": 0.15,
+        "min_triangles": 100,
+        "max_triangles": 40000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "require_uv1": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.02,
+        "min_images": 3,
+        "required_material_textures": ["baseColorTexture", "normalTexture", "metallicRoughnessTexture"],
+        "clearance_corridors": [
+          {
+            "name": "navigable_doorway",
+            "min": [-0.70, 0.10, -0.42],
+            "max": [0.70, 2.10, 0.42],
+            "require_surrounding_frame": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "b04_articulated_lantern_prop",
+      "title": "Multi-Part Mated Lantern Assembly with Emissive Core",
+      "category": "hard_surface_assembly",
+      "prompt": "Author a 3-part mated iron-and-glass lantern prop (overall bounds ~0.24 m X, 0.42 m Y, 0.24 m Z in glTF Y-up meters) exported as a multi-node .glb with at least 3 distinct mesh nodes: (1) stepped lantern base, (2) protective rib cage + cap seated cleanly on the base, and (3) top carry handle, plus an inner glowing ember/glass core using glTF `KHR_materials_emissive_strength` (emissiveStrength > 1.0). All structural parts must be closed, manifold, and UV-mapped.",
+      "why_non_preset": "Tests multi-part node hierarchy, exact seating/clearance between independent subparts, and glTF 2.0 `KHR_materials_emissive_strength` authoring.",
+      "constraints": {
+        "expected_extents": [0.24, 0.42, 0.24],
+        "extent_tolerance": 0.03,
+        "min_triangles": 120,
+        "max_triangles": 35000,
+        "min_mesh_nodes": 3,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "required_extensions": ["KHR_materials_emissive_strength"],
+        "require_emissive_strength_gt_one": true
+      }
+    },
+    {
+      "id": "b05_sculpted_relic_totem",
+      "title": "Sculpted Relic Totem with Baked Normal/AO Maps & Clean LSCM UVs",
+      "category": "organic_bake",
+      "prompt": "Author a carved stone/wood organic relic totem (~0.50 m X, 1.40 m Y, 0.50 m Z in glTF Y-up meters) featuring organic surface relief baked from high-poly detail onto a clean low-poly game mesh (<= 8,000 triangles). Include non-overlapping UV0 layout in [0, 1] and embedded baked PBR maps (baseColorTexture, normalTexture, occlusionTexture, metallicRoughnessTexture).",
+      "why_non_preset": "Requires high-to-low detail baking into tangent-space normal and ambient-occlusion textures on a bounded low-poly budget with clean unwrapped UVs.",
+      "constraints": {
+        "expected_extents": [0.50, 1.40, 0.50],
+        "extent_tolerance": 0.06,
+        "min_triangles": 200,
+        "max_triangles": 8000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.02,
+        "min_images": 4,
+        "required_material_textures": [
+          "baseColorTexture",
+          "normalTexture",
+          "occlusionTexture",
+          "metallicRoughnessTexture"
+        ]
+      }
+    },
+    {
+      "id": "b06_biped_automaton_rig",
+      "title": "Articulated Biped Automaton with 2 Animation Clips & Zero Cross-Limb Bleed",
+      "category": "rigged_character",
+      "prompt": "Author an articulated stylized biped automaton (~0.80 m wide X, 1.80 m tall Y in [0, 1.80], 0.45 m deep Z in glTF Y-up meters) with distinct separated left/right legs and arms, rigged to a valid glTF 2.0 skeleton (>= 12 joints with *_l / *_r limb naming), normalized JOINTS_0/WEIGHTS_0 skinning with zero cross-limb weight bleed across the sagittal X=0 gap between left and right legs/arms, and at least 2 distinct animation clips (e.g. idle and walk). Export as a valid watertight skinned .glb.",
+      "why_non_preset": "Evaluates true rigging hygiene (strictly separated ipsilateral limb weights across narrow gaps, valid inverseBindMatrices, and multi-clip glTF skinning) rather than boilerplate single-preset calls.",
+      "constraints": {
+        "expected_extents": [0.80, 1.80, 0.45],
+        "extent_tolerance": 0.20,
+        "min_triangles": 300,
+        "max_triangles": 35000,
+        "require_watertight": true,
+        "require_normals": true,
+        "require_uv0": true,
+        "uv_in_tile": true,
+        "max_uv_overlap_ratio": 0.05,
+        "require_skin": true,
+        "min_joints": 12,
+        "min_animations": 2,
+        "require_normalized_weights": true,
+        "check_zero_cross_limb_bleed": true,
+        "cross_limb_x_threshold": 0.05,
+        "max_cross_limb_weight": 0.05
+      }
+    }
+  ]
+}

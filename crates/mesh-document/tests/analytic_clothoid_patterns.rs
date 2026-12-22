@@ -72,8 +72,8 @@ fn analytic_clothoid_patterns_ideal_stations_transforms_and_native_history() {
             let expected_up = std::array::from_fn::<_, 3, _>(|k| {
                 sign * (0.2f64.sin() * left[k] + if k == 2 { 0.2f64.cos() } else { 0. })
             });
-            for k in 0..3 {
-                assert!((f64::from(station.frame.rotation[k][2]) - expected_up[k]).abs() < 1e-6);
+            for (k, expected) in expected_up.iter().enumerate() {
+                assert!((f64::from(station.frame.rotation[k][2]) - expected).abs() < 1e-6);
             }
             let actual = station.frame.rotation.map(|row| f64::from(row[0]));
             assert!((actual[0] * f[1] - actual[1] * f[0]).abs() < 1e-6);

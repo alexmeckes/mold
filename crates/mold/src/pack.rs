@@ -10,13 +10,14 @@ use crate::{
     ColliderMesh, EngineAsset, EngineMesh, EngineScene, RagdollSpec, SkinnedEngineAsset,
     error::Result,
 };
-use std::{collections::BTreeMap, fs::File, io::Read, path::Path};
+use std::{collections::BTreeMap, path::Path};
 
-pub use mesh_model::moldpack::{
-    MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
-    MOLDPAK_VERSION, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider,
-    PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule, PackScene, PackSceneInstance,
-    PackSkin, PackSocket, PackSubMesh, PackTexture,
+pub use mold_runtime::{
+    FilePackSource, MOLDPAK_FLAG_EXTENDED_MATERIALS, MOLDPAK_FLAG_EXTENDED_SKIN,
+    MOLDPAK_FLAG_INDEXED, MOLDPAK_FLAG_WORLD_PHYSICS_NAV, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
+    MOLDPAK_VERSION, MemoryPackSource, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset,
+    PackBone, PackCollider, PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule, PackScene,
+    PackSceneInstance, PackSkin, PackSocket, PackSource, PackSubMesh, PackTexture, WorldPhysicsNav,
 };
 
 fn engine_mesh_to_pack(mesh: &EngineMesh) -> PackMesh {
@@ -267,43 +268,29 @@ impl MoldPackBuilder {
 
 /// Read, verify the FNV-1a64 payload checksum, and decode a `.moldpack` file from disk.
 pub fn read_moldpack(path: impl AsRef<Path>) -> Result<MoldPack> {
-    let bytes = std::fs::read(path.as_ref())?;
-    Ok(MoldPack::from_bytes(&bytes)?)
+    Ok(mold_runtime::read_moldpack(path)?)
 }
 
 /// Read and validate only the 32-byte `MOLDPAK1` header of a `.moldpack` file on disk without
 /// decoding the asset or scene payload.
 pub fn inspect_moldpack(path: impl AsRef<Path>) -> Result<MoldPackHeader> {
-    let mut file = File::open(path.as_ref())?;
-    let mut header_buf = [0u8; MOLDPAK_HEADER_BYTES];
-    let mut filled = 0usize;
-    while filled < MOLDPAK_HEADER_BYTES {
-        let n = file.read(&mut header_buf[filled..])?;
-        if n == 0 {
-            break;
-        }
-        filled += n;
-    }
-    Ok(MoldPack::inspect_header(&header_buf[..filled])?)
+    Ok(mold_runtime::inspect_moldpack(path)?)
 }
 
 /// Read and decode only the `MOLDPAK1` header and streaming byte-offset directory table of a
 /// `.moldpack` file on disk without decoding any mesh buffers or PNG textures.
 pub fn inspect_moldpack_index(path: impl AsRef<Path>) -> Result<MoldPackIndex> {
-    let bytes = std::fs::read(path.as_ref())?;
-    Ok(MoldPack::inspect_index(&bytes)?)
+    Ok(mold_runtime::inspect_moldpack_index(path)?)
 }
 
 /// Lazily load a single named [`PackAsset`] from an indexed `.moldpack` file on disk using its
 /// streaming directory offset without decoding other assets or scenes.
 pub fn load_moldpack_asset(path: impl AsRef<Path>, name: &str) -> Result<PackAsset> {
-    let bytes = std::fs::read(path.as_ref())?;
-    Ok(MoldPack::load_asset_by_name(&bytes, name)?)
+    Ok(mold_runtime::load_moldpack_asset(path, name)?)
 }
 
 /// Lazily load a single named [`PackScene`] from an indexed `.moldpack` file on disk using its
 /// streaming directory offset without decoding asset geometry or PNG textures.
 pub fn load_moldpack_scene(path: impl AsRef<Path>, name: &str) -> Result<PackScene> {
-    let bytes = std::fs::read(path.as_ref())?;
-    Ok(MoldPack::load_scene_by_name(&bytes, name)?)
+    Ok(mold_runtime::load_moldpack_scene(path, name)?)
 }

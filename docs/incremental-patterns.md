@@ -78,9 +78,9 @@ general scaling claim follows from these measurements.
 
 ## Recorded results
 
-The [accepted report](../benchmarks/mesh-incremental-patterns-2026-11-01.json)
+The accepted report (`benchmarks/mesh-incremental-patterns-2026-11-01.json`, archived)
 contains raw timing samples and verification outcomes. The
-[evidence archive](../benchmarks/mesh-incremental-patterns-2026-11-01-evidence.tar.gz)
+evidence archive (`benchmarks/mesh-incremental-patterns-2026-11-01-evidence.tar.gz`, archived)
 retains source snapshots, manifests, drivers, exact response bodies, native files
 and logs, excluding executables. Repeated protocol responses are stored once by
 content hash. Local Apple M5 Pro CPU medians:

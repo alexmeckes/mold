@@ -175,7 +175,7 @@ Explicit triangulation checks the 100,000 output-face budget before expansion.
 
 ## Review and tests
 
-The completed milestone's [verification record](../artifacts/enclosure-agent/verification.md)
+The completed milestone's verification record (`artifacts/enclosure-agent/verification.md`, archived)
 includes test logs, replay accounting, geometry checks and a viewer capture.
 
 The actual adaptive controller is retained and can be rerun:
@@ -186,12 +186,12 @@ python3 artifacts/enclosure-agent/driver.py
 ```
 
 It uses the GPU-default JSONL session and records
-[`commands.jsonl`](../artifacts/enclosure-agent/commands.jsonl),
-[`responses.jsonl`](../artifacts/enclosure-agent/responses.jsonl),
-[`report.json`](../artifacts/enclosure-agent/report.json),
-[`document.json`](../artifacts/enclosure-agent/document.json),
-[`document.obj`](../artifacts/enclosure-agent/document.obj) and
-[`document.html`](../artifacts/enclosure-agent/document.html). The report retains
+`commands.jsonl` (`artifacts/enclosure-agent/commands.jsonl`, archived),
+`responses.jsonl` (`artifacts/enclosure-agent/responses.jsonl`, archived),
+`report.json` (`artifacts/enclosure-agent/report.json`, archived),
+`document.json` (`artifacts/enclosure-agent/document.json`, archived),
+`document.obj` (`artifacts/enclosure-agent/document.obj`, archived) and
+`document.html` (`artifacts/enclosure-agent/document.html`, archived). The report retains
 attempt accounting rather than hiding a controller assertion/retry.
 Review both the actual backend string and the returned artifacts;
 the viewer is an inspection surface, not an editing runtime. Do not interpret an

@@ -89,7 +89,7 @@ editable parameters and subsequent operations. Runtime optimization remains paus
 
 ## Recorded workflow
 
-The [verification report](../artifacts/quad-detail-junctions/verification.md) records
+The verification report (`artifacts/quad-detail-junctions/verification.md`, archived) records
 the branched forearm, independent shape and topology checks, CPU/Metal comparison,
 and an abrupt-versus-distributed depth-control experiment on identical topology.
 The full subdivided workflow has 8,704 quads. Several retained history states exceed

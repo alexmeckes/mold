@@ -146,23 +146,23 @@ editing, GLB validation and actual Godot import. The standalone viewer displays 
 exported geometry and color-coded material groups; it is not a PBR renderer. Recorded verification
 reports are the source of exact counts and tolerances.
 
-The [recorded shoulder run](../artifacts/curved-surface-detailing/verified/shoulder/report.json)
+The recorded shoulder run (`artifacts/curved-surface-detailing/verified/shoulder/report.json`, archived)
 contains 293 source vertices and 339 faces, exporting four parts and 521 triangles. GPU
 and reference positions, UV0 and UV1 match exactly across the recorded default, resized
 and restored states; remaining mesh fields also match exactly. Twelve material/channel
-UV audits pass. [Khronos validation](../artifacts/curved-surface-detailing/verified/shoulder/shoulder.glb.validation.json)
-reports zero errors and warnings, and [Godot import](../artifacts/curved-surface-detailing/verified/godot-shoulder-final/report.json)
+UV audits pass. Khronos validation (`artifacts/curved-surface-detailing/verified/shoulder/shoulder.glb.validation.json`, archived)
+reports zero errors and warnings, and Godot import (`artifacts/curved-surface-detailing/verified/godot-shoulder-final/report.json`, archived)
 checks all four meshes, bounds, both UV channels, colors and shading frames without failures.
 
 Public nearest-surface queries verify the cable's 12 cap vertices at each of the two
 recorded widths: maximum distances are approximately `4.88e-8` and `8.14e-8`, below
 `2e-6`. This is sampled endpoint contact, not a global clearance or continuous-range
-guarantee. See the [artifact guide](../artifacts/curved-surface-detailing/README.md) for
-reproduction, failed attempts and the [actual exported view](../artifacts/curved-surface-detailing/verified/shoulder/isometric.png).
+guarantee. See the artifact guide (`artifacts/curved-surface-detailing/README.md`, archived) for
+reproduction, failed attempts and the actual exported view (`artifacts/curved-surface-detailing/verified/shoulder/isometric.png`, archived).
 
-The [final-code replay](../artifacts/curved-surface-detailing/verified/shoulder-final/report.json)
+The final-code replay (`artifacts/curved-surface-detailing/verified/shoulder-final/report.json`, archived)
 repeats the complete acceptance after fixing shared-edge trace cancellation. Its
-[output identity report](../artifacts/curved-surface-detailing/verified/shoulder-final/output-identity.json)
+output identity report (`artifacts/curved-surface-detailing/verified/shoulder-final/output-identity.json`, archived)
 confirms that the GLB, default/resized meshes, resolved assembly and engine expectations
 are byte-identical to the retained run. The recorded Godot, validator and visual evidence
 therefore applies to the final export.

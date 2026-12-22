@@ -582,9 +582,7 @@ fn original_thin_curved_targets_remain_frozen_publication_rejections() {
         let source = source(case["quads"].as_bool().unwrap());
         let op: Operation = serde_json::from_value(case["operation"].clone()).unwrap();
         let before = serde_json::to_vec(&source).unwrap();
-        let error = plan(&source, &op)
-            .err()
-            .expect("original thin target was wrongly admitted");
+        let error = plan(&source, &op).expect_err("original thin target was wrongly admitted");
         assert!(
             error
                 .to_string()

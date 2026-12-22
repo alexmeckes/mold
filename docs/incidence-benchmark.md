@@ -18,7 +18,7 @@ The report retains warmups, measured rows and failures; successful timing distri
 
 ## Reviewed results: Apple M5 Pro / Metal
 
-October 20, 2026, release Rust 1.98.1 and wgpu 30.0.1, patch size 64. The [full matrix](../benchmarks/incidence-m5-pro-p64.json) contains 384 attempts: five measured trials and one retained warmup per condition. All 96 CPU, 96 shared-indexed and 96 shared-scan attempts passed; dense-indexed passed 78 and hit 18 expected capacity failures. Every accepted row matched the independent reference winner, score and mesh, and reported exactly one materialization and full validation. All six source fingerprints were independently checked against the measured files.
+October 20, 2026, release Rust 1.98.1 and wgpu 30.0.1, patch size 64. The full matrix (`benchmarks/incidence-m5-pro-p64.json`, archived) contains 384 attempts: five measured trials and one retained warmup per condition. All 96 CPU, 96 shared-indexed and 96 shared-scan attempts passed; dense-indexed passed 78 and hit 18 expected capacity failures. Every accepted row matched the independent reference winner, score and mesh, and reported exactly one materialization and full validation. All six source fingerprints were independently checked against the measured files.
 
 Median total milliseconds:
 
@@ -45,7 +45,7 @@ Indexed lookup provides a clear GPU improvement on the large candidate workloads
 
 The large-mesh rows show substantial timing variation, particularly at 1/8/32 candidates. Condition order is shuffled within trials, but grid/branch order follows configuration. Desktop background activity, cache state and thermal state were not controlled. Five-trial p95 is the largest sample. Do not infer algorithmic improvements from nonmonotonic validation times or compare historical totals from different sessions as if they isolated the lookup change. The same-build scan control is the relevant comparison.
 
-A [repeat of the 131,072-face mesh](../benchmarks/incidence-m5-pro-large-repeat.json), with ten measured trials and two retained warmups per condition, confirms the improvement. All 84 runnable attempts passed; the 12 dense/128-candidate attempts retained the same capacity failure.
+A repeat of the 131,072-face mesh (`benchmarks/incidence-m5-pro-large-repeat.json`, archived), with ten measured trials and two retained warmups per condition, confirms the improvement. All 84 runnable attempts passed; the 12 dense/128-candidate attempts retained the same capacity failure.
 
 | Candidates | CPU median / p95 ms | GPU shared indexed median / p95 ms | GPU shared scan median / p95 ms | GPU dense indexed median / p95 ms |
 | ---: | ---: | ---: | ---: | ---: |

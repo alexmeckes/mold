@@ -231,7 +231,7 @@ original boundary retention before subdivision, parameter regeneration, private
 preview/replay, native continuation and late-failure rollback. Reference and
 actual Metal meshes agree exactly for the cage, subdivision and final surface;
 all six GLB exports validate without errors or warnings. See the retained
-[verification report](../artifacts/curved-modeling/verification.md).
+verification report (`artifacts/curved-modeling/verification.md`, archived).
 
 Subdivision retains its preferred `zero_two` child diagonal whenever valid and
 uses `one_three` only if the preferred child fails the same quad audit. This is

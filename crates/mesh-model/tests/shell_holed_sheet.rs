@@ -341,9 +341,7 @@ fn back_reverses_each_ring_and_every_corner_payload_without_signed_zero_loss() {
 #[track_caller]
 fn rejected(m: &PolyMesh, faces: Vec<FaceId>, params: ShellParams) -> ModelError {
     let before = serde_json::to_vec(m).unwrap();
-    let e = plan(m, &op(faces, params))
-        .err()
-        .expect("invalid shell admitted");
+    let e = plan(m, &op(faces, params)).expect_err("invalid shell admitted");
     assert_eq!(before, serde_json::to_vec(m).unwrap());
     e
 }

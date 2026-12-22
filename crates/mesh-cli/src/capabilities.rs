@@ -1363,6 +1363,11 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
     Value::Object(out)
 }
 
+/// Ordinary, immutable, explicitly policy-gated UV assessment.
+pub(crate) fn uv_quality() -> Value {
+    json!({"command":"assess_uv_quality","read_only":true,"document_changed":false,"executor":"cpu-uv-quality","requires_ordinary_session":true,"revision_guard":"expected_revision checked before token lookup and named face selection resolution; prepared token base revision must match current revision","selection":"named faces resolved in selected current or prepared content","prepared_candidate":"optional token selects exact retained ordinary prepared content; response echoes token and candidate_scope:prepared; omitted token preserves current-document response","options":"explicit channel, texture_size and nonempty limits; hotspot_limit defaults to 16","missing_thresholds":"omitted checks; empty policy rejects","policy":"all supplied limits must pass","source_attributes":"unchanged; missing requested UV channels reject","history":"unchanged","request_ledger":"unchanged","guide":"docs/uv-quality.md"})
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1372,9 +1377,4 @@ mod tests {
             assert_eq!(names.iter().filter(|name| name.as_str() == kind).count(), 1);
         }
     }
-}
-
-/// Ordinary, immutable, explicitly policy-gated UV assessment.
-pub(crate) fn uv_quality() -> Value {
-    json!({"command":"assess_uv_quality","read_only":true,"document_changed":false,"executor":"cpu-uv-quality","requires_ordinary_session":true,"revision_guard":"expected_revision checked before token lookup and named face selection resolution; prepared token base revision must match current revision","selection":"named faces resolved in selected current or prepared content","prepared_candidate":"optional token selects exact retained ordinary prepared content; response echoes token and candidate_scope:prepared; omitted token preserves current-document response","options":"explicit channel, texture_size and nonempty limits; hotspot_limit defaults to 16","missing_thresholds":"omitted checks; empty policy rejects","policy":"all supplied limits must pass","source_attributes":"unchanged; missing requested UV channels reject","history":"unchanged","request_ledger":"unchanged","guide":"docs/uv-quality.md"})
 }

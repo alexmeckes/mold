@@ -7,8 +7,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
 from mesh import Layout, build_assembly, revise_assembly
-from mesh_delivery import _hash
-from mesh_kernel import KernelError
+from mold._legacy.mesh_delivery import _hash
+from mold._legacy.mesh_kernel import KernelError
 
 
 class SpanTests(unittest.TestCase):

@@ -76,9 +76,7 @@ fn mirror_degenerate_and_bounded_witnesses() {
     assert_eq!(a.mirrored_triangles, 2);
     assert!(!a.passed);
     for f in m.faces.values_mut() {
-        for uv in &mut f.corner_uvs {
-            *uv = [0.; 2];
-        }
+        f.corner_uvs.fill([0.; 2]);
     }
     let mut o = options(Limits {
         maximum_anisotropy: Some(2.),

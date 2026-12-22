@@ -54,7 +54,7 @@ centers; it is not welded to the branch surface. Tree/shrub bases are deliberate
 embedded below sampled ground centers, not terrain conforming. Tufts and the broad
 rosette have shared sheet bases but no thickness. Assembly-wide foliage collision
 freedom and dense canopy quality are outside this primitive-composition fixture.
-Optimization remains paused. The [retained verification](../artifacts/composable-plants/README.md)
+Optimization remains paused. The retained verification (`artifacts/composable-plants/README.md`, archived)
 records passing baseline/changed CPU-reference and actual Apple M5 Pro / Metal
 runs, exact executor agreement, focused checks and the initial rejected collar
 target. The full workspace runtime suite was not rerun. Visual review remains

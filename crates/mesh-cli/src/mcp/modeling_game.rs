@@ -3,14 +3,16 @@
 use super::*;
 use mesh_model::FaceShading;
 use mesh_model::{
-    collision::{AutoCollisionMode, fit_collision},
+    collision::{AutoCollisionMode, VhacdOptions, decompose_convex_vhacd, fit_collision},
     deform::{Deformation, LatticeOutside},
     game::{
-        Edit as GameEdit, GameOperation, HighToLowBakeOptions, Projection as UvProjection,
-        bake::{BakeOptions, bake_procedural_maps},
+        Edit as GameEdit, ExtendedBakeOptions, GameOperation, HighPolySource, HighToLowBakeOptions,
+        MAX_BAKE_SIZE, Projection as UvProjection,
+        bake::{BakeOptions, bake_extended_maps, bake_procedural_maps},
         bake_high_to_low,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
+            simplify_skinned_mesh,
         },
         export::{AlphaMode, Material, TextureReference},
         uv::{SmartUvOptions, inspect_smart_uv_report, smart_unwrap_and_pack},
@@ -97,6 +99,11 @@ pub(super) fn definitions() -> Vec<Value> {
                         "default": [0.0, 0.0, 0.0],
                         "description": "Linear [r, g, b] emissive factor in 0..=1."
                     },
+                    "emissive_strength": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "description": "Optional HDR emissive multiplier >= 0 (emits KHR_materials_emissive_strength when set)."
+                    },
                     "double_sided": {
                         "type": "boolean",
                         "default": false
@@ -150,14 +157,20 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "unwrap_and_pack_uvs",
-            "Generate and pack clean, non-overlapping UV0 coordinates via smart angle-based unwrap+pack (default), box/planar/cylindrical projection, LSCM conformal unwrap, or pack_only, and return a uv_report on commit.",
+            "Generate and pack clean, non-overlapping UV0 or lightmap UV1 coordinates via smart angle-based unwrap+pack (default), seam-aware sparse CG LSCM + multi-angle raster packing ('lscm'), box/planar/cylindrical projection, bounded conformal unwrap, or pack_only, and return a uv_report on commit.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["smart", "box", "planar", "cylindrical", "conformal", "pack_only"],
+                        "enum": ["smart", "lscm", "box", "planar", "cylindrical", "conformal", "pack_only"],
                         "default": "smart"
+                    },
+                    "channel": {
+                        "type": "integer",
+                        "enum": [0, 1],
+                        "default": 0,
+                        "description": "Target UV channel: 0 = primary UV0 (default), 1 = secondary lightmap UV1 (preserves UV0 bit-for-bit)."
                     },
                     "target": {
                         "type": "string",
@@ -171,17 +184,23 @@ pub(super) fn definitions() -> Vec<Value> {
                         "default": 45.0,
                         "description": "Dihedral angle threshold in degrees for mode='smart'."
                     },
+                    "auto_seam_dihedral_deg": {
+                        "type": "number",
+                        "minimum": 1.0,
+                        "maximum": 179.0,
+                        "description": "Optional dihedral angle threshold in degrees (1..=179) for automatic sharp-edge seam cuts in mode='lscm'."
+                    },
                     "margin": {
                         "type": "number",
                         "minimum": 0.0,
                         "maximum": 0.25,
                         "default": 0.02,
-                        "description": "UV island padding margin in UV units for mode='smart' or 'pack_only'."
+                        "description": "UV island padding margin in UV units for mode='smart', 'lscm', or 'pack_only'."
                     },
                     "texel_density": {
                         "type": "number",
                         "exclusiveMinimum": 0.0,
-                        "description": "Optional target texel density (px/unit) for mode='smart'."
+                        "description": "Optional target texel density (px/unit) for mode='smart' or 'lscm'."
                     },
                     "texture_size": {
                         "type": "integer",
@@ -250,6 +269,10 @@ pub(super) fn definitions() -> Vec<Value> {
                         "default": true,
                         "description": "Weight attribute preservation across material/UV boundaries during QEM reduction."
                     },
+                    "preserve_skin": {
+                        "type": "boolean",
+                        "description": "When the session has an active character rig, simplify using skin-preserving QEM (simplify_skinned_mesh) so normalized 4-bone weights stay valid across LODs (default true when rigged)."
+                    },
                     "max_error": {
                         "type": "number",
                         "exclusiveMinimum": 0.0,
@@ -263,13 +286,13 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "build_collision_hull",
-            "Fit physics collision proxy geometry (convex_hull, box, obb, capsule, or compound_convex) to the active mesh and cache the colliders on the session for engine-ready GLB export.",
+            "Fit physics collision proxy geometry (convex_hull, box, obb, capsule, compound_convex, or clipped-mesh volumetric vhacd) to the active mesh and cache the colliders on the session for engine-ready GLB export.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["convex_hull", "box", "obb", "capsule", "compound_convex"],
+                        "enum": ["convex_hull", "box", "obb", "capsule", "compound_convex", "vhacd"],
                         "default": "convex_hull"
                     },
                     "max_parts": {
@@ -277,7 +300,21 @@ pub(super) fn definitions() -> Vec<Value> {
                         "minimum": 1,
                         "maximum": 32,
                         "default": 8,
-                        "description": "Maximum convex parts for mode='compound_convex'."
+                        "description": "Maximum convex parts for mode='compound_convex' or 'vhacd'."
+                    },
+                    "max_concavity": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 0.03,
+                        "description": "Target normalized volumetric concavity threshold in 0..=1 for mode='vhacd' (default 0.03)."
+                    },
+                    "resolution_splits": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 32,
+                        "default": 8,
+                        "description": "Candidate split quantiles sampled per axis in 1..=32 for mode='vhacd' (default 8)."
                     },
                     "max_hull_vertices": {
                         "type": "integer",
@@ -501,9 +538,14 @@ fn bake_pbr_maps_schema() -> Value {
         "resolution": {
             "type": "integer",
             "minimum": 64,
-            "maximum": 1024,
+            "maximum": 4096,
             "default": 256,
-            "description": "Square texture map resolution in pixels (64..=1024, default 256)."
+            "description": "Square texture map resolution in pixels (64..=4096, default 256)."
+        },
+        "ssaa_2x2": {
+            "type": "boolean",
+            "default": false,
+            "description": "Enable 2x2 supersampling antialiasing (4 sub-texel samples averaged per texel) via the extended studio baker."
         },
         "ao_samples": {
             "type": "integer",
@@ -589,6 +631,11 @@ fn bake_pbr_maps_schema() -> Value {
             "minimum": 0.0,
             "maximum": 1.0,
             "description": "Optional slope threshold in 0..=1 for rock splat weight in vertex_color_mode='terrain_splat'."
+        },
+        "use_gpu": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, dispatch BVH2 ray-traced ambient occlusion via mesh_gpu::GpuAoBaker (WGSL compute). Returns an explicit error if no GPU adapter is available (never silently falls back to CPU)."
         },
         "expected_revision": { "type": "integer", "minimum": 0 }
     });
@@ -784,7 +831,7 @@ fn faces_aabb_f64(mesh: &PolyMesh, faces: &[FaceId]) -> Result<([f64; 3], [f64; 
 }
 
 fn count_boundary_edges(mesh: &PolyMesh) -> usize {
-    let mut incidence: HashMap<[VertexId; 2], usize> = HashMap::with_capacity(mesh.edges.len());
+    let mut incidence: BTreeMap<[VertexId; 2], usize> = BTreeMap::new();
     for face in mesh.faces.values() {
         if face.hole_starts.is_empty() && face.hole_names.is_empty() {
             let n = face.vertices.len();
@@ -887,6 +934,23 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         }
     };
 
+    let emissive_strength = match optional_f64(args, "emissive_strength")? {
+        Some(v) => {
+            if !v.is_finite() || v < 0.0 {
+                return Err(format!(
+                    "field \"emissive_strength\" must be finite and >= 0 (got {v})"
+                )
+                .into());
+            }
+            let s = v as f32;
+            if !s.is_finite() {
+                return Err("field \"emissive_strength\" exceeds finite f32 range".into());
+            }
+            Some(s)
+        }
+        None => None,
+    };
+
     let double_sided = optional_bool(args, "double_sided", false)?;
 
     let (alpha_mode, alpha_mode_str) = match optional_str(args, "alpha_mode")?.unwrap_or("opaque") {
@@ -948,6 +1012,7 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         "metallic": metallic,
         "roughness": roughness,
         "emissive": emissive,
+        "emissive_strength": emissive_strength,
         "double_sided": double_sided,
         "alpha_mode": alpha_mode_str,
         "alpha_cutoff": alpha_cutoff,
@@ -972,8 +1037,10 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         occlusion_texture,
         name: Some(name.clone()),
         emissive_factor: emissive,
+        emissive_strength,
         normal_scale,
         occlusion_strength,
+        ..Material::default()
     };
 
     Ok(ParsedMaterialSpec {
@@ -1061,27 +1128,32 @@ fn call_assign_material(session: &mut Session, args: &Map<String, Value>) -> Res
         },
         output_prefix: None,
     }];
-    let req = Request::Apply {
-        detail,
-        request_id,
-        expected_revision,
-        commands,
-    };
-
-    // Execute document mutation FIRST; only register on session after it succeeds.
     let prev_mesh = session
         .character_skin
         .as_ref()
         .map(|_| session.document.mesh().clone());
-    let _apply_result = session.execute(req)?;
-    let rig_preserved = prev_mesh
-        .as_ref()
-        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
-    session
-        .material_names
-        .retain(|k, v| *v != slot || k == &parsed.name);
-    session.materials.insert(slot, parsed.material);
-    session.material_names.insert(parsed.name.clone(), slot);
+    let mut rig_preserved = false;
+    let parsed_name = parsed.name.clone();
+    let parsed_material = parsed.material;
+    let _apply_result = session.apply_or_prepare_commands_with_assets(
+        request_id,
+        expected_revision,
+        commands,
+        false,
+        detail,
+        |new_mesh, new_rev, assets| {
+            if let Some(prev) = prev_mesh.as_ref() {
+                rig_preserved =
+                    Session::preserve_character_skin_in_assets(prev, new_mesh, new_rev, assets);
+            }
+            assets
+                .material_names
+                .retain(|k, v| *v != slot || k == &parsed_name);
+            assets.materials.insert(slot, parsed_material);
+            assets.material_names.insert(parsed_name.clone(), slot);
+            Ok(())
+        },
+    )?;
 
     let rev = session.document.revision();
     let mut payload = json!({
@@ -1108,6 +1180,13 @@ fn compile_unwrap_and_pack_uvs(
         resolve_faces_for_game(content, args, "unwrap_and_pack_uvs", false)?;
     let face_count = faces.len();
     let mode = optional_str(args, "mode")?.unwrap_or("smart");
+    let channel = optional_u32(args, "channel")?.unwrap_or(0);
+    if channel > 1 {
+        return Err(format!(
+            "unwrap_and_pack_uvs 'channel' must be 0 (UV0) or 1 (UV1) (got {channel})"
+        )
+        .into());
+    }
     let texture_size = optional_u32(args, "texture_size")?.unwrap_or(1024);
     if !(64..=16384).contains(&texture_size) {
         return Err(format!(
@@ -1117,8 +1196,79 @@ fn compile_unwrap_and_pack_uvs(
     }
 
     let mut commands = Vec::new();
+    let mut lscm_report_json: Option<Value> = None;
     match mode {
+        "lscm" => {
+            let margin = optional_f64(args, "margin")?.unwrap_or(0.01);
+            if !(0.0..=0.25).contains(&margin) {
+                return Err(format!(
+                    "unwrap_and_pack_uvs 'margin' must be in 0..=0.25 (got {margin})"
+                )
+                .into());
+            }
+            let texel_density = match optional_f64(args, "texel_density")? {
+                Some(td) => {
+                    if td <= 0.0 {
+                        return Err("unwrap_and_pack_uvs 'texel_density' must be positive".into());
+                    }
+                    let td_f32 = td as f32;
+                    if !td_f32.is_finite() || td_f32 <= 0.0 {
+                        return Err(
+                            "unwrap_and_pack_uvs 'texel_density' exceeds finite positive f32"
+                                .into(),
+                        );
+                    }
+                    Some(td_f32)
+                }
+                None => None,
+            };
+            let auto_seam_dihedral_deg = match optional_f64(args, "auto_seam_dihedral_deg")? {
+                Some(deg) => {
+                    if !deg.is_finite() || !(1.0..=179.0).contains(&deg) {
+                        return Err(format!(
+                            "unwrap_and_pack_uvs 'auto_seam_dihedral_deg' must be in 1..=179 (got {deg})"
+                        )
+                        .into());
+                    }
+                    Some(deg as f32)
+                }
+                None => Some(65.0),
+            };
+            let lscm_opts = mesh_model::game::uv::lscm::LscmUnwrapOptions {
+                channel: channel as u8,
+                auto_seam_dihedral_deg,
+                margin: margin as f32,
+                texture_size,
+                texel_density,
+                ..Default::default()
+            };
+            let mut unwrapped = content.mesh.clone();
+            let rep = if _targeting_all {
+                mesh_model::game::uv::lscm::unwrap_lscm_and_pack_all(&mut unwrapped, &lscm_opts)?
+            } else {
+                mesh_model::game::uv::lscm::unwrap_lscm_and_pack(
+                    &mut unwrapped,
+                    &faces,
+                    &lscm_opts,
+                )?
+            };
+            lscm_report_json = Some(serde_json::to_value(&rep)?);
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(unwrapped),
+                    replace: true,
+                    allow_self_intersections: false,
+                }),
+                output_prefix: None,
+            });
+        }
         "smart" => {
+            if channel != 0 {
+                return Err(
+                    "unwrap_and_pack_uvs 'channel'=1 (UV1) requires mode='lscm', 'box', 'planar', 'cylindrical', 'conformal', or 'pack_only'"
+                        .into(),
+                );
+            }
             let angle_limit = optional_f64(args, "angle_limit_deg")?.unwrap_or(45.0);
             if !(1.0..=89.0).contains(&angle_limit) {
                 return Err(format!(
@@ -1176,7 +1326,7 @@ fn compile_unwrap_and_pack_uvs(
                     faces,
                     edit: GameEdit::ProjectUv {
                         projection: UvProjection::Box { scale: scale_f32 },
-                        channel: 0,
+                        channel,
                     },
                 }),
                 output_prefix: None,
@@ -1211,7 +1361,7 @@ fn compile_unwrap_and_pack_uvs(
                     faces,
                     edit: GameEdit::ProjectUv {
                         projection: UvProjection::Planar { origin, u, v },
-                        channel: 0,
+                        channel,
                     },
                 }),
                 output_prefix: None,
@@ -1250,7 +1400,7 @@ fn compile_unwrap_and_pack_uvs(
                                 radius,
                                 height,
                             },
-                            channel: 0,
+                            channel,
                         },
                     }),
                     output_prefix: None,
@@ -1279,7 +1429,7 @@ fn compile_unwrap_and_pack_uvs(
                                 radius,
                                 height,
                             },
-                            channel: 0,
+                            channel,
                         },
                     }),
                     output_prefix: None,
@@ -1299,7 +1449,7 @@ fn compile_unwrap_and_pack_uvs(
                 operation: Operation::Game(GameOperation::Edit {
                     faces,
                     edit: GameEdit::ConformalUv {
-                        channel: 0,
+                        channel,
                         pins: Vec::new(),
                     },
                 }),
@@ -1319,7 +1469,7 @@ fn compile_unwrap_and_pack_uvs(
                     faces,
                     edit: GameEdit::PackUv {
                         padding: margin as f32,
-                        channel: 0,
+                        channel,
                     },
                 }),
                 output_prefix: None,
@@ -1327,7 +1477,7 @@ fn compile_unwrap_and_pack_uvs(
         }
         other => {
             return Err(format!(
-                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, box, planar, cylindrical, conformal, or pack_only"
+                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, lscm, box, planar, cylindrical, conformal, or pack_only"
             )
             .into());
         }
@@ -1335,8 +1485,12 @@ fn compile_unwrap_and_pack_uvs(
 
     let mut extra = Map::new();
     extra.insert("mode".into(), json!(mode));
+    extra.insert("channel".into(), json!(channel));
     extra.insert("face_count".into(), json!(face_count));
     extra.insert("texture_size".into(), json!(texture_size));
+    if let Some(rep_json) = lscm_report_json {
+        extra.insert("lscm_uv_report".into(), rep_json);
+    }
     Ok(CompiledVerb {
         commands,
         extra_metadata: extra,
@@ -1375,20 +1529,33 @@ fn call_unwrap_and_pack_uvs(
         .as_ref()
         .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
     if let (Some(faces), ToolSuccess::Json(Value::Object(obj))) = (resolved_faces, &mut outcome) {
-        let report = inspect_smart_uv_report(session.document.mesh(), &faces, texture_size);
-        obj.insert(
-            "uv_report".into(),
-            json!({
-                "chart_count": report.chart_count,
-                "seam_edge_count": report.seam_edge_count,
-                "utilization": report.utilization,
-                "min_texel_density": report.min_texel_density,
-                "max_texel_density": report.max_texel_density,
-                "density_ratio": report.density_ratio,
-                "overlap_count": report.overlap_count,
-                "out_of_tile_count": report.out_of_tile_count,
-            }),
-        );
+        let channel = optional_u32(args, "channel")?.unwrap_or(0);
+        if let Some(lscm_rep) = obj.remove("lscm_uv_report") {
+            obj.insert("uv_report".into(), lscm_rep);
+        } else if channel == 1 {
+            let report = mesh_model::game::uv::lscm::inspect_uv_channel_report(
+                session.document.mesh(),
+                &faces,
+                1,
+                texture_size,
+            )?;
+            obj.insert("uv_report".into(), serde_json::to_value(&report)?);
+        } else {
+            let report = inspect_smart_uv_report(session.document.mesh(), &faces, texture_size);
+            obj.insert(
+                "uv_report".into(),
+                json!({
+                    "chart_count": report.chart_count,
+                    "seam_edge_count": report.seam_edge_count,
+                    "utilization": report.utilization,
+                    "min_texel_density": report.min_texel_density,
+                    "max_texel_density": report.max_texel_density,
+                    "density_ratio": report.density_ratio,
+                    "overlap_count": report.overlap_count,
+                    "out_of_tile_count": report.out_of_tile_count,
+                }),
+            );
+        }
         if rig_preserved {
             obj.insert("rig_preserved".into(), json!(true));
         }
@@ -1508,11 +1675,76 @@ fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Resul
 
     let preserve_seams = optional_bool(args, "preserve_seams", true)?;
     let preserve_material_boundaries = optional_bool(args, "preserve_material_boundaries", true)?;
+    let preserve_skin = optional_bool(args, "preserve_skin", session.character_skin.is_some())?;
     let max_error_opt = optional_f64(args, "max_error")?;
     if let Some(me) = max_error_opt
         && me <= 0.0
     {
         return Err("generate_lods 'max_error' must be positive".into());
+    }
+
+    if preserve_skin && let Some(active_skin) = session.character_skin.as_ref() {
+        let mut stored_lods = Vec::with_capacity(targets.len());
+        let mut rows = Vec::with_capacity(targets.len());
+        for (idx, &target_triangles) in targets.iter().enumerate() {
+            let level = idx + 1;
+            let (mut lod_mesh, lod_skin) =
+                simplify_skinned_mesh(source, active_skin, target_triangles, preserve_seams)?;
+            let mut reunwrapped = false;
+            if has_degenerate_uv0(&lod_mesh) {
+                ensure_valid_lod_uvs(&mut lod_mesh);
+                reunwrapped = true;
+            }
+            let actual_triangles = mesh_model::triangulate(&lod_mesh)?.mesh.triangles.len();
+            let target_reached = actual_triangles <= target_triangles;
+            let vertices = lod_mesh.vertices.len();
+            let faces = lod_mesh.faces.len();
+            let boundary_edges = count_boundary_edges(&lod_mesh);
+            let reduction_ratio = (actual_triangles as f64) / (source_triangles as f64);
+
+            stored_lods.push(crate::SessionLod {
+                level,
+                target_triangles,
+                actual_triangles,
+                mesh: lod_mesh,
+                max_distance_error: 0.0,
+                max_normal_error_deg: 0.0,
+                source_revision,
+            });
+            rows.push(json!({
+                "level": level,
+                "target_triangles": target_triangles,
+                "actual_triangles": actual_triangles,
+                "target_reached": target_reached,
+                "termination": if target_reached { "target_reached" } else { "exhausted" },
+                "uv_reunwrapped": reunwrapped,
+                "skinned": true,
+                "skin_vertices": lod_skin.weights.len(),
+                "skin_bones": lod_skin.bones.len(),
+                "reduction_ratio": reduction_ratio,
+                "vertices": vertices,
+                "faces": faces,
+                "boundary_edges": boundary_edges,
+                "max_distance_error": 0.0,
+                "max_normal_error_deg": 0.0,
+            }));
+        }
+        let source_revision = session.commit_game_assets_update(|assets, next_rev| {
+            for lod in &mut stored_lods {
+                lod.source_revision = next_rev;
+            }
+            assets.lods = stored_lods;
+            Ok(())
+        })?;
+        return Ok(ToolSuccess::Json(json!({
+            "source_triangles": source_triangles,
+            "source_revision": source_revision,
+            "method": "skinned_qem",
+            "preserve_seams": preserve_seams,
+            "preserve_material_boundaries": preserve_material_boundaries,
+            "skin_preserved": true,
+            "lods": rows,
+        })));
     }
 
     let default_diag = mesh_aabb(source).map_or(1.0, |(lo, hi)| {
@@ -1637,7 +1869,13 @@ fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Resul
         }));
     }
 
-    session.lods = stored_lods;
+    let source_revision = session.commit_game_assets_update(|assets, next_rev| {
+        for lod in &mut stored_lods {
+            lod.source_revision = next_rev;
+        }
+        assets.lods = stored_lods;
+        Ok(())
+    })?;
 
     Ok(ToolSuccess::Json(json!({
         "source_triangles": source_triangles,
@@ -1736,9 +1974,10 @@ fn call_build_collision_hull(
         "obb" => AutoCollisionMode::Obb,
         "capsule" => AutoCollisionMode::Capsule,
         "compound_convex" => AutoCollisionMode::CompoundConvex,
+        "vhacd" => AutoCollisionMode::Vhacd,
         other => {
             return Err(format!(
-                "invalid build_collision_hull mode {other:?}; expected convex_hull, box, obb, capsule, or compound_convex"
+                "invalid build_collision_hull mode {other:?}; expected convex_hull, box, obb, capsule, compound_convex, or vhacd"
             )
             .into());
         }
@@ -1756,6 +1995,21 @@ fn call_build_collision_hull(
     if !(8..=64).contains(&max_hull_vertices) {
         return Err(format!(
             "build_collision_hull 'max_hull_vertices' must be in 8..=64 (got {max_hull_vertices})"
+        )
+        .into());
+    }
+
+    let max_concavity = optional_f64(args, "max_concavity")?.unwrap_or(0.03);
+    if !max_concavity.is_finite() || !(0.0..=1.0).contains(&max_concavity) {
+        return Err(format!(
+            "build_collision_hull 'max_concavity' must be in 0..=1 (got {max_concavity})"
+        )
+        .into());
+    }
+    let resolution_splits = optional_u32(args, "resolution_splits")?.unwrap_or(8);
+    if !(1..=32).contains(&resolution_splits) {
+        return Err(format!(
+            "build_collision_hull 'resolution_splits' must be in 1..=32 (got {resolution_splits})"
         )
         .into());
     }
@@ -1778,22 +2032,55 @@ fn call_build_collision_hull(
     let append = optional_bool(args, "append", false)?;
 
     let source_revision = session.document.revision();
-    let fitted = super::with_validated_session_mesh(session, || {
-        Ok(fit_collision(
-            source,
-            mode,
-            max_parts as usize,
-            max_hull_vertices as usize,
-            min_thickness,
-            name_prefix,
-        )?)
-    })?;
+    let (fitted_parts, total_volume, containment_ratio, aggregate_bounds) =
+        if mode == AutoCollisionMode::Vhacd {
+            let vhacd_opts = VhacdOptions {
+                max_hulls: max_parts as usize,
+                max_concavity,
+                max_vertices_per_hull: max_hull_vertices as usize,
+                resolution_splits: resolution_splits as usize,
+            };
+            let mut parts = super::with_validated_session_mesh(session, || {
+                Ok(decompose_convex_vhacd(source, &vhacd_opts)?)
+            })?;
+            for (idx, part) in parts.iter_mut().enumerate() {
+                part.name = format!("UCX_{name_prefix}_{idx:02}");
+            }
+            let out = mesh_model::collision::fitted_parts_to_output(&parts);
+            let vol: f64 = parts
+                .iter()
+                .map(|p| {
+                    let b = &p.bounds;
+                    f64::from(b.max[0] - b.min[0]).max(0.0)
+                        * f64::from(b.max[1] - b.min[1]).max(0.0)
+                        * f64::from(b.max[2] - b.min[2]).max(0.0)
+                })
+                .sum();
+            (parts, vol, 1.0_f32, out.bounds)
+        } else {
+            let fitted = super::with_validated_session_mesh(session, || {
+                Ok(fit_collision(
+                    source,
+                    mode,
+                    max_parts as usize,
+                    max_hull_vertices as usize,
+                    min_thickness,
+                    name_prefix,
+                )?)
+            })?;
+            (
+                fitted.parts,
+                fitted.total_volume,
+                fitted.containment_ratio,
+                fitted.bounds,
+            )
+        };
 
     let mut total_triangles = 0usize;
-    let mut part_rows = Vec::with_capacity(fitted.parts.len());
-    let mut new_colliders = Vec::with_capacity(fitted.parts.len());
+    let mut part_rows = Vec::with_capacity(fitted_parts.len());
+    let mut new_colliders = Vec::with_capacity(fitted_parts.len());
 
-    for part in fitted.parts {
+    for part in fitted_parts {
         let vertices = part.mesh.vertices.len();
         let faces = part.mesh.faces.len();
         let triangles = mesh_triangle_count(&part.mesh);
@@ -1824,20 +2111,26 @@ fn call_build_collision_hull(
     }
 
     let fitted_count = new_colliders.len();
-    if append {
-        session.colliders.extend(new_colliders);
-    } else {
-        session.colliders = new_colliders;
-    }
+    let source_revision = session.commit_game_assets_update(|assets, next_rev| {
+        for col in &mut new_colliders {
+            col.source_revision = next_rev;
+        }
+        if append {
+            assets.colliders.extend(new_colliders);
+        } else {
+            assets.colliders = new_colliders;
+        }
+        Ok(())
+    })?;
 
     Ok(ToolSuccess::Json(json!({
         "mode": mode_str,
         "collider_count": fitted_count,
         "session_collider_count": session.colliders.len(),
         "total_triangles": total_triangles,
-        "total_volume": fitted.total_volume,
-        "containment_ratio": fitted.containment_ratio,
-        "bounds": fitted.bounds,
+        "total_volume": total_volume,
+        "containment_ratio": containment_ratio,
+        "bounds": aggregate_bounds,
         "source_revision": source_revision,
         "parts": part_rows,
     })))
@@ -2308,7 +2601,8 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
                 .map(|f| f.vertices.len().saturating_sub(2) + 2 * f.hole_starts.len())
                 .sum();
             let captured_revision = session.document.revision();
-            session.high_poly_source = Some(mesh.clone());
+            let captured_mesh = mesh.clone();
+            session.document.set_high_poly_source(Some(captured_mesh));
             return Ok(ToolSuccess::Json(json!({
                 "action": "capture_high_poly",
                 "vertices": vertices,
@@ -2318,7 +2612,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             })));
         }
         "clear_high_poly" => {
-            session.high_poly_source = None;
+            session.document.set_high_poly_source(None);
             return Ok(ToolSuccess::Json(json!({
                 "action": "clear_high_poly",
                 "cleared": true,
@@ -2412,11 +2706,13 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
     }
 
     let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
-    if !(64..=1024).contains(&resolution) {
-        return Err(
-            format!("bake_pbr_maps 'resolution' must be in 64..=1024 (got {resolution})").into(),
-        );
+    if !(64..=MAX_BAKE_SIZE).contains(&resolution) {
+        return Err(format!(
+            "bake_pbr_maps 'resolution' must be in 64..={MAX_BAKE_SIZE} (got {resolution})"
+        )
+        .into());
     }
+    let ssaa_2x2 = optional_bool(args, "ssaa_2x2", false)?;
 
     let ao_radius = match optional_f64(args, "ao_radius")? {
         Some(r) => {
@@ -2513,6 +2809,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         None => None,
     };
 
+    let use_gpu = optional_bool(args, "use_gpu", false)?;
     let opts = BakeOptions {
         resolution,
         ao_samples,
@@ -2522,7 +2819,22 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         bake_normal,
         dilation_px,
     };
-    let (maps, high_to_low) = if let Some(checkpoint_path) = &high_poly_checkpoint {
+    let executor = if use_gpu { "wgpu_compute" } else { "cpu" };
+    let (maps, high_to_low) = if use_gpu {
+        if high_poly_checkpoint.is_some() || use_high_poly || ssaa_2x2 {
+            return Err(
+                "bake_pbr_maps(use_gpu=true) currently supports single-mesh AO baking without high_poly_checkpoint, use_high_poly, or ssaa_2x2"
+                    .into(),
+            );
+        }
+        if !bake_ao {
+            return Err(
+                "bake_pbr_maps(use_gpu=true) requires bake_ao=true (only BVH2 AO runs on WGSL compute)"
+                    .into(),
+            );
+        }
+        (bake_pbr_maps_gpu(session.document.mesh(), &opts)?, false)
+    } else if let Some(checkpoint_path) = &high_poly_checkpoint {
         let bytes = std::fs::read(checkpoint_path).map_err(|e| {
             format!(
                 "bake_pbr_maps failed to read high_poly_checkpoint {:?}: {e}",
@@ -2543,39 +2855,153 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             )
             .into());
         }
-        let h2l_opts = HighToLowBakeOptions {
-            bake: opts,
-            cage_distance,
-            max_ray_distance,
-        };
-        (
-            super::with_validated_session_mesh(session, || {
-                Ok(bake_high_to_low(
+        if ssaa_2x2 {
+            let ext = super::with_validated_session_mesh(session, || {
+                Ok(bake_extended_maps(
                     session.document.mesh(),
-                    high_poly,
-                    &h2l_opts,
+                    HighPolySource::Mesh(high_poly),
+                    None,
+                    &ExtendedBakeOptions {
+                        resolution,
+                        ssaa_2x2: true,
+                        ao_samples,
+                        ao_radius,
+                        cage_distance,
+                        max_ray_distance,
+                        dilation_px,
+                        bake_normal,
+                        bake_ao,
+                        bake_curvature,
+                        bake_height: false,
+                        bake_thickness: false,
+                        bake_bent_normal: false,
+                        bake_color_id: false,
+                        transfer_albedo: false,
+                        transfer_metallic_roughness: false,
+                        transfer_emissive: false,
+                        ..ExtendedBakeOptions::default()
+                    },
                 )?)
-            })?,
-            true,
-        )
+            })?;
+            (
+                mesh_model::game::BakedMaps {
+                    resolution: ext.resolution,
+                    ao_png: ext.ao_png,
+                    curvature_png: ext.curvature_png,
+                    normal_png: ext.normal_png,
+                    coverage: ext.coverage,
+                    mean_ao: ext.mean_ao,
+                    rasterized_texels: ext.rasterized_texels,
+                },
+                true,
+            )
+        } else {
+            let h2l_opts = HighToLowBakeOptions {
+                bake: opts,
+                cage_distance,
+                max_ray_distance,
+            };
+            (
+                super::with_validated_session_mesh(session, || {
+                    Ok(bake_high_to_low(
+                        session.document.mesh(),
+                        high_poly,
+                        &h2l_opts,
+                    )?)
+                })?,
+                true,
+            )
+        }
     } else if use_high_poly {
         let high_poly = session.high_poly_source.as_ref().ok_or(
             "bake_pbr_maps(use_high_poly=true) requires a captured high-poly mesh; call bake_pbr_maps(action='capture_high_poly') while on the high-poly mesh first (or pass 'high_poly_checkpoint')",
         )?;
-        let h2l_opts = HighToLowBakeOptions {
-            bake: opts,
-            cage_distance,
-            max_ray_distance,
-        };
+        if ssaa_2x2 {
+            let ext = bake_extended_maps(
+                session.document.mesh(),
+                HighPolySource::Mesh(high_poly),
+                None,
+                &ExtendedBakeOptions {
+                    resolution,
+                    ssaa_2x2: true,
+                    ao_samples,
+                    ao_radius,
+                    cage_distance,
+                    max_ray_distance,
+                    dilation_px,
+                    bake_normal,
+                    bake_ao,
+                    bake_curvature,
+                    bake_height: false,
+                    bake_thickness: false,
+                    bake_bent_normal: false,
+                    bake_color_id: false,
+                    transfer_albedo: false,
+                    transfer_metallic_roughness: false,
+                    transfer_emissive: false,
+                    ..ExtendedBakeOptions::default()
+                },
+            )?;
+            (
+                mesh_model::game::BakedMaps {
+                    resolution: ext.resolution,
+                    ao_png: ext.ao_png,
+                    curvature_png: ext.curvature_png,
+                    normal_png: ext.normal_png,
+                    coverage: ext.coverage,
+                    mean_ao: ext.mean_ao,
+                    rasterized_texels: ext.rasterized_texels,
+                },
+                true,
+            )
+        } else {
+            let h2l_opts = HighToLowBakeOptions {
+                bake: opts,
+                cage_distance,
+                max_ray_distance,
+            };
+            (
+                bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
+                true,
+            )
+        }
+    } else if ssaa_2x2 {
+        let ext = bake_extended_maps(
+            session.document.mesh(),
+            HighPolySource::Mesh(session.document.mesh()),
+            None,
+            &ExtendedBakeOptions {
+                resolution,
+                ssaa_2x2: true,
+                ao_samples,
+                ao_radius,
+                cage_distance,
+                max_ray_distance,
+                dilation_px,
+                bake_normal,
+                bake_ao,
+                bake_curvature,
+                bake_height: false,
+                bake_thickness: false,
+                bake_bent_normal: false,
+                bake_color_id: false,
+                transfer_albedo: false,
+                transfer_metallic_roughness: false,
+                transfer_emissive: false,
+                ..ExtendedBakeOptions::default()
+            },
+        )?;
         (
-            super::with_validated_session_mesh(session, || {
-                Ok(bake_high_to_low(
-                    session.document.mesh(),
-                    high_poly,
-                    &h2l_opts,
-                )?)
-            })?,
-            true,
+            mesh_model::game::BakedMaps {
+                resolution: ext.resolution,
+                ao_png: ext.ao_png,
+                curvature_png: ext.curvature_png,
+                normal_png: ext.normal_png,
+                coverage: ext.coverage,
+                mean_ao: ext.mean_ao,
+                rasterized_texels: ext.rasterized_texels,
+            },
+            false,
         )
     } else {
         (
@@ -2597,6 +3023,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
     let has_normal = maps.normal_png.is_some();
 
     let mut written_files: Vec<String> = Vec::new();
+    let mut baked_textures: Vec<(String, Vec<u8>)> = Vec::new();
     for (filename, png_opt) in [
         ("baked_ao.png", maps.ao_png),
         ("baked_curvature.png", maps.curvature_png),
@@ -2608,41 +3035,46 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
                 std::fs::write(&file_path, &png_bytes)?;
                 written_files.push(file_path.to_string_lossy().into_owned());
             }
-            session
-                .embedded_textures
-                .insert(filename.to_owned(), png_bytes);
+            baked_textures.push((filename.to_owned(), png_bytes));
         }
     }
 
-    let attached_materials = if attach_to_materials && (has_ao || has_normal) {
-        if session.materials.is_empty() {
-            let default_mat = Material {
-                name: Some("default_pbr".into()),
-                ..Material::default()
-            };
-            session.materials.insert(0, default_mat);
-            session.material_names.insert("default_pbr".into(), 0);
-        }
-        for mat in session.materials.values_mut() {
-            if has_ao {
-                mat.occlusion_texture = Some(TextureReference {
-                    uri: "baked_ao.png".into(),
-                    tex_coord: 0,
-                });
-                mat.occlusion_strength = Some(occlusion_strength);
+    let mut attached_materials = 0usize;
+    if !baked_textures.is_empty() || (attach_to_materials && (has_ao || has_normal)) {
+        session.commit_game_assets_update(|assets, _| {
+            for (filename, png_bytes) in baked_textures {
+                assets.embedded_textures.insert(filename, png_bytes);
             }
-            if has_normal {
-                mat.normal_texture = Some(TextureReference {
-                    uri: "baked_normal.png".into(),
-                    tex_coord: 0,
-                });
-                mat.normal_scale = Some(normal_scale);
+            if attach_to_materials && (has_ao || has_normal) {
+                if assets.materials.is_empty() {
+                    let default_mat = Material {
+                        name: Some("default_pbr".into()),
+                        ..Material::default()
+                    };
+                    assets.materials.insert(0, default_mat);
+                    assets.material_names.insert("default_pbr".into(), 0);
+                }
+                for mat in assets.materials.values_mut() {
+                    if has_ao {
+                        mat.occlusion_texture = Some(TextureReference {
+                            uri: "baked_ao.png".into(),
+                            tex_coord: 0,
+                        });
+                        mat.occlusion_strength = Some(occlusion_strength);
+                    }
+                    if has_normal {
+                        mat.normal_texture = Some(TextureReference {
+                            uri: "baked_normal.png".into(),
+                            tex_coord: 0,
+                        });
+                        mat.normal_scale = Some(normal_scale);
+                    }
+                }
+                attached_materials = assets.materials.len();
             }
-        }
-        session.materials.len()
-    } else {
-        0
-    };
+            Ok(())
+        })?;
+    }
 
     let vertex_colors_json = match vertex_color_cfg {
         Some((mode_str, vc_opts)) => Some(apply_vertex_color_bake(session, &vc_opts, mode_str)?),
@@ -2650,7 +3082,9 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
     };
 
     let mut payload = json!({
+        "executor": executor,
         "high_to_low": high_to_low,
+        "ssaa_2x2": ssaa_2x2,
         "resolution": maps.resolution,
         "coverage": maps.coverage,
         "mean_ao": maps.mean_ao,
@@ -2717,4 +3151,247 @@ fn apply_vertex_color_bake(
         obj.insert("rig_preserved".into(), json!(true));
     }
     Ok(out)
+}
+
+fn dilate_gray_buffer(
+    width: usize,
+    height: usize,
+    valid: &[bool],
+    buf: &mut [u8],
+    iterations: u32,
+) {
+    if iterations == 0 || width == 0 || height == 0 {
+        return;
+    }
+    let mut mask = valid.to_vec();
+    let mut next_mask = mask.clone();
+    let mut next_buf = buf.to_vec();
+    const OFFSETS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+    for _ in 0..iterations {
+        let mut changed = false;
+        for y in 0..height {
+            for x in 0..width {
+                let idx = y * width + x;
+                if mask[idx] {
+                    continue;
+                }
+                let mut cnt = 0u32;
+                let mut sum = 0u32;
+                for (dx, dy) in OFFSETS {
+                    let nx = x as isize + dx;
+                    let ny = y as isize + dy;
+                    if nx < 0 || ny < 0 || nx >= width as isize || ny >= height as isize {
+                        continue;
+                    }
+                    let nidx = (ny as usize) * width + (nx as usize);
+                    if mask[nidx] {
+                        cnt += 1;
+                        sum += u32::from(buf[nidx]);
+                    }
+                }
+                if let Some(avg) = sum.checked_div(cnt) {
+                    changed = true;
+                    next_mask[idx] = true;
+                    next_buf[idx] = avg as u8;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+        mask.copy_from_slice(&next_mask);
+        buf.copy_from_slice(&next_buf);
+    }
+}
+
+fn bake_pbr_maps_gpu(mesh: &PolyMesh, opts: &BakeOptions) -> Result<mesh_model::game::BakedMaps> {
+    use mesh_gpu::GpuContext;
+    use mesh_gpu::ao_compute::{AoBakeOptions, GpuAoBaker, GpuAoTexel};
+    use mesh_gpu::pbr_compute::rasterize_mesh_uv_texels;
+
+    let ctx = GpuContext::new()
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) GPU unavailable: {e}"))?;
+    let res = opts.resolution;
+    let texels = rasterize_mesh_uv_texels(mesh, res, res)
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) UV rasterization failed: {e}"))?;
+
+    let mut bmin = [f64::INFINITY; 3];
+    let mut bmax = [f64::NEG_INFINITY; 3];
+    for p in mesh.vertices.values() {
+        for i in 0..3 {
+            bmin[i] = bmin[i].min(f64::from(p[i]));
+            bmax[i] = bmax[i].max(f64::from(p[i]));
+        }
+    }
+    let diag =
+        ((bmax[0] - bmin[0]).powi(2) + (bmax[1] - bmin[1]).powi(2) + (bmax[2] - bmin[2]).powi(2))
+            .sqrt();
+    let max_distance = opts
+        .ao_radius
+        .unwrap_or_else(|| ((diag * 0.25) as f32).max(0.05));
+
+    let ao_texels: Vec<GpuAoTexel> = texels
+        .iter()
+        .enumerate()
+        .map(|(i, t)| GpuAoTexel {
+            position: t.world_pos,
+            valid: t.valid,
+            normal: t.normal,
+            seed: (i as u32).wrapping_mul(0x9E37_79B9) ^ 42,
+        })
+        .collect();
+    let baker = GpuAoBaker::new(&ctx)
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) GPU AO pipeline error: {e}"))?;
+    let ao_opts = AoBakeOptions {
+        ao_samples: opts.ao_samples,
+        max_distance,
+        bias: 1.0e-3,
+        seed: 42,
+    };
+    let ao_values = baker
+        .bake_ao(&ctx, mesh, &ao_texels, &ao_opts)
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) GPU AO bake failed: {e}"))?;
+
+    let valid_mask: Vec<bool> = texels.iter().map(|t| t.valid != 0).collect();
+    let mut rasterized_texels = 0usize;
+    let mut sum_ao = 0.0_f64;
+    let mut ao_gray = vec![255u8; ao_values.len()];
+    for (i, &is_valid) in valid_mask.iter().enumerate() {
+        if is_valid {
+            rasterized_texels += 1;
+            let v = ao_values[i].clamp(0.0, 1.0);
+            sum_ao += f64::from(v);
+            ao_gray[i] = (v * 255.0).round() as u8;
+        }
+    }
+    dilate_gray_buffer(
+        res as usize,
+        res as usize,
+        &valid_mask,
+        &mut ao_gray,
+        opts.dilation_px,
+    );
+
+    let mut ao_png = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut ao_png, res, res);
+        encoder.set_color(png::ColorType::Grayscale);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| format!("failed to write GPU AO PNG header: {e}"))?;
+        writer
+            .write_image_data(&ao_gray)
+            .map_err(|e| format!("failed to write GPU AO PNG data: {e}"))?;
+    }
+
+    let total_texels = (res as usize) * (res as usize);
+    let coverage = if total_texels > 0 {
+        (rasterized_texels as f64 / total_texels as f64) as f32
+    } else {
+        0.0
+    };
+    let mean_ao = if rasterized_texels > 0 {
+        (sum_ao / rasterized_texels as f64) as f32
+    } else {
+        1.0
+    };
+
+    let (curvature_png, normal_png) = if opts.bake_curvature || opts.bake_normal {
+        let mut cpu_opts = opts.clone();
+        cpu_opts.bake_ao = false;
+        let other = bake_procedural_maps(mesh, &cpu_opts)?;
+        (other.curvature_png, other.normal_png)
+    } else {
+        (None, None)
+    };
+
+    Ok(mesh_model::game::BakedMaps {
+        resolution: res,
+        ao_png: Some(ao_png),
+        curvature_png,
+        normal_png,
+        coverage,
+        mean_ao,
+        rasterized_texels,
+    })
+}
+
+#[cfg(test)]
+mod gpu_bake_mcp_tests {
+    use super::*;
+
+    fn session_with_uv_box() -> Session {
+        let mut session = Session::new(true).expect("reference session");
+        let req_id = session.next_mcp_request_id("box");
+        let rev = session.document.revision();
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id: req_id,
+                expected_revision: rev,
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Primitive(Primitive::Box {
+                        size: [1.0, 1.0, 1.0],
+                    }),
+                    output_prefix: None,
+                }],
+            })
+            .expect("create box");
+        let faces: Vec<FaceId> = session.document.mesh().faces.keys().copied().collect();
+        let req_id2 = session.next_mcp_request_id("uv");
+        let rev2 = session.document.revision();
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id: req_id2,
+                expected_revision: rev2,
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Game(GameOperation::Edit {
+                        faces,
+                        edit: GameEdit::SmartUnwrapPack {
+                            angle_limit_deg: 45.0,
+                            margin: 0.02,
+                            texel_density: None,
+                            texture_size: 128,
+                        },
+                    }),
+                    output_prefix: None,
+                }],
+            })
+            .expect("unwrap uv");
+        session
+    }
+
+    #[test]
+    fn bake_pbr_maps_gpu_ao_reports_wgpu_compute() {
+        let mut session = session_with_uv_box();
+        let mut args = Map::new();
+        args.insert("resolution".into(), json!(128));
+        args.insert("ao_samples".into(), json!(16));
+        args.insert("bake_ao".into(), json!(true));
+        args.insert("bake_curvature".into(), json!(false));
+        args.insert("bake_normal".into(), json!(false));
+        args.insert("use_gpu".into(), json!(true));
+
+        let has_adapter = mesh_gpu::GpuContext::new().is_ok();
+        let start = std::time::Instant::now();
+        let result = call_bake_pbr_maps(&mut session, &args);
+        let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+
+        if has_adapter {
+            let ToolSuccess::Json(val) = result.expect("GPU bake_pbr_maps should succeed") else {
+                panic!("expected JSON ToolSuccess");
+            };
+            assert_eq!(val["executor"], json!("wgpu_compute"));
+            assert!(val["maps"]["ao_bytes"].as_u64().unwrap_or(0) > 0);
+            assert!(val["rasterized_texels"].as_u64().unwrap_or(0) > 0);
+            println!(
+                "MCP bake_pbr_maps(use_gpu=true, 128x128, 16 samples): executor={}, mean_ao={}, elapsed={elapsed_ms:.2}ms",
+                val["executor"], val["mean_ao"]
+            );
+        } else {
+            assert!(result.is_err());
+        }
+    }
 }

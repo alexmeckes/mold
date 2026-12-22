@@ -5,10 +5,10 @@ ordered named operations, and semantic dependencies. Parameter changes regenerat
 privately from an immutable base mesh. Only a completely validated result publishes.
 Optimization remains paused; this milestone establishes editing behavior.
 
-The [enclosure program](../artifacts/program-revision/enclosure-program.json) builds
+The enclosure program (`artifacts/program-revision/enclosure-program.json`, archived) builds
 a box, insets its top, makes a cavity, bevels the four connected bottom edges, and
 assigns floor/bevel materials. Parameters control width, wall thickness, cavity
-depth and bevel width. The [acceptance report](../artifacts/program-revision/report.json)
+depth and bevel width. The acceptance report (`artifacts/program-revision/report.json`, archived)
 records real Metal execution through JSONL, including invalid thickness and recovery.
 
 ## Document commands
@@ -166,7 +166,7 @@ GPU recipes, not uploaded CPU-computed output positions. Whole-program device
 residency and incremental recomputation remain future work. No performance or
 scaling claim is made.
 
-The [verification record](../artifacts/program-revision/verification.md) covers the
+The verification record (`artifacts/program-revision/verification.md`, archived) covers the
 JSONL exercise, GPU/reference comparisons on cylinder and imported-panel programs,
 connected-bevel analytical tests, and adversarial document tests.
 

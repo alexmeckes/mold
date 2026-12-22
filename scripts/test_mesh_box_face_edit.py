@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
 from mesh import (ProgramDocument, build_drawing, check_delivery_receipt,
                   compare_revisions, compile_drawing, edit_box_face)
-from mesh_box_face_edit import _native_revised
-from mesh_kernel import Client
-from mesh_material_intervals import check_material_intervals
+from mold._legacy.mesh_box_face_edit import _native_revised
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_material_intervals import check_material_intervals
 
 BINARY = Path(os.environ.get('MESH_TEST_BINARY', ROOT/'target/release/mesh-cli')).resolve()
 
@@ -183,7 +183,7 @@ class BoxFaceEditTests(unittest.TestCase):
         def changed_attribute(original, revised, *args):
             revised['mesh']['face_details'][0]['corner_uvs'][0] = [.5, .25]
             return _native_revised(original, revised, *args)
-        with patch('mesh_box_face_edit._native_revised', side_effect=changed_attribute):
+        with patch('mold._legacy.mesh_box_face_edit._native_revised', side_effect=changed_attribute):
             with self.assertRaisesRegex(ValueError, 'face connectivity or attributes'):
                 edit_box_face(source, box=1, face='max-x', expected=2, value=2.5,
                               out=self.path/'rejected', **self.options)
@@ -192,12 +192,12 @@ class BoxFaceEditTests(unittest.TestCase):
 
     def test_source_change_after_original_audit_rejects_before_publication(self):
         source = Path(self.build()['paths']['native'])
-        import mesh_box_face_edit
+        from mold._legacy import mesh_box_face_edit
         real_patch = mesh_box_face_edit.patch_source
         def raced(*args, **kwargs):
             source.write_bytes(source.read_bytes()+b'\n')
             return real_patch(*args, **kwargs)
-        with patch('mesh_box_face_edit.patch_source', side_effect=raced):
+        with patch('mold._legacy.mesh_box_face_edit.patch_source', side_effect=raced):
             with self.assertRaisesRegex(ValueError, 'Source changed since the guarded source audit'):
                 edit_box_face(source, box=1, face='max-x', expected=2, value=2.5,
                               out=self.path/'rejected', **self.options)

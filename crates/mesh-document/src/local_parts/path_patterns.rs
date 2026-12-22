@@ -57,7 +57,10 @@ pub(super) fn resolve_path(
 ) -> Result<authored_path::Path> {
     name(&resource.part)?;
     name(&resource.name)?;
-    resource.frame.validate().map_err(DocumentError::Model)?;
+    resource
+        .frame
+        .validate()
+        .map_err(|e| DocumentError::Model(e.into()))?;
     let part = snapshot
         .parts
         .get(&resource.part)

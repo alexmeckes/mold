@@ -199,7 +199,7 @@ fn inset_perforated_surface_region_direct_selected_exact_counts_and_protected_re
         for hole in action["operation"]["holes"].as_array().unwrap() {
             let name = hole["name"].as_str().unwrap();
             d.apply_commands(
-                &format!("name-{name}"),
+                format!("name-{name}"),
                 commands(json!([{"command":"select_target","name":name,"target":hole["target"]}])),
                 &mut Reference,
             )
@@ -324,7 +324,7 @@ fn inset_perforated_surface_region_bad_dependencies_budget_and_legacy_disk_rejec
         };
         assert!(
             d.apply_commands(
-                &format!("bad-{i}"),
+                format!("bad-{i}"),
                 vec![Command::ReplaceProgram {
                     program: program(p)
                 }],

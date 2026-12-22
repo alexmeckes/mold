@@ -1,0 +1,352 @@
+{
+  "binary": "target/release/mold",
+  "pass_rate_pct": 100.0,
+  "passed": 6,
+  "results": [
+    {
+      "authoring_error": null,
+      "brief_id": "b01_stepped_mounting_flange",
+      "friction": [
+        "Order sensitivity in `boolean_op`: subtracting wider counterbore cylinders *after* concentric narrower through-holes rejected with `degenerate polygon`; cutting counterbores first then drilling through-holes succeeded cleanly.",
+        "`boolean_op(operation='union')` emitted 8 sub-micron (`3.7e-9`..`4.7e-8 m`) micro-sliver triangles along the flange cap retriangulation (exact float32 topology remains 100% manifold: 1491/1491 edges shared by 2 triangles, 0 boundary, 0 non-manifold)."
+      ],
+      "grade": {
+        "brief_id": "b01_stepped_mounting_flange",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.11961,
+            0.06,
+            0.12
+          ],
+          "bounds_min": [
+            -0.11961,
+            -0.0,
+            -0.11961
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.23922,
+            0.06,
+            0.23961
+          ],
+          "file_bytes": 144500,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "skins": 0,
+          "triangles": 994,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 2982
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 8,
+      "passed": true,
+      "wall_clock_ms": 8586.3
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b02_curved_cable_bracket",
+      "friction": [],
+      "grade": {
+        "brief_id": "b02_curved_cable_bracket",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.09,
+            0.05,
+            0.07
+          ],
+          "bounds_min": [
+            -0.09,
+            -0.05,
+            -0.07
+          ],
+          "degenerate_triangles": 1,
+          "extents": [
+            0.18,
+            0.1,
+            0.14
+          ],
+          "file_bytes": 43996,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "skins": 0,
+          "triangles": 296,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 888
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 6,
+      "passed": true,
+      "wall_clock_ms": 643.48
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b03_dungeon_archway_module",
+      "friction": [
+        "KERNEL BUG (worked around via `sketch_extrude`): Boolean-cut archway (`box` minus `box + cylinder`) + normal map fails `export_mesh` with `MikkTSpace produced an unsupported nonunit or nonorthogonal tangent frame` across `lscm`, `smart`, and `box+pack_only` UVs (even without `bevel_edges`); authoring the profile via `sketch_extrude` passes cleanly.",
+        "`MaterialGraph` serde tag for `Fbm3D`/`Noise3D`/`Voronoi3D` is `fbm3_d`/`noise3_d`/`voronoi3_d` (awkward `snake_case` split on `3D`) rather than `fbm_3d`/`noise_3d`/`voronoi_3d`."
+      ],
+      "grade": {
+        "brief_id": "b03_dungeon_archway_module",
+        "checks": {
+          "bounding_extents": true,
+          "clearance_navigable_doorway": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "material_texture_baseColorTexture": true,
+          "material_texture_metallicRoughnessTexture": true,
+          "material_texture_normalTexture": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "valid_uv1": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            1.5,
+            3.2,
+            0.4
+          ],
+          "bounds_min": [
+            -1.5,
+            -0.0,
+            -0.4
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            3.0,
+            3.2,
+            0.8
+          ],
+          "file_bytes": 178932,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "skins": 0,
+          "triangles": 112,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 336
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 10,
+      "passed": true,
+      "wall_clock_ms": 826.79
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b04_articulated_lantern_prop",
+      "friction": [],
+      "grade": {
+        "brief_id": "b04_articulated_lantern_prop",
+        "checks": {
+          "bounding_extents": true,
+          "emissive_strength_gt_one": true,
+          "extension_KHR_materials_emissive_strength": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_mesh_nodes": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.12,
+            0.42,
+            0.12
+          ],
+          "bounds_min": [
+            -0.12,
+            -0.0,
+            -0.12
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.24,
+            0.42,
+            0.24
+          ],
+          "file_bytes": 64512,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 3,
+          "non_manifold_edges": 0,
+          "skins": 0,
+          "triangles": 420,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 1260
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 18,
+      "passed": true,
+      "wall_clock_ms": 2035.52
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b05_sculpted_relic_totem",
+      "friction": [
+        "`export_mesh(action='load_binary')` clears the session's `capture_high_poly` snapshot; passing `high_poly_checkpoint` directly to `bake_pbr_maps` works cleanly."
+      ],
+      "grade": {
+        "brief_id": "b05_sculpted_relic_totem",
+        "checks": {
+          "bounding_extents": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "material_texture_baseColorTexture": true,
+          "material_texture_metallicRoughnessTexture": true,
+          "material_texture_normalTexture": true,
+          "material_texture_occlusionTexture": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.24,
+            1.38,
+            0.24
+          ],
+          "bounds_min": [
+            -0.24,
+            -0.0,
+            -0.24
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.48,
+            1.38,
+            0.48
+          ],
+          "file_bytes": 200856,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "skins": 0,
+          "triangles": 794,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 2382
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 12,
+      "passed": true,
+      "wall_clock_ms": 790.67
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b06_biped_automaton_rig",
+      "friction": [
+        "Coordinate-axis inconsistency: `rig_and_skin(action='export_skinned_glb')` exports verbatim coordinates (no Z-up -> glTF Y-up root transform), whereas `export_mesh(action='export_glb')` and `assemble_parts` convert Z-up -> Y-up.",
+        "`voxel_heat` at coarse `voxel_resolution=40, diffusion_iterations=24` diffused `0.091` opposite-hip weight across the solid pelvis (0.0 bleed in separated legs); `voxel_resolution=64, diffusion_iterations=12` eliminates pelvis cross-bleed cleanly (0 vertices)."
+      ],
+      "grade": {
+        "brief_id": "b06_biped_automaton_rig",
+        "checks": {
+          "animation_clips": true,
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "normalized_skin_weights": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_skin": true,
+          "valid_uv0": true,
+          "watertight_manifold": true,
+          "zero_cross_limb_bleed": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 2,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.4,
+            1.8,
+            0.22
+          ],
+          "bounds_min": [
+            -0.4,
+            0.0,
+            -0.22
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.8,
+            1.8,
+            0.44
+          ],
+          "file_bytes": 288024,
+          "max_cross_limb_weight": 0.04526,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "skins": 1,
+          "triangles": 1236,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 3708
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 11,
+      "passed": true,
+      "wall_clock_ms": 1609.13
+    }
+  ],
+  "script_loc": 524,
+  "total": 6,
+  "total_mcp_tool_calls": 65,
+  "total_wall_clock_ms": 14491.89
+}

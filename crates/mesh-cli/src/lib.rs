@@ -141,27 +141,8 @@ impl PendingEntry {
     }
 }
 
-#[allow(dead_code)]
-#[derive(Clone, Debug)]
-pub(crate) struct SessionLod {
-    pub level: usize,
-    pub target_triangles: usize,
-    pub actual_triangles: usize,
-    pub mesh: mesh_model::PolyMesh,
-    pub max_distance_error: f32,
-    pub max_normal_error_deg: f32,
-    pub source_revision: u64,
-}
-
-#[allow(dead_code)]
-#[derive(Clone, Debug)]
-pub(crate) struct SessionCollider {
-    pub name: String,
-    pub kind: String,
-    pub mesh: mesh_model::PolyMesh,
-    pub bounds: ([f32; 3], [f32; 3]),
-    pub source_revision: u64,
-}
+pub(crate) type SessionLod = mesh_document::DocumentLod;
+pub(crate) type SessionCollider = mesh_document::DocumentCollider;
 
 struct Session {
     asset: Option<mesh_document::local_parts::AssetDocument>,
@@ -179,16 +160,18 @@ struct Session {
     next_token: u64,
     asset_token_namespace: String,
     mcp_request_counter: u64,
-    pub(crate) materials: BTreeMap<u32, mesh_model::game::export::Material>,
-    pub(crate) material_names: BTreeMap<String, u32>,
-    pub(crate) lods: Vec<SessionLod>,
-    pub(crate) colliders: Vec<SessionCollider>,
-    pub(crate) embedded_textures: BTreeMap<String, Vec<u8>>,
-    pub(crate) high_poly_source: Option<mesh_model::PolyMesh>,
-    pub(crate) character_skin: Option<mesh_model::character_skin::Definition>,
-    pub(crate) character_ragdoll: Option<mesh_model::character_skin::RagdollSpec>,
-    pub(crate) character_sockets: Vec<mesh_model::moldpack::PackSocket>,
+    pub(crate) cached_scene: Option<mcp::tools::CachedScene>,
+    pub(crate) cached_assembly: Option<mcp::tools::CachedAssembly>,
 }
+
+impl std::ops::Deref for Session {
+    type Target = mesh_document::GameAssetState;
+
+    fn deref(&self) -> &Self::Target {
+        self.document.game_assets()
+    }
+}
+
 impl Session {
     fn new(reference: bool) -> Result<Self> {
         let document = Document::new(PolyMesh::default())?;
@@ -209,41 +192,127 @@ impl Session {
             pending: BTreeMap::new(),
             next_token: 0,
             mcp_request_counter: 0,
-            materials: BTreeMap::new(),
-            material_names: BTreeMap::new(),
-            lods: Vec::new(),
-            colliders: Vec::new(),
-            embedded_textures: BTreeMap::new(),
-            high_poly_source: None,
-            character_skin: None,
-            character_ragdoll: None,
-            character_sockets: Vec::new(),
+            cached_scene: None,
+            cached_assembly: None,
         })
     }
-    pub(crate) fn reset_game_asset_state(&mut self) {
-        self.materials.clear();
-        self.material_names.clear();
-        self.lods.clear();
-        self.colliders.clear();
-        self.embedded_textures.clear();
-        self.high_poly_source = None;
-        self.character_skin = None;
-        self.character_ragdoll = None;
-        self.character_sockets.clear();
+    pub(crate) fn scene_graph(&self) -> &mesh_document::SceneGraph {
+        self.document.scene_graph()
     }
-    /// Preserves an active `character_skin` binding across pure attribute/UV/normal/material
-    /// metadata edits when vertex IDs, 3D positions (within `1e-12`), and face topology are
-    /// completely unchanged. Returns `true` if a valid rig was preserved on the current revision.
-    pub(crate) fn preserve_character_skin_if_geometry_unchanged(
+    pub(crate) fn active_content_revision(&self) -> u64 {
+        self.document.content_revision()
+    }
+    /// Atomically commit a `GameAssetState` update onto the ordinary document as a new revision,
+    /// carrying forward fresh `source_revision` stamps for unchanged derived caches.
+    pub(crate) fn commit_game_assets_update<F>(&mut self, update: F) -> Result<u64>
+    where
+        F: FnOnce(&mut mesh_document::GameAssetState, u64) -> Result<()>,
+    {
+        let prev_content_rev = self.document.content_revision();
+        let next_rev = self.document.revision() + 1;
+        let mut next = self.document.game_assets().clone();
+        for lod in &mut next.lods {
+            if lod.source_revision == prev_content_rev {
+                lod.source_revision = next_rev;
+            }
+        }
+        for col in &mut next.colliders {
+            if col.source_revision == prev_content_rev {
+                col.source_revision = next_rev;
+            }
+        }
+        if let Some(skin) = next.character_skin.as_mut()
+            && skin.binding.source_revision == prev_content_rev
+        {
+            skin.binding.source_revision = next_rev;
+        }
+        update(&mut next, next_rev)?;
+        let req_id = self.next_mcp_request_id("game_assets");
+        let receipt = self
+            .document
+            .apply_game_assets(req_id, next, &mut self.backend)?;
+        Ok(receipt.revision)
+    }
+    /// Execute an ordinary `Apply` or `Prepare` command batch together with an atomic
+    /// `GameAssetState` update inside the same revision (or staged private preview candidate).
+    pub(crate) fn apply_or_prepare_commands_with_assets<F>(
         &mut self,
+        request_id: String,
+        expected_revision: u64,
+        commands: Vec<DocumentCommand>,
+        prepare_only: bool,
+        detail: protocol::ResponseDetail,
+        update_assets: F,
+    ) -> Result<Value>
+    where
+        F: FnOnce(&mesh_model::PolyMesh, u64, &mut mesh_document::GameAssetState) -> Result<()>,
+    {
+        if self.asset.is_some() {
+            return Err("asset document active; use explicit asset_* commands".into());
+        }
+        if self.precise.is_some() {
+            return Err("precise document active; use explicit precise_* commands".into());
+        }
+        self.request_guard(expected_revision, &request_id, &commands)?;
+        if prepare_only && self.pending.len() >= MAX_PENDING {
+            return Err("pending preview capacity reached; commit or discard a preview".into());
+        }
+        let mut prepared =
+            self.document
+                .prepare_commands(request_id, commands, &mut self.backend)?;
+        if !prepared.replayed() {
+            let target_rev = self.document.revision() + 1;
+            let mut next_assets = prepared.game_assets().clone();
+            update_assets(&prepared.preview().mesh, target_rev, &mut next_assets)?;
+            prepared.set_game_assets(next_assets);
+        }
+        if prepare_only {
+            let token = self.allocate_pending_token(prepared.base_revision())?;
+            if detail == protocol::ResponseDetail::Compact {
+                let result = compact_response::prepare(&token, self.document.content(), &prepared);
+                self.pending.insert(token, PendingEntry::Owned(prepared));
+                return Ok(result);
+            }
+            let preview = inspect::mesh(&prepared.preview().mesh)?;
+            let mut result = json!({
+                "token": token,
+                "base_revision": prepared.base_revision(),
+                "replayed": prepared.replayed(),
+                "outputs": prepared.preview().outputs,
+                "program": prepared.preview().program.as_ref().map(|p| &p.definition),
+                "provenance": prepared.provenance(),
+                "goals": prepared.goals(),
+                "difference": mesh_document::guards::difference(self.document.content(), prepared.preview(), 64),
+            });
+            result["preview"] = preview;
+            self.pending.insert(token, PendingEntry::Owned(prepared));
+            return Ok(result);
+        }
+        let receipt = self.document.commit(prepared)?;
+        if detail == protocol::ResponseDetail::Compact {
+            Ok(compact_response::commit(
+                &receipt,
+                self.document.revision(),
+                Value::Null,
+            ))
+        } else {
+            Ok(json!({
+                "receipt": receipt,
+                "current_revision": self.document.revision(),
+            }))
+        }
+    }
+    /// Preserves an active `character_skin` binding inside `assets` across pure attribute/UV/normal/material
+    /// edits when vertex IDs, 3D positions (within `1e-12`), and face topology are completely unchanged.
+    pub(crate) fn preserve_character_skin_in_assets(
         prev_mesh: &mesh_model::PolyMesh,
+        new_mesh: &mesh_model::PolyMesh,
+        new_rev: u64,
+        assets: &mut mesh_document::GameAssetState,
     ) -> bool {
-        let Some(skin) = self.character_skin.as_ref() else {
+        let Some(skin) = assets.character_skin.as_ref() else {
             return false;
         };
-        let new_mesh = self.document.mesh();
-        let new_rev = self.document.revision();
-
         if prev_mesh.vertices.len() != new_mesh.vertices.len()
             || prev_mesh.faces.len() != new_mesh.faces.len()
         {
@@ -268,7 +337,6 @@ impl Session {
         if !faces_identical {
             return false;
         }
-
         let rebound = mesh_model::spatial::with_intersection_audit_reuse(|| {
             mesh_model::spatial::remember_validated_mesh(prev_mesh);
             mesh_model::spatial::remember_validated_mesh(new_mesh);
@@ -286,15 +354,36 @@ impl Session {
                 .ok()
                 .map(Some)
         });
-
         match rebound {
             Some(Some(updated)) => {
-                self.character_skin = Some(updated);
+                assets.character_skin = Some(updated);
                 true
             }
             Some(None) => true,
             None => false,
         }
+    }
+    /// Preserves an active `character_skin` binding across pure attribute/UV/normal/material
+    /// metadata edits when vertex IDs, 3D positions (within `1e-12`), and face topology are
+    /// completely unchanged. Returns `true` if a valid rig was preserved on the current revision.
+    pub(crate) fn preserve_character_skin_if_geometry_unchanged(
+        &mut self,
+        prev_mesh: &mesh_model::PolyMesh,
+    ) -> bool {
+        if self.character_skin.is_none() {
+            return false;
+        }
+        let new_mesh = self.document.mesh().clone();
+        let mut next = self.document.game_assets().clone();
+        let next_rev = self.document.revision() + 1;
+        if !Self::preserve_character_skin_in_assets(prev_mesh, &new_mesh, next_rev, &mut next) {
+            return false;
+        }
+        self.commit_game_assets_update(|assets, _| {
+            assets.character_skin = next.character_skin;
+            Ok(())
+        })
+        .is_ok()
     }
     fn session_mode(&self) -> &'static str {
         if self.asset.is_some() {
@@ -717,7 +806,6 @@ impl Session {
                 let document = Document::new(imported.mesh)?;
                 self.document = document;
                 self.pending.clear();
-                self.reset_game_asset_state();
                 json!({"document_id":self.document.id(),"revision":self.document.revision(),"import":result})
             }
             Request::Schema {} => {
@@ -1075,7 +1163,7 @@ impl Session {
             Request::SaveBinary { path } => {
                 let report =
                     self.with_validated_mesh_reuse(|| Ok(self.document.save_binary(&path)?))?;
-                json!({"saved":path,"document_id":report.document_id,"revision":report.revision,"encoding":"binary_v1","bytes":report.bytes,"unique_meshes":report.unique_meshes,"report":report})
+                json!({"saved":path,"document_id":report.document_id,"revision":report.revision,"encoding":"binary_v3","format_version":3,"bytes":report.bytes,"unique_meshes":report.unique_meshes,"report":report})
             }
             Request::Load {
                 path,
@@ -1086,7 +1174,6 @@ impl Session {
                 let loaded = Document::load(path)?;
                 self.document = loaded;
                 self.pending.clear();
-                self.reset_game_asset_state();
                 if detail == protocol::ResponseDetail::Compact {
                     compact_response::load(&self.document)
                 } else {
@@ -1102,7 +1189,6 @@ impl Session {
                 let loaded = Document::load_binary(&path)?;
                 self.document = loaded;
                 self.pending.clear();
-                self.reset_game_asset_state();
                 if detail == protocol::ResponseDetail::Compact {
                     compact_response::load(&self.document)
                 } else {

@@ -2,7 +2,7 @@
 
 use crate::error::{MoldError, Result};
 use mesh_model::{
-    FaceId, PolyMesh, VertexId,
+    FaceId, PolyMesh,
     game::{
         BakedMaps, SmartUvReport,
         export::{
@@ -14,7 +14,6 @@ use mesh_model::{
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    fmt::Write as _,
     path::Path,
 };
 
@@ -226,6 +225,7 @@ impl PbrMaterial {
             name: Some(self.name),
             emissive_factor: self.emissive,
             normal_scale: self.normal_scale,
+            ..Material::default()
         }
     }
 }
@@ -709,16 +709,6 @@ pub(crate) fn build_engine_asset(
     })
 }
 
-fn obj_material_token(slot: u32, materials: &BTreeMap<u32, Material>) -> String {
-    if let Some(name) = materials.get(&slot).and_then(|m| m.name.as_deref())
-        && !name.is_empty()
-        && !name.chars().any(|c| c.is_whitespace() || c.is_control())
-    {
-        return name.to_owned();
-    }
-    format!("material_{slot}")
-}
-
 /// Export a validated `PolyMesh` into a Wavefront `.obj` string.
 pub(crate) fn mesh_to_obj_string(
     mesh: &PolyMesh,
@@ -729,104 +719,5 @@ pub(crate) fn mesh_to_obj_string(
             "cannot export an empty mesh to OBJ".into(),
         ));
     }
-    mesh_model::validate(mesh)?;
-    let (triangulation, normals) = mesh_model::shading::triangulate_with_corner_normals(mesh)?;
-
-    let mut slots = HashMap::with_capacity(triangulation.vertex_ids.len());
-    for (i, &id) in triangulation.vertex_ids.iter().enumerate() {
-        slots.insert(id, i + 1);
-    }
-
-    let total_corners: usize = mesh.faces.values().map(|f| f.vertices.len()).sum();
-    let estimated_bytes = 256 + mesh.vertices.len() * 32 + total_corners * 24 + normals.len() * 128;
-    let mut text = String::with_capacity(estimated_bytes);
-    text.push_str("# Mold owned mesh kernel; polygon OBJ; corner UVs and material groups\n");
-
-    for p in mesh.vertices.values() {
-        let _ = writeln!(text, "v {} {} {}", p[0], p[1], p[2]);
-    }
-    for f in mesh.faces.values() {
-        for uv in &f.corner_uvs {
-            let _ = writeln!(text, "vt {} {}", uv[0], uv[1]);
-        }
-    }
-    for tri in &normals {
-        for n in tri {
-            let _ = writeln!(text, "vn {} {} {}", n[0], n[1], n[2]);
-        }
-    }
-
-    let mut corner = 1usize;
-    let mut triangle_offset = 0usize;
-    let mut normal_slots: Vec<usize> = Vec::new();
-    let mut corner_lookup: HashMap<VertexId, usize> = HashMap::new();
-
-    for (id, f) in &mesh.faces {
-        let mat_token = obj_material_token(f.material, materials);
-        let _ = writeln!(text, "usemtl {mat_token}");
-
-        let mut triangle_end = triangle_offset;
-        while triangle_end < triangulation.triangle_faces.len()
-            && triangulation.triangle_faces[triangle_end] == *id
-        {
-            triangle_end += 1;
-        }
-        let face_tris = &triangulation.mesh.triangles[triangle_offset..triangle_end];
-        let use_map = f.vertices.len() > 8;
-        if use_map {
-            corner_lookup.clear();
-            for (k, &vid) in f.vertices.iter().enumerate() {
-                corner_lookup.insert(vid, k);
-            }
-        }
-        let corner_index = |v_slot: u32, map: &HashMap<VertexId, usize>| -> usize {
-            let vid = triangulation.vertex_ids[v_slot as usize];
-            if use_map {
-                map[&vid]
-            } else {
-                f.vertices
-                    .iter()
-                    .position(|&v| v == vid)
-                    .expect("triangulated vertex belongs to face")
-            }
-        };
-
-        if f.hole_starts.is_empty() && f.quad_diagonal.is_none() {
-            normal_slots.clear();
-            normal_slots.resize(f.vertices.len(), 0);
-            for (i, triangle) in face_tris.iter().enumerate() {
-                for (j, &v_slot) in triangle.iter().enumerate() {
-                    let k = corner_index(v_slot, &corner_lookup);
-                    if normal_slots[k] == 0 {
-                        normal_slots[k] = (triangle_offset + i) * 3 + j + 1;
-                    }
-                }
-            }
-            text.push('f');
-            for (k, v) in f.vertices.iter().enumerate() {
-                let _ = write!(text, " {}/{}/{}", slots[v], corner + k, normal_slots[k]);
-            }
-            text.push('\n');
-        } else {
-            for (i, triangle) in face_tris.iter().enumerate() {
-                text.push('f');
-                for (j, &v_slot) in triangle.iter().enumerate() {
-                    let k = corner_index(v_slot, &corner_lookup);
-                    let _ = write!(
-                        text,
-                        " {}/{}/{}",
-                        v_slot as usize + 1,
-                        corner + k,
-                        (triangle_offset + i) * 3 + j + 1
-                    );
-                }
-                text.push('\n');
-            }
-        }
-
-        corner += f.vertices.len();
-        triangle_offset = triangle_end;
-    }
-
-    Ok(text)
+    Ok(mesh_model::obj::mesh_to_obj_string(mesh, materials)?)
 }

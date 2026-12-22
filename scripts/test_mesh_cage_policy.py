@@ -10,8 +10,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
-from mesh_cage_policy import cage_policy
-from mesh_panel_check import check_panels, simple_prism_checks
+from mold._legacy.mesh_cage_policy import cage_policy
+from mold._legacy.mesh_panel_check import check_panels, simple_prism_checks
 
 
 def cube():
@@ -149,9 +149,9 @@ class CagePolicyTests(unittest.TestCase):
                             self.assertTrue(result['ok'], result)
 
     def test_initial_native_build_and_wrong_independent_target(self):
-        from mesh_author import build
-        from mesh_indexed import indexed_surface
-        from mesh_program import Program
+        from mold._legacy.mesh_author import build
+        from mold._legacy.mesh_indexed import indexed_surface
+        from mold._legacy.mesh_program import Program
         binary = ROOT/'target/release/mesh-cli'
         if not binary.is_file(): self.skipTest('existing release CLI required')
         vertices,faces = cube()

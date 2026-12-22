@@ -127,13 +127,13 @@ source contacts when retained, or contacts with unrelated geometry reject atomic
 
 ## Acceptance fixture
 
-The [shoulder program](../artifacts/shell-finishing/shoulder-program.json) combines
+The shoulder program (`artifacts/shell-finishing/shoulder-program.json`, archived) combines
 an attributed curved shell and rounded rim, named-hole conduit and repeated fasteners.
-The [assembly](../artifacts/shell-finishing/assembly.json) names its exported parts.
-The [fixture builder](../artifacts/shell-finishing/build-fixtures.py) and
-[verification driver](../artifacts/shell-finishing/verify.py) reproduce the workflow.
+The assembly (`artifacts/shell-finishing/assembly.json`, archived) names its exported parts.
+The fixture builder (`artifacts/shell-finishing/build-fixtures.py`, archived) and
+verification driver (`artifacts/shell-finishing/verify.py`, archived) reproduce the workflow.
 Recorded validation reports provide the exact results for each retained run; the
 older curved-surface-detailing fixture remains historical evidence for its open shell.
 
-See the [verified results](../artifacts/shell-finishing/verification.md) for the
+See the verified results (`artifacts/shell-finishing/verification.md`, archived) for the
 completed GPU/reference, native document, glTF, Godot and visual checks.

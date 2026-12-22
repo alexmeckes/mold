@@ -123,7 +123,7 @@ It validates bounded JSON, input types, revision/envelope identity, requested to
 consistency, but runs no geometry math or policy evaluation. Errors propagate
 without retries, file I/O or resubmission. Legacy current-document responses that
 omit scope and token remain supported; prepared responses must echo both. See the [review driver](../scripts/review_uv_quality.py)
-and [retained policy review](../artifacts/uv-quality-policy/README.md) for exact
+and retained policy review (`artifacts/uv-quality-policy/README.md`, archived) for exact
 execution and evidence scope. Transport checks run with
 `python3 scripts/test_mesh_uv_quality.py`.
 
@@ -184,7 +184,7 @@ must stay within 0.0001 in pixel space.
 Run the [mounting plate workflow](../scripts/review_straighten_planar_uv.py) with
 `python3 scripts/review_straighten_planar_uv.py` after building the release CLI.
 
-The [recorded plate comparison](../artifacts/planar-uv-straightening/comparison.json)
+The recorded plate comparison (`artifacts/planar-uv-straightening/comparison.json`, archived)
 contains both executor reports and the save/reopen mesh comparison. Its eight cap
 triangles measured 4:1 stretch before the edit and 1:1 within numerical tolerance
 afterward, with 512 texels per world unit in both layouts.
@@ -248,10 +248,10 @@ selected overlap or unrepresentable output reject without publishing the edit.
 Run the [12-sided cuff workflow](../scripts/review_unfold_uv_strip.py) with
 `python3 scripts/review_unfold_uv_strip.py`. Pass `--gpu` to exercise GPU construction.
 
-On the [recorded cuff](../artifacts/uv-strip-cuff/comparison.json), the unfolded
+On the recorded cuff (`artifacts/uv-strip-cuff/comparison.json`, archived), the unfolded
 outer band has zero overlapping triangle pairs and a maximum measured anisotropy
 of 1.00000071 or less. Both copies of the cut have matching V coordinates. The
-[interactive cuff](../artifacts/uv-strip-cuff/cuff.html) shows an amber stripe
+interactive cuff (`artifacts/uv-strip-cuff/cuff.html`, archived) shows an amber stripe
 around the outer faces.
 
 ### Three-row cuff with two support loops
@@ -263,7 +263,7 @@ clears the band's internal seam flags, keeps its two perimeter rims, then prepar
 Run `python3 scripts/review_uv_band.py` with the release CLI built. Add `--gpu`
 to use wgpu recipe construction with CPU planning and validation.
 
-The [recorded comparison](../artifacts/uv-multi-row-cuff/comparison.json) shows
+The recorded comparison (`artifacts/uv-multi-row-cuff/comparison.json`, archived) shows
 the outer band went from 12 charts and 396 overlapping triangle pairs to one
 chart and zero overlaps. Density on its 72 triangles fell from about 6,574 to the
 requested 512 texels per world unit (measured 511.9998–512.0001). The diagonal stripe crosses both support loops with less than 0.000012
@@ -271,4 +271,4 @@ pixel of phase error relative to the analytic layout. The reference and wgpu
 sessions produced identical meshes and UV quality reports after native save and
 reopen. The same request on a changing-slope shoulder rejected at an 8.87-pixel
 path discrepancy and preserved the mesh, revision and history.
-[Open the textured cuff](../artifacts/uv-multi-row-cuff/cuff.html).
+Open the textured cuff (`artifacts/uv-multi-row-cuff/cuff.html`, archived).

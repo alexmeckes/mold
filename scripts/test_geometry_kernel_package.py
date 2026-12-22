@@ -21,11 +21,15 @@ import geometry_kernel
 from geometry_kernel import checks, drawings, edits, modeling, review, transport
 import geometry_kernel.__main__ as gk_main
 import mesh
-import mesh_kernel
-import mesh_native_io
-import mesh_receipt
-import mesh_rust_checks
-import mesh_solid_cli
+import mold
+import mold.__main__ as mold_main
+from mold._legacy import (
+    mesh_kernel,
+    mesh_native_io,
+    mesh_receipt,
+    mesh_rust_checks,
+    mesh_solid_cli,
+)
 
 
 class GeometryKernelPackageTests(unittest.TestCase):
@@ -33,10 +37,13 @@ class GeometryKernelPackageTests(unittest.TestCase):
         code = (
             "import sys; "
             f"sys.path.insert(0, {str(SDK_DIR)!r}); "
+            "import mold; "
             "import geometry_kernel; "
             "from geometry_kernel import transport, modeling, edits, checks, drawings, review; "
             "assert 'numpy' not in sys.modules, 'numpy eagerly imported'; "
             "assert 'PIL' not in sys.modules, 'PIL eagerly imported'; "
+            "assert 'mesh_kernel' not in sys.modules, 'legacy mesh_kernel leaked into top-level sys.modules'; "
+            "assert 'mold._legacy.mesh_visual_review' not in sys.modules, 'mesh_visual_review eagerly imported'; "
             "assert 'mesh_visual_review' not in sys.modules, 'mesh_visual_review eagerly imported'"
         )
         completed = subprocess.run(
@@ -50,7 +57,9 @@ class GeometryKernelPackageTests(unittest.TestCase):
     def test_lazy_review_exports_and_unknown_attribute(self):
         self.assertIs(geometry_kernel.review_preview, review.review_preview)
         self.assertIs(geometry_kernel.review_views, review.review_views)
-        import mesh_visual_review
+        self.assertIs(mold.review_preview, review.review_preview)
+        self.assertIs(mold.review_views, review.review_views)
+        from mold._legacy import mesh_visual_review
 
         self.assertIs(geometry_kernel.review_preview, mesh_visual_review.review_preview)
         self.assertIs(geometry_kernel.review_views, mesh_visual_review.review_views)
@@ -74,16 +83,20 @@ class GeometryKernelPackageTests(unittest.TestCase):
         self.assertIs(geometry_kernel.revolve, mesh.revolve)
         self.assertIs(geometry_kernel.loft, mesh.loft)
         self.assertIs(gk_main.main, mesh_solid_cli.main)
+        self.assertIs(mold_main.main, mesh_solid_cli.main)
 
         for submodule in (transport, modeling, edits, checks, drawings):
             for name in submodule.__all__:
                 self.assertTrue(hasattr(submodule, name), f"{submodule.__name__}.{name}")
                 self.assertTrue(hasattr(geometry_kernel, name), f"geometry_kernel.{name}")
+                self.assertTrue(hasattr(mold, name), f"mold.{name}")
                 self.assertIs(getattr(geometry_kernel, name), getattr(submodule, name))
+                self.assertIs(getattr(mold, name), getattr(submodule, name))
 
-        py_typed = SDK_DIR / "geometry_kernel" / "py.typed"
-        self.assertTrue(py_typed.is_file())
-        self.assertEqual(py_typed.stat().st_size, 0)
+        for pkg in ("mold", "geometry_kernel"):
+            py_typed = SDK_DIR / pkg / "py.typed"
+            self.assertTrue(py_typed.is_file(), f"missing {py_typed}")
+            self.assertEqual(py_typed.stat().st_size, 0)
 
     def test_pyproject_toml_matches_sdk_modules_and_metadata(self):
         pyproject_path = SDK_DIR / "pyproject.toml"
@@ -92,25 +105,32 @@ class GeometryKernelPackageTests(unittest.TestCase):
 
         self.assertEqual(data["build-system"]["build-backend"], "setuptools.build_meta")
         project = data["project"]
-        self.assertEqual(project["name"], "geometry-kernel")
+        self.assertEqual(project["name"], "mold")
         self.assertEqual(project["version"], "0.1.0")
         self.assertEqual(project["dependencies"], [])
         self.assertEqual(project["optional-dependencies"]["visual"], ["numpy>=1.24", "Pillow>=10.0"])
         self.assertEqual(project["optional-dependencies"]["dev"], ["pytest>=8.0"])
-        self.assertEqual(project["scripts"]["mold-sdk"], "geometry_kernel.__main__:main")
+        self.assertEqual(project["scripts"]["mold-sdk"], "mold.__main__:main")
         self.assertEqual(project["scripts"]["geometry-sdk"], "geometry_kernel.__main__:main")
 
         setuptools_cfg = data["tool"]["setuptools"]
-        self.assertEqual(setuptools_cfg["packages"], ["geometry_kernel"])
-        self.assertEqual(setuptools_cfg["package-data"], {"geometry_kernel": ["py.typed"]})
+        self.assertEqual(setuptools_cfg["packages"], ["mold", "mold._legacy", "geometry_kernel"])
+        self.assertEqual(
+            setuptools_cfg["package-data"],
+            {"mold": ["py.typed"], "geometry_kernel": ["py.typed"]},
+        )
 
+        # Zero flat mesh_*.py modules left in top-level sdk/python (only mesh.py shim).
         py_modules = setuptools_cfg["py-modules"]
-        self.assertEqual(len(py_modules), len(set(py_modules)), "duplicate py-modules entries")
-        actual_stems = sorted(path.stem for path in SDK_DIR.glob("*.py"))
-        self.assertEqual(sorted(py_modules), actual_stems)
-        self.assertEqual(len(actual_stems), 70)
+        self.assertEqual(py_modules, ["mesh"])
+        actual_top_level_stems = sorted(path.stem for path in SDK_DIR.glob("*.py"))
+        self.assertEqual(actual_top_level_stems, ["mesh"])
 
-        import mold
+        legacy_stems = sorted(
+            path.stem for path in (SDK_DIR / "mold" / "_legacy").glob("mesh_*.py")
+        )
+        self.assertEqual(len(legacy_stems), 68)
+
         self.assertIs(mold.McpClient, geometry_kernel.McpClient)
         self.assertIs(mold.Client, geometry_kernel.Client)
         self.assertIs(mold.extrude, geometry_kernel.extrude)
@@ -128,6 +148,7 @@ class BinaryDiscoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             explicit = self._touch(root / "explicit", exe_name)
+            env_mold = self._touch(root / "env_mold", exe_name)
             env_geom = self._touch(root / "env_geom", exe_name)
             env_cli = self._touch(root / "env_cli", exe_name)
             env_test = self._touch(root / "env_test", exe_name)
@@ -136,7 +157,7 @@ class BinaryDiscoveryTests(unittest.TestCase):
             fake_transport_file = root / "repo" / "sdk" / "python" / "geometry_kernel" / "transport.py"
 
             base_env = {
-                "MOLD_BINARY": "",
+                "MOLD_BINARY": str(env_mold),
                 "MESH_GEOMETRY_BINARY": str(env_geom),
                 "MESH_CLI": str(env_cli),
                 "MESH_TEST_BINARY": str(env_test),
@@ -147,13 +168,22 @@ class BinaryDiscoveryTests(unittest.TestCase):
                     patch("geometry_kernel.transport.shutil.which", return_value=str(on_path)):
                 # 1. Explicit binary arg wins over all env vars, PATH, and repo target/release.
                 self.assertEqual(transport.find_binary(explicit), str(explicit.resolve()))
-                # 2. MESH_GEOMETRY_BINARY wins over MESH_CLI, MESH_TEST_BINARY, PATH, repo.
-                self.assertEqual(transport.find_binary(), str(env_geom.resolve()))
+                # 2. MOLD_BINARY wins over MESH_GEOMETRY_BINARY, MESH_CLI, MESH_TEST_BINARY, PATH, repo.
+                self.assertEqual(transport.find_binary(), str(env_mold.resolve()))
 
-            with patch.dict(os.environ, {**base_env, "MESH_GEOMETRY_BINARY": ""}, clear=False), \
+            with patch.dict(os.environ, {**base_env, "MOLD_BINARY": ""}, clear=False), \
                     patch.object(transport, "__file__", str(fake_transport_file)), \
                     patch("geometry_kernel.transport.shutil.which", return_value=str(on_path)):
-                # 3. MESH_CLI wins over MESH_TEST_BINARY, PATH, repo.
+                # 3. MESH_GEOMETRY_BINARY wins over MESH_CLI, MESH_TEST_BINARY, PATH, repo.
+                self.assertEqual(transport.find_binary(), str(env_geom.resolve()))
+
+            with patch.dict(
+                os.environ,
+                {**base_env, "MOLD_BINARY": "", "MESH_GEOMETRY_BINARY": ""},
+                clear=False,
+            ), patch.object(transport, "__file__", str(fake_transport_file)), \
+                    patch("geometry_kernel.transport.shutil.which", return_value=str(on_path)):
+                # 4. MESH_CLI wins over MESH_TEST_BINARY, PATH, repo.
                 self.assertEqual(transport.find_binary(), str(env_cli.resolve()))
 
             with patch.dict(
@@ -162,29 +192,35 @@ class BinaryDiscoveryTests(unittest.TestCase):
                 clear=False,
             ), patch.object(transport, "__file__", str(fake_transport_file)), \
                     patch("geometry_kernel.transport.shutil.which", return_value=str(on_path)):
-                # 4. MESH_TEST_BINARY wins over PATH and repo.
+                # 5. MESH_TEST_BINARY wins over PATH and repo.
                 self.assertEqual(transport.find_binary(), str(env_test.resolve()))
 
             empty_env = {"MOLD_BINARY": "", "MESH_GEOMETRY_BINARY": "", "MESH_CLI": "", "MESH_TEST_BINARY": ""}
             with patch.dict(os.environ, empty_env, clear=False), \
                     patch.object(transport, "__file__", str(fake_transport_file)), \
                     patch("geometry_kernel.transport.shutil.which", return_value=str(on_path)):
-                # 5. PATH wins over repo target/release.
+                # 6. PATH wins over repo target/release.
                 self.assertEqual(transport.find_binary(), str(on_path.resolve()))
 
             with patch.dict(os.environ, empty_env, clear=False), \
                     patch.object(transport, "__file__", str(fake_transport_file)), \
                     patch("geometry_kernel.transport.shutil.which", return_value=None):
-                # 6. Repo target/release fallback.
+                # 7. Repo target/release fallback.
                 self.assertEqual(transport.find_binary(), str(fake_repo_bin.resolve()))
 
-            # Missing binary raises FileNotFoundError.
+            # Missing binary raises FileNotFoundError listing mold and all 4 env vars.
             missing_transport_file = root / "empty" / "sdk" / "python" / "geometry_kernel" / "transport.py"
             with patch.dict(os.environ, empty_env, clear=False), \
                     patch.object(transport, "__file__", str(missing_transport_file)), \
                     patch("geometry_kernel.transport.shutil.which", return_value=None):
-                with self.assertRaises(FileNotFoundError):
+                with self.assertRaises(FileNotFoundError) as missing_ctx:
                     transport.find_binary()
+                msg = str(missing_ctx.exception)
+                for token in ("mold", "MOLD_BINARY", "MESH_GEOMETRY_BINARY", "MESH_CLI", "MESH_TEST_BINARY"):
+                    self.assertIn(token, msg)
+                doc = transport.find_binary.__doc__ or ""
+                for token in ("MOLD_BINARY", "MESH_GEOMETRY_BINARY", "MESH_CLI", "MESH_TEST_BINARY"):
+                    self.assertIn(token, doc)
 
             # mcp_stdio_command builds [binary, "mcp"] and optional "--reference".
             self.assertEqual(
@@ -213,18 +249,18 @@ class BinaryDiscoveryTests(unittest.TestCase):
 
             with patch.dict(
                 os.environ,
-                {"MESH_GEOMETRY_BINARY": "", "MESH_CLI": str(env_cli), "MESH_TEST_BINARY": ""},
+                {"MOLD_BINARY": "", "MESH_GEOMETRY_BINARY": "", "MESH_CLI": str(env_cli), "MESH_TEST_BINARY": ""},
                 clear=False,
             ):
                 self.assertEqual(mesh_rust_checks._binary(), str(env_cli.resolve()))
                 self.assertEqual(mesh_solid_cli._default_binary(), str(env_cli.resolve()))
 
-            empty_env = {"MESH_GEOMETRY_BINARY": "", "MESH_CLI": "", "MESH_TEST_BINARY": ""}
+            empty_env = {"MOLD_BINARY": "", "MESH_GEOMETRY_BINARY": "", "MESH_CLI": "", "MESH_TEST_BINARY": ""}
             with patch.dict(os.environ, empty_env, clear=False), \
                     patch.object(mesh_rust_checks, "__file__", str(installed_file)), \
                     patch.object(mesh_solid_cli, "__file__", str(root / "site-packages" / "mesh_solid_cli.py")), \
-                    patch("mesh_rust_checks.shutil.which", return_value=str(on_path)), \
-                    patch("mesh_solid_cli.shutil.which", return_value=str(on_path)):
+                    patch("mold._legacy.mesh_rust_checks.shutil.which", return_value=str(on_path)), \
+                    patch("mold._legacy.mesh_solid_cli.shutil.which", return_value=str(on_path)):
                 self.assertEqual(mesh_rust_checks._binary(), str(on_path.resolve()))
                 self.assertEqual(mesh_solid_cli._default_binary(), str(on_path.resolve()))
 
@@ -408,15 +444,34 @@ for raw in sys.stdin:
                 },
             })
         elif name == "render_preview":
-            meta = {"view": args.get("view"), "size": args.get("size"), "shading": args.get("shading"), "token": args.get("token"), "labels": args.get("labels"), "annotate": args.get("annotate"), "wireframe": args.get("wireframe")}
             send({
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "result": {
                     "content": [
                         {"type": "image", "data": base64.b64encode(FAKE_PNG).decode("ascii"), "mimeType": "image/png"},
-                        {"type": "text", "text": json.dumps(meta)},
+                        {"type": "text", "text": json.dumps(args)},
                     ],
+                    "isError": False,
+                },
+            })
+        elif name in (
+            "build_primitive",
+            "select_geometry",
+            "boolean_op",
+            "bevel_edges",
+            "prepare_edit",
+            "commit_edit",
+            "discard_edit",
+            "export_mesh",
+            "inspect_scene",
+            "undo_redo",
+        ):
+            send({
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps({"tool": name, "args": args})}],
                     "isError": False,
                 },
             })
@@ -568,6 +623,90 @@ class McpClientTests(unittest.TestCase):
 
             # Client should be cleanly closed after context exit.
             self.assertFalse(client.is_open)
+
+    def test_mcp_client_typed_helpers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_bin = self._make_fake_binary(root)
+
+            with mold.McpClient(binary=fake_bin, reference=True, timeout=10.0) as client:
+                prim = client.build_primitive(
+                    "box",
+                    size=(2.0, 1.5, 1.0),
+                    output_prefix="body",
+                    prepare_only=True,
+                )
+                self.assertEqual(prim["data"]["tool"], "build_primitive")
+                self.assertEqual(
+                    prim["data"]["args"],
+                    {"kind": "box", "size": [2.0, 1.5, 1.0], "output_prefix": "body", "prepare_only": True},
+                )
+
+                sel = client.select_geometry("top", (0.0, 0.0, 1.0), min_dot=0.95)
+                self.assertEqual(sel["data"]["tool"], "select_geometry")
+                self.assertEqual(
+                    sel["data"]["args"],
+                    {"name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.95},
+                )
+
+                bop = client.boolean_op(
+                    "difference",
+                    tools=[{"kind": "cylinder", "radius": 0.25, "height": 2.0}],
+                    output_prefix="hole",
+                )
+                self.assertEqual(bop["data"]["tool"], "boolean_op")
+                self.assertEqual(bop["data"]["args"]["operation"], "difference")
+                self.assertEqual(len(bop["data"]["args"]["tools"]), 1)
+
+                bev = client.bevel_edges(0.05, target="all", segments=2)
+                self.assertEqual(bev["data"]["tool"], "bevel_edges")
+                self.assertEqual(
+                    bev["data"]["args"],
+                    {"width": 0.05, "target": "all", "segments": 2},
+                )
+
+                prev = client.render_preview(
+                    view="three_quarter",
+                    size=512,
+                    shading="material",
+                    focus_role="$head",
+                    camera_eye=(1.0, 2.0, 3.0),
+                    camera_target=(0.0, 0.0, 1.2),
+                    show_bones=True,
+                    show_colliders=True,
+                    show_sockets=True,
+                )
+                self.assertEqual(len(prev["images"]), 1)
+                self.assertEqual(prev["data"]["focus_role"], "$head")
+                self.assertEqual(prev["data"]["camera_eye"], [1.0, 2.0, 3.0])
+                self.assertEqual(prev["data"]["camera_target"], [0.0, 0.0, 1.2])
+                self.assertTrue(prev["data"]["show_bones"])
+                self.assertTrue(prev["data"]["show_colliders"])
+                self.assertTrue(prev["data"]["show_sockets"])
+
+                prep = client.prepare_edit(
+                    [{"command": "operation", "operation": {"kind": "primitive"}}],
+                    expected_revision=1,
+                )
+                self.assertEqual(prep["data"]["tool"], "prepare_edit")
+                self.assertEqual(prep["data"]["args"]["expected_revision"], 1)
+
+                com = client.commit_edit("tok-42", detail="compact")
+                self.assertEqual(com["data"], {"tool": "commit_edit", "args": {"token": "tok-42", "detail": "compact"}})
+
+                disc = client.discard_edit("tok-42")
+                self.assertEqual(disc["data"], {"tool": "discard_edit", "args": {"token": "tok-42"}})
+
+                exp = client.export_mesh("export_moldpack", root / "out.moldpack", asset_name="hero")
+                self.assertEqual(exp["data"]["tool"], "export_mesh")
+                self.assertEqual(exp["data"]["args"]["action"], "export_moldpack")
+                self.assertEqual(exp["data"]["args"]["asset_name"], "hero")
+
+                insp = client.inspect_scene("status", detail="compact")
+                self.assertEqual(insp["data"], {"tool": "inspect_scene", "args": {"view": "status", "detail": "compact"}})
+
+                und = client.undo_redo("undo", expected_revision=2)
+                self.assertEqual(und["data"], {"tool": "undo_redo", "args": {"action": "undo", "expected_revision": 2}})
 
 
 if __name__ == "__main__":

@@ -41,186 +41,242 @@ pub(super) fn definitions() -> Vec<Value> {
         "additionalProperties": false
     });
 
+    let prim_schema = json!({
+        "type": "object",
+        "description": "Primitive specification; required when source='primitive'.",
+        "properties": {
+            "kind": { "type": "string", "enum": ["box", "cylinder", "sphere", "cone"] },
+            "size": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "[x, y, z] dimensions for box." },
+            "radius": { "type": "number", "exclusiveMinimum": 0.0, "description": "Radius for cylinder, sphere, or cone." },
+            "height": { "type": "number", "exclusiveMinimum": 0.0, "description": "Height for cylinder or cone." },
+            "segments": { "type": "integer", "minimum": 3, "maximum": 64 },
+            "rings": { "type": "integer", "minimum": 2, "maximum": 63, "description": "Latitude rings for sphere." }
+        },
+        "required": ["kind"],
+        "additionalProperties": false
+    });
+
+    let mut props = Map::new();
+    let part_a = json!({
+        "action": {
+            "type": "string",
+            "enum": ["assemble", "upsert_node", "remove_node", "apply_mate", "list_nodes"],
+            "default": "assemble",
+            "description": "Operation mode: 'assemble' (default batch assembly + clearance + export), or transactional multi-object SceneGraph editing ('upsert_node', 'remove_node', 'apply_mate', 'list_nodes') persisted across Undo/Redo and GEOMBIN1 checkpoints."
+        },
+        "node_name": {
+            "type": "string",
+            "description": "Scene node name for transactional SceneGraph actions ('upsert_node', 'remove_node', 'apply_mate')."
+        },
+        "parent": {
+            "type": "string",
+            "description": "Optional parent node name for action='upsert_node'."
+        },
+        "source": {
+            "type": "string",
+            "enum": ["current", "checkpoint", "primitive"],
+            "default": "current",
+            "description": "Geometry source for action='upsert_node' (default 'current')."
+        },
+        "checkpoint_path": {
+            "type": "string",
+            "description": "GEOMBIN1 checkpoint path for action='upsert_node' with source='checkpoint'."
+        },
+        "primitive": prim_schema.clone(),
+        "translation": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "default": [0.0, 0.0, 0.0],
+            "description": "Local translation [x, y, z] for action='upsert_node'."
+        },
+        "rotation_deg": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "default": [0.0, 0.0, 0.0],
+            "description": "Local XYZ Euler rotation [rx, ry, rz] in degrees for action='upsert_node'."
+        },
+        "mate": {
+            "type": "object",
+            "description": "Geometric MateConstraint for action='apply_mate' (or optional on 'upsert_node'): { kind: 'face_to_face'|'coaxial'|'snap_to_surface', target_node, ... }."
+        },
+        "parts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": MAX_ASSEMBLY_PARTS,
+            "description": "1..=32 uniquely named reusable part definitions (required for action='assemble').",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Unique part name (1..=128 non-control characters)."
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": ["current", "checkpoint", "primitive"],
+                        "description": "Where to load the part geometry from."
+                    },
+                    "checkpoint_path": {
+                        "type": "string",
+                        "description": "Path to a GEOMBIN1 binary checkpoint (.gbin); required when source='checkpoint'."
+                    },
+                    "primitive": prim_schema,
+                    "material_preset": {
+                        "type": "string",
+                        "enum": [
+                            "painted_metal",
+                            "brushed_metal",
+                            "weathered_stone",
+                            "wood_grain",
+                            "concrete",
+                            "scifi_panel"
+                        ],
+                        "description": "Optional procedural PBR material preset for this part when baking a single-draw-call texture atlas."
+                    },
+                    "top_coat": {
+                        "type": "string",
+                        "enum": ["snow", "moss", "dust", "rust_streaks"],
+                        "description": "Optional directional weathering top-coat layer for this part when baking a single-draw-call texture atlas."
+                    },
+                    "top_coat_amount": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 0.5,
+                        "description": "Optional top-coat blend intensity in 0..=1 for this part (default 0.5)."
+                    }
+                },
+                "required": ["name", "source"],
+                "additionalProperties": false
+            }
+        }
+    });
+    let part_b = json!({
+        "instances": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": MAX_ASSEMBLY_INSTANCES,
+            "description": "1..=64 uniquely named placed part instances (required for action='assemble').",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Unique instance name (1..=128 non-control characters)."
+                    },
+                    "part": {
+                        "type": "string",
+                        "description": "Name of a part defined in 'parts'."
+                    },
+                    "translation": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "default": [0.0, 0.0, 0.0],
+                        "description": "World-space translation [x, y, z] (or additional offset when combined with mate_above/mate_below)."
+                    },
+                    "rotation_deg": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "default": [0.0, 0.0, 0.0],
+                        "description": "XYZ Euler rotation in degrees [rx, ry, rz]."
+                    },
+                    "mate_above": mate_schema.clone(),
+                    "mate_below": mate_schema
+                },
+                "required": ["name", "part"],
+                "additionalProperties": false
+            }
+        },
+        "minimum_clearance": {
+            "type": "number",
+            "minimum": 0.0,
+            "default": 0.0,
+            "description": "Non-negative minimum required separation distance for clearance checks."
+        },
+        "clearance_pairs": {
+            "type": "array",
+            "maxItems": assembly_clearance::MAX_PAIRS,
+            "description": "Optional explicit [instance_a, instance_b] pairs to check. When omitted with >= 2 instances, checks all unique instance pairs up to MAX_PAIRS.",
+            "items": {
+                "type": "array",
+                "items": { "type": "string" },
+                "minItems": 2,
+                "maxItems": 2
+            }
+        },
+        "export_glb_path": {
+            "type": "string",
+            "description": "Optional file path to export a verified multi-node GLB assembly."
+        },
+        "export_atlas_glb_path": {
+            "type": "string",
+            "description": "Optional file path to bake and export a single-draw-call merged GLB with one shared 4-PNG PBR texture atlas."
+        },
+        "atlas_resolution": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1024,
+            "default": 256,
+            "description": "Square texture atlas resolution in pixels for export_atlas_glb_path (64..=1024, default 256)."
+        },
+        "atlas_material_name": {
+            "type": "string",
+            "default": "assembly_atlas",
+            "description": "Single merged glTF material name for export_atlas_glb_path (default 'assembly_atlas')."
+        },
+        "atlas_default_preset": {
+            "type": "string",
+            "enum": [
+                "painted_metal",
+                "brushed_metal",
+                "weathered_stone",
+                "wood_grain",
+                "concrete",
+                "scifi_panel"
+            ],
+            "default": "painted_metal",
+            "description": "Default procedural PBR material preset for parts without an explicit material_preset (default 'painted_metal')."
+        },
+        "atlas_default_top_coat": {
+            "type": "string",
+            "enum": ["snow", "moss", "dust", "rust_streaks"],
+            "description": "Optional default directional weathering top-coat layer for parts without explicit per-part overrides."
+        },
+        "export_3mf_path": {
+            "type": "string",
+            "description": "Optional file path to export a multi-object 3MF assembly."
+        },
+        "export_moldpack_path": {
+            "type": "string",
+            "description": "Optional file path to export a verified indexed MOLDPAK1 binary assembly container."
+        },
+        "unit": {
+            "type": "string",
+            "enum": ["millimeter", "centimeter", "meter", "inch"],
+            "default": "millimeter",
+            "description": "Physical model unit for export_3mf_path."
+        }
+    });
+    for part in [part_a, part_b] {
+        if let Value::Object(m) = part {
+            props.extend(m);
+        }
+    }
+
     vec![tool_def(
         "assemble_parts",
-        "Assemble 1..=32 named parts (from the current active mesh, GEOMBIN1 .gbin checkpoints, or primitives) into 1..=64 placed instances with optional translation, XYZ Euler rotation, or mate_above/mate_below stacking; run exact pairwise assembly clearance verification; cache the evaluated assembly for render_preview(source='assembly'); and optionally export multi-node GLB, multi-object 3MF, indexed MOLDPAK1, and/or a single-draw-call texture-atlased GLB.",
+        "Assemble 1..=32 named parts into placed instances with clearance verification and GLB/3MF/MOLDPAK1/atlas export (action='assemble', default), OR manage the document's transactional multi-object SceneGraph ('upsert_node', 'remove_node', 'apply_mate' with face_to_face/coaxial/snap_to_surface constraints, 'list_nodes') with atomic Undo/Redo and GEOMBIN1 checkpoint persistence.",
         json!({
             "type": "object",
-            "properties": {
-                "parts": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": MAX_ASSEMBLY_PARTS,
-                    "description": "1..=32 uniquely named reusable part definitions.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "name": {
-                                "type": "string",
-                                "description": "Unique part name (1..=128 non-control characters)."
-                            },
-                            "source": {
-                                "type": "string",
-                                "enum": ["current", "checkpoint", "primitive"],
-                                "description": "Where to load the part geometry from."
-                            },
-                            "checkpoint_path": {
-                                "type": "string",
-                                "description": "Path to a GEOMBIN1 binary checkpoint (.gbin); required when source='checkpoint'."
-                            },
-                            "primitive": {
-                                "type": "object",
-                                "description": "Primitive specification; required when source='primitive'.",
-                                "properties": {
-                                    "kind": { "type": "string", "enum": ["box", "cylinder", "sphere", "cone"] },
-                                    "size": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "[x, y, z] dimensions for box." },
-                                    "radius": { "type": "number", "exclusiveMinimum": 0.0, "description": "Radius for cylinder, sphere, or cone." },
-                                    "height": { "type": "number", "exclusiveMinimum": 0.0, "description": "Height for cylinder or cone." },
-                                    "segments": { "type": "integer", "minimum": 3, "maximum": 64 },
-                                    "rings": { "type": "integer", "minimum": 2, "maximum": 63, "description": "Latitude rings for sphere." }
-                                },
-                                "required": ["kind"],
-                                "additionalProperties": false
-                            },
-                            "material_preset": {
-                                "type": "string",
-                                "enum": [
-                                    "painted_metal",
-                                    "brushed_metal",
-                                    "weathered_stone",
-                                    "wood_grain",
-                                    "concrete",
-                                    "scifi_panel"
-                                ],
-                                "description": "Optional procedural PBR material preset for this part when baking a single-draw-call texture atlas."
-                            },
-                            "top_coat": {
-                                "type": "string",
-                                "enum": ["snow", "moss", "dust", "rust_streaks"],
-                                "description": "Optional directional weathering top-coat layer for this part when baking a single-draw-call texture atlas."
-                            },
-                            "top_coat_amount": {
-                                "type": "number",
-                                "minimum": 0.0,
-                                "maximum": 1.0,
-                                "default": 0.5,
-                                "description": "Optional top-coat blend intensity in 0..=1 for this part (default 0.5)."
-                            }
-                        },
-                        "required": ["name", "source"],
-                        "additionalProperties": false
-                    }
-                },
-                "instances": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": MAX_ASSEMBLY_INSTANCES,
-                    "description": "1..=64 uniquely named placed part instances.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "name": {
-                                "type": "string",
-                                "description": "Unique instance name (1..=128 non-control characters)."
-                            },
-                            "part": {
-                                "type": "string",
-                                "description": "Name of a part defined in 'parts'."
-                            },
-                            "translation": {
-                                "type": "array",
-                                "items": { "type": "number" },
-                                "minItems": 3,
-                                "maxItems": 3,
-                                "default": [0.0, 0.0, 0.0],
-                                "description": "World-space translation [x, y, z] (or additional offset when combined with mate_above/mate_below)."
-                            },
-                            "rotation_deg": {
-                                "type": "array",
-                                "items": { "type": "number" },
-                                "minItems": 3,
-                                "maxItems": 3,
-                                "default": [0.0, 0.0, 0.0],
-                                "description": "XYZ Euler rotation in degrees [rx, ry, rz]."
-                            },
-                            "mate_above": mate_schema.clone(),
-                            "mate_below": mate_schema
-                        },
-                        "required": ["name", "part"],
-                        "additionalProperties": false
-                    }
-                },
-                "minimum_clearance": {
-                    "type": "number",
-                    "minimum": 0.0,
-                    "default": 0.0,
-                    "description": "Non-negative minimum required separation distance for clearance checks."
-                },
-                "clearance_pairs": {
-                    "type": "array",
-                    "maxItems": assembly_clearance::MAX_PAIRS,
-                    "description": "Optional explicit [instance_a, instance_b] pairs to check. When omitted with >= 2 instances, checks all unique instance pairs up to MAX_PAIRS.",
-                    "items": {
-                        "type": "array",
-                        "items": { "type": "string" },
-                        "minItems": 2,
-                        "maxItems": 2
-                    }
-                },
-                "export_glb_path": {
-                    "type": "string",
-                    "description": "Optional file path to export a verified multi-node GLB assembly."
-                },
-                "export_atlas_glb_path": {
-                    "type": "string",
-                    "description": "Optional file path to bake and export a single-draw-call merged GLB with one shared 4-PNG PBR texture atlas."
-                },
-                "atlas_resolution": {
-                    "type": "integer",
-                    "minimum": 64,
-                    "maximum": 1024,
-                    "default": 256,
-                    "description": "Square texture atlas resolution in pixels for export_atlas_glb_path (64..=1024, default 256)."
-                },
-                "atlas_material_name": {
-                    "type": "string",
-                    "default": "assembly_atlas",
-                    "description": "Single merged glTF material name for export_atlas_glb_path (default 'assembly_atlas')."
-                },
-                "atlas_default_preset": {
-                    "type": "string",
-                    "enum": [
-                        "painted_metal",
-                        "brushed_metal",
-                        "weathered_stone",
-                        "wood_grain",
-                        "concrete",
-                        "scifi_panel"
-                    ],
-                    "default": "painted_metal",
-                    "description": "Default procedural PBR material preset for parts without an explicit material_preset (default 'painted_metal')."
-                },
-                "atlas_default_top_coat": {
-                    "type": "string",
-                    "enum": ["snow", "moss", "dust", "rust_streaks"],
-                    "description": "Optional default directional weathering top-coat layer for parts without explicit per-part overrides."
-                },
-                "export_3mf_path": {
-                    "type": "string",
-                    "description": "Optional file path to export a multi-object 3MF assembly."
-                },
-                "export_moldpack_path": {
-                    "type": "string",
-                    "description": "Optional file path to export a verified indexed MOLDPAK1 binary assembly container."
-                },
-                "unit": {
-                    "type": "string",
-                    "enum": ["millimeter", "centimeter", "meter", "inch"],
-                    "default": "millimeter",
-                    "description": "Physical model unit for export_3mf_path."
-                }
-            },
-            "required": ["parts", "instances"],
+            "properties": Value::Object(props),
             "additionalProperties": false
         }),
         false,
@@ -432,6 +488,222 @@ fn parse_mate(
     }
 }
 
+fn call_scene_graph_action(
+    session: &mut Session,
+    action: &str,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "assemble_parts")?;
+
+    let frame_to_json = |f: &Frame| {
+        json!({
+            "translation": f.translation,
+            "rotation": f.rotation,
+        })
+    };
+
+    match action {
+        "list_nodes" => {
+            let sg = session.document.scene_graph();
+            let world = sg.resolve_world_transforms()?;
+            let mut nodes_json = Vec::with_capacity(sg.nodes.len());
+            let mut world_json = Map::new();
+            for (name, node) in &sg.nodes {
+                let wf = world.get(name).cloned().unwrap_or_default();
+                world_json.insert(name.clone(), frame_to_json(&wf));
+                nodes_json.push(json!({
+                    "name": node.name,
+                    "parent": node.parent,
+                    "vertices": node.mesh.vertices.len(),
+                    "faces": node.mesh.faces.len(),
+                    "local_transform": frame_to_json(&node.local_transform),
+                    "world_transform": frame_to_json(&wf),
+                    "mate": node.mate,
+                }));
+            }
+            Ok(ToolSuccess::Json(json!({
+                "status": "ok",
+                "action": "list_nodes",
+                "revision": session.document.revision(),
+                "node_count": sg.nodes.len(),
+                "nodes": nodes_json,
+                "world_transforms": Value::Object(world_json),
+            })))
+        }
+        "upsert_node" => {
+            let node_name = require_str(args, "node_name")?.trim().to_owned();
+            validate_assembly_name(&node_name, "node_name")?;
+            let parent = optional_str(args, "parent")?
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned);
+            let source = optional_str(args, "source")?.unwrap_or("current");
+            let (mesh, game_assets) = match source {
+                "current" => {
+                    let active = session.document.mesh();
+                    if active.faces.is_empty() || active.vertices.is_empty() {
+                        return Err(
+                            "assemble_parts(action='upsert_node', source='current') requires a non-empty active mesh"
+                                .into(),
+                        );
+                    }
+                    (active.clone(), session.document.game_assets().clone())
+                }
+                "checkpoint" => {
+                    let raw_path = require_str(args, "checkpoint_path")?.trim();
+                    if raw_path.is_empty() {
+                        return Err(
+                            "assemble_parts(action='upsert_node', source='checkpoint') requires a non-empty 'checkpoint_path'"
+                                .into(),
+                        );
+                    }
+                    let bytes = std::fs::read(raw_path).map_err(|e| {
+                        format!("assemble_parts failed to read checkpoint {raw_path:?}: {e}")
+                    })?;
+                    let doc = mesh_document::Document::from_binary(&bytes).map_err(|e| {
+                        format!("assemble_parts failed to decode GEOMBIN1 checkpoint {raw_path:?}: {e}")
+                    })?;
+                    (doc.mesh().clone(), doc.game_assets().clone())
+                }
+                "primitive" => {
+                    let prim = args
+                        .get("primitive")
+                        .and_then(Value::as_object)
+                        .ok_or("assemble_parts(action='upsert_node', source='primitive') requires 'primitive'")?;
+                    (
+                        build_assembly_primitive(prim)?,
+                        mesh_document::GameAssetState::default(),
+                    )
+                }
+                other => {
+                    return Err(format!(
+                        "invalid assemble_parts upsert_node source {other:?}; expected \"current\", \"checkpoint\", or \"primitive\""
+                    )
+                    .into());
+                }
+            };
+
+            let translation_f64 = optional_vec3_f64(args, "translation")?.unwrap_or([0.0; 3]);
+            let rot_deg = optional_vec3_f64(args, "rotation_deg")?.unwrap_or([0.0; 3]);
+            let local_transform = Frame {
+                translation: to_f32_vec3(translation_f64, "scene node translation")?,
+                rotation: to_f32_mat3(euler_xyz_matrix_f64(rot_deg))?,
+            };
+
+            let mate_opt: Option<mesh_document::MateConstraint> =
+                if let Some(mval) = args.get("mate").filter(|v| !v.is_null()) {
+                    let m: mesh_document::MateConstraint = serde_json::from_value(mval.clone())
+                        .map_err(|e| format!("assemble_parts invalid 'mate': {e}"))?;
+                    Some(m)
+                } else {
+                    None
+                };
+
+            let node = mesh_document::SceneNode {
+                name: node_name.clone(),
+                parent,
+                mesh,
+                local_transform,
+                game_assets,
+                mate: None,
+            };
+            let req_id = session.next_mcp_request_id("scene_upsert_node");
+            let receipt =
+                session
+                    .document
+                    .upsert_scene_node(req_id, node, &mut session.backend)?;
+
+            let final_rev = if let Some(mate) = mate_opt {
+                let mate_req_id = session.next_mcp_request_id("scene_apply_mate");
+                session
+                    .document
+                    .apply_mate_constraint(mate_req_id, &node_name, mate, &mut session.backend)?
+                    .revision
+            } else {
+                receipt.revision
+            };
+
+            let world = session.document.resolve_world_transforms()?;
+            let mut world_json = Map::new();
+            for (k, f) in &world {
+                world_json.insert(k.clone(), frame_to_json(f));
+            }
+            let node_count = session.document.scene_graph().nodes.len();
+            let node_world = world.get(&node_name).cloned().unwrap_or_default();
+
+            Ok(ToolSuccess::Json(json!({
+                "status": "ok",
+                "action": "upsert_node",
+                "node_name": node_name,
+                "revision": final_rev,
+                "node_count": node_count,
+                "world_transform": frame_to_json(&node_world),
+                "world_transforms": Value::Object(world_json),
+            })))
+        }
+        "remove_node" => {
+            let node_name = require_str(args, "node_name")?.trim().to_owned();
+            validate_assembly_name(&node_name, "node_name")?;
+            let req_id = session.next_mcp_request_id("scene_remove_node");
+            let receipt =
+                session
+                    .document
+                    .remove_scene_node(req_id, &node_name, &mut session.backend)?;
+            Ok(ToolSuccess::Json(json!({
+                "status": "ok",
+                "action": "remove_node",
+                "node_name": node_name,
+                "revision": receipt.revision,
+                "node_count": session.document.scene_graph().nodes.len(),
+            })))
+        }
+        "apply_mate" => {
+            let node_name = require_str(args, "node_name")?.trim().to_owned();
+            validate_assembly_name(&node_name, "node_name")?;
+            let mval = args
+                .get("mate")
+                .filter(|v| !v.is_null())
+                .ok_or("assemble_parts(action='apply_mate') requires 'mate'")?;
+            let mate: mesh_document::MateConstraint = serde_json::from_value(mval.clone())
+                .map_err(|e| format!("assemble_parts(action='apply_mate') invalid 'mate': {e}"))?;
+            let req_id = session.next_mcp_request_id("scene_apply_mate");
+            let receipt = session.document.apply_mate_constraint(
+                req_id,
+                &node_name,
+                mate,
+                &mut session.backend,
+            )?;
+            let world = session.document.resolve_world_transforms()?;
+            let mut world_json = Map::new();
+            for (k, f) in &world {
+                world_json.insert(k.clone(), frame_to_json(f));
+            }
+            let local_f = session
+                .document
+                .scene_graph()
+                .nodes
+                .get(&node_name)
+                .map(|n| n.local_transform.clone())
+                .unwrap_or_default();
+            let world_f = world.get(&node_name).cloned().unwrap_or_default();
+
+            Ok(ToolSuccess::Json(json!({
+                "status": "ok",
+                "action": "apply_mate",
+                "node_name": node_name,
+                "revision": receipt.revision,
+                "local_transform": frame_to_json(&local_f),
+                "world_transform": frame_to_json(&world_f),
+                "world_transforms": Value::Object(world_json),
+            })))
+        }
+        other => Err(format!(
+            "invalid assemble_parts action {other:?}; expected \"assemble\", \"upsert_node\", \"remove_node\", \"apply_mate\", or \"list_nodes\""
+        )
+        .into()),
+    }
+}
+
 pub(super) fn call_assembly_tool(
     session: &mut Session,
     name: &str,
@@ -439,6 +711,11 @@ pub(super) fn call_assembly_tool(
 ) -> Result<ToolSuccess> {
     if name != "assemble_parts" {
         return Err(format!("unknown assembly tool {name:?}").into());
+    }
+
+    let action = optional_str(args, "action")?.unwrap_or("assemble");
+    if action != "assemble" {
+        return call_scene_graph_action(session, action, args);
     }
 
     let parts_arr = args
@@ -556,7 +833,12 @@ pub(super) fn call_assembly_tool(
                     )
                     .into());
                 }
-                (loaded.clone(), BTreeMap::new(), BTreeMap::new())
+                let assets = doc.game_assets();
+                (
+                    loaded.clone(),
+                    assets.materials.clone(),
+                    assets.embedded_textures.clone(),
+                )
             }
             "primitive" => {
                 let prim_obj = obj
@@ -800,7 +1082,8 @@ pub(super) fn call_assembly_tool(
             materials: session.materials.clone(),
             pivot: [0.0; 3],
         };
-        let glb_bytes = assembly_export::glb(&output, &glb_opts)?;
+        let glb_bytes =
+            assembly_export::glb_with_part_materials(&output, &glb_opts, &part_materials)?;
         let check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
             .map_err(|err| format!("assembly GLB verification failed: {err}"))?;
         if check.get("ok").and_then(Value::as_bool) != Some(true) {

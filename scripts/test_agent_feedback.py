@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
 from mesh import model, probe_parameters, review_preview
-from mesh_kernel import Client
+from mold._legacy.mesh_kernel import Client
 
 BINARY = Path(os.environ.get("MESH_CLI", ROOT / "target/release/mesh-cli"))
 

@@ -33,7 +33,7 @@ Parent review checked this argument, ownership, unsupported-case fallback, CPU/G
 
 Release build, Rust 1.98.1, wgpu 30.0.1; patch size 64 and seed 17. Each normal iteration shuffles the four pairs of CPU/shared-indexed GPU and optimized-full/changed-region validation. All reports retain ten measured trials and two warmups per pair. The source cache and independent exact oracle are outside repeated execution; construction, scoring, winner materialization, readback where applicable and validation remain inside it.
 
-The [normal matrix](../benchmarks/changed-region-m5-pro-normal.json) contains 384 accepted attempts, zero failures and zero region fallbacks. Selected nearest-rank p50 totals in milliseconds:
+The normal matrix (`benchmarks/changed-region-m5-pro-normal.json`, archived) contains 384 accepted attempts, zero failures and zero region fallbacks. Selected nearest-rank p50 totals in milliseconds:
 
 | Faces / candidates | CPU full | CPU region | GPU full | GPU region |
 |---|---:|---:|---:|---:|
@@ -43,7 +43,7 @@ The [normal matrix](../benchmarks/changed-region-m5-pro-normal.json) contains 38
 | 131,072 / 1 | 12.261 | 0.761 | 15.401 | 3.770 |
 | 131,072 / 128 | 12.502 | 0.773 | 15.782 | 3.936 |
 
-Small-mesh GPU total is dominated by other costs and does not improve consistently. The large-case improvement survives the [independent repeat](../benchmarks/changed-region-m5-pro-repeat.json), which contains 96 accepted attempts and zero failures/fallbacks:
+Small-mesh GPU total is dominated by other costs and does not improve consistently. The large-case improvement survives the independent repeat (`benchmarks/changed-region-m5-pro-repeat.json`, archived), which contains 96 accepted attempts and zero failures/fallbacks:
 
 | Faces / candidates | Backend | Full p50 / p95 | Region p50 / p95 | Full / region p50 |
 |---|---|---:|---:|---:|
@@ -58,7 +58,7 @@ The GPU total still takes about **4.73× the CPU total** at B128. Removing share
 
 ### Separated publication costs
 
-The [fenced diagnostic](../benchmarks/changed-region-m5-pro-separated.json) has 24 accepted attempts, zero failures and zero fallbacks, at 131,072 faces / 128 candidates with changed-region validation. Phase p50s in milliseconds:
+The fenced diagnostic (`benchmarks/changed-region-m5-pro-separated.json`, archived) has 24 accepted attempts, zero failures and zero fallbacks, at 131,072 faces / 128 candidates with changed-region validation. Phase p50s in milliseconds:
 
 | GPU phase | Milliseconds |
 |---|---:|

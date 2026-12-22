@@ -10,9 +10,9 @@ from unittest.mock import patch, Mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
 sys.path.insert(0, str(ROOT / 'scripts/oracles'))
-from mesh_assembly_author import build_assembly, revise_assembly, _names, _edit, _check_spec, _check_export, repeated_dimensions, assembly_box_policy
-from mesh_delivery import _hash
-from mesh_layout import Layout
+from mold._legacy.mesh_assembly_author import build_assembly, revise_assembly, _names, _edit, _check_spec, _check_export, repeated_dimensions, assembly_box_policy
+from mold._legacy.mesh_delivery import _hash
+from mold._legacy.mesh_layout import Layout
 from python_export_checks.mesh_assembly_author import _check_export as oracle_check_export
 
 
@@ -65,7 +65,7 @@ class NamesTests(unittest.TestCase):
                        counts={'drawn_triangles': 36})
         distances = repeated_dimensions(['a', 'b', 'c'], axis='x', width=1, spacing=.1)
         spec = _check_spec(dict(tolerance=1e-6, distances=distances))
-        with patch('mesh_glb_check.check_glb', return_value=decoded), patch('mesh_assembly_author._hash', return_value='test'):
+        with patch('mold._legacy.mesh_glb_check.check_glb', return_value=decoded), patch('mold._legacy.mesh_assembly_author._hash', return_value='test'):
             self.assertEqual(len(_check_export(Path('unused'), spec, {'instances': instances})['distances']), 5)
             large_limit = dict(spec, max_triangles=2**80 + 1)
             self.assertEqual(_check_export(Path('unused'), large_limit, {'instances': instances})
@@ -111,7 +111,7 @@ class NamesTests(unittest.TestCase):
         decoded = dict(ok=True, coordinate_system='native_z_up_metres', counts={'drawn_triangles':48},
                        instances=[dict(name=n, bounds=copy.deepcopy(b), counts={'closed_outward':True,'signed_volume':1})
                                   for n,b in result['bounds'].items()])
-        with patch('mesh_glb_check.check_glb', return_value=decoded), patch('mesh_assembly_author._hash', return_value='test'):
+        with patch('mold._legacy.mesh_glb_check.check_glb', return_value=decoded), patch('mold._legacy.mesh_assembly_author._hash', return_value='test'):
             _check_export(Path('unused'), result, {'instances':decoded['instances']})
             decoded['instances'][2]['bounds']['max'][0] += .01
             with self.assertRaisesRegex(ValueError, 'bounds differ|distance assertion'):
@@ -119,7 +119,7 @@ class NamesTests(unittest.TestCase):
 
     def test_ambiguous_drawn_names_reject(self):
         decoded = dict(ok=True, coordinate_system='native_z_up_metres', instances=[{'name': 'a'}, {'name': 'a'}])
-        with patch('mesh_glb_check.check_glb', return_value=decoded):
+        with patch('mold._legacy.mesh_glb_check.check_glb', return_value=decoded):
             with self.assertRaisesRegex(ValueError, 'ambiguous'):
                 _check_export(Path('unused'), {'tolerance': 0}, {'instances': []})
 
@@ -212,7 +212,7 @@ class NativeTests(unittest.TestCase):
             root = Path(scratch)
             (root / 'notes.txt').write_text('preserve')
             replace = Path.replace
-            with patch('mesh_delivery.Path.replace', autospec=True, side_effect=replace) as promotion:
+            with patch('mold._legacy.mesh_delivery.Path.replace', autospec=True, side_effect=replace) as promotion:
                 first = build_assembly(layout, out=root, translation_tolerance=1e-6,
                                        native_name='parts.mesh', glb_name='parts.glb', evidence_name='proof.json', export_checks={'tolerance': 1e-6, 'closed_outward': True, 'max_triangles': 24,
                                        'distances': [
@@ -227,9 +227,9 @@ class NativeTests(unittest.TestCase):
             self.assertEqual(first['native_sha256'], _hash(root / 'parts.mesh'))
             self.assertEqual(first['export_sha256'], _hash(root / 'parts.glb'))
             self.assertEqual({p['name'] for p in first['measurements']['instances']}, {'base', 'cap'})
-            from mesh_delivery import deliver
-            from mesh_kernel import Client
-            from mesh_layout import Assembly
+            from mold._legacy.mesh_delivery import deliver
+            from mold._legacy.mesh_kernel import Client
+            from mold._legacy.mesh_layout import Assembly
             with Client(options['binary'], reference=True) as client:
                 Assembly.open(client, root / 'parts.mesh')
                 legacy = deliver(client, root / 'legacy', kind='asset')
@@ -289,14 +289,14 @@ class NativeTests(unittest.TestCase):
             self.assertFalse((root / 'another.mesh').exists())
             self.assertFalse((root / 'another.glb').exists())
             self.assertEqual((root / 'notes.txt').read_text(), 'preserve')
-            from mesh_delivery import DeliveryError
+            from mold._legacy.mesh_delivery import DeliveryError
             def changed_reexport(path):
                 return '0' * 64 if Path(path).name == 'reopened.glb' else _hash(path)
-            with patch('mesh_delivery._hash', side_effect=changed_reexport):
+            with patch('mold._legacy.mesh_delivery._hash', side_effect=changed_reexport):
                 with self.assertRaisesRegex(DeliveryError, 'identical export bytes'):
                     revise_assembly(root / 'parts.mesh', {}, out=root / 'failed', **options)
             self.assertFalse((root / 'failed').exists())
-            with patch('mesh_assembly_author.deliver', side_effect=ValueError('comparison failed')):
+            with patch('mold._legacy.mesh_assembly_author.deliver', side_effect=ValueError('comparison failed')):
                 with self.assertRaisesRegex(ValueError, 'comparison failed'):
                     revise_assembly(root / 'parts.mesh', {}, out=root / 'failed', **options)
             self.assertFalse((root / 'failed').exists())

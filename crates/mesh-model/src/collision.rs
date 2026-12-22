@@ -528,6 +528,33 @@ pub enum AutoCollisionMode {
     Obb,
     Capsule,
     CompoundConvex,
+    Vhacd,
+}
+
+/// Configuration for clipped-mesh volumetric convex decomposition ([`decompose_convex_vhacd`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct VhacdOptions {
+    /// Maximum number of output convex hulls (`1..=64`, default `16`).
+    pub max_hulls: usize,
+    /// Target normalized volumetric concavity threshold `(hull_vol - part_vol) / hull_vol`
+    /// in `0.0..=1.0` (default `0.03`).
+    pub max_concavity: f64,
+    /// Maximum vertices per individual convex hull (`4..=256`, default `32`).
+    pub max_vertices_per_hull: usize,
+    /// Number of uniform split quantiles sampled per candidate axis (`1..=32`, default `8`).
+    pub resolution_splits: usize,
+}
+
+impl Default for VhacdOptions {
+    fn default() -> Self {
+        Self {
+            max_hulls: 16,
+            max_concavity: 0.03,
+            max_vertices_per_hull: 32,
+            resolution_splits: 8,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -697,18 +724,6 @@ fn mesh_signed_volume(m: &PolyMesh) -> Result<f64, ModelError> {
         }
     }
     Ok(vol)
-}
-
-fn mesh_is_closed_manifold(m: &PolyMesh) -> Result<bool, ModelError> {
-    let mut edges = BTreeMap::<[VertexId; 2], usize>::new();
-    for f in m.faces.values() {
-        for (i, j) in f.boundary_corner_pairs()? {
-            *edges
-                .entry(key([f.vertices[i], f.vertices[j]]))
-                .or_insert(0) += 1;
-        }
-    }
-    Ok(!edges.is_empty() && edges.values().all(|&c| c == 2))
 }
 
 type PartPlanes = (Vec<([f64; 3], [f64; 3])>, f64);
@@ -1310,68 +1325,613 @@ fn fit_convex_hull_mesh(
     fit_obb_mesh(points, min_thickness)
 }
 
-struct TriCluster {
-    tris: Vec<usize>,
-    hull: PolyMesh,
-    volume: f64,
+fn tri_soup_signed_volume(tris: &[[[f64; 3]; 3]]) -> f64 {
+    let mut sum = 0.0_f64;
+    for [a, b, c] in tris {
+        sum += dot(*a, cross(*b, *c));
+    }
+    sum / 6.0
 }
 
-fn fit_compound_convex(
-    mesh: &PolyMesh,
-    max_parts: usize,
-    max_hull_vertices: usize,
-    min_thickness: f32,
-) -> Result<Vec<PolyMesh>, ModelError> {
-    let limit_parts = max_parts.clamp(1, 32);
+fn tri_soup_points(tris: &[[[f64; 3]; 3]]) -> Vec<[f64; 3]> {
+    let mut uniq = BTreeMap::<[i64; 3], [f64; 3]>::new();
+    for tri in tris {
+        for &p in tri {
+            let key = [
+                (p[0] * 1e6).round() as i64,
+                (p[1] * 1e6).round() as i64,
+                (p[2] * 1e6).round() as i64,
+            ];
+            uniq.entry(key).or_insert(p);
+        }
+    }
+    uniq.into_values().collect()
+}
 
-    struct MeshTri {
-        vids: [VertexId; 3],
-        pts: [[f64; 3]; 3],
-        centroid: [f64; 3],
+fn tri_soup_bounds(tris: &[[[f64; 3]; 3]]) -> ([f64; 3], [f64; 3]) {
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    for tri in tris {
+        for p in tri {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+    }
+    (lo, hi)
+}
+
+fn orthonormal_basis_from_normal(n: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let helper = if n[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let u = vunit(cross(helper, n)).unwrap_or([1.0, 0.0, 0.0]);
+    let v = vunit(cross(n, u)).unwrap_or([0.0, 1.0, 0.0]);
+    (u, v)
+}
+
+fn polygon_2d_area(pts: &[[f64; 2]]) -> f64 {
+    let n = pts.len();
+    if n < 3 {
+        return 0.0;
+    }
+    let mut a = 0.0_f64;
+    for i in 0..n {
+        let p = pts[i];
+        let q = pts[(i + 1) % n];
+        a += p[0] * q[1] - q[0] * p[1];
+    }
+    0.5 * a
+}
+
+fn point_in_tri_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> bool {
+    let cross2 = |o: [f64; 2], u: [f64; 2], v: [f64; 2]| {
+        (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0])
+    };
+    let d1 = cross2(a, b, p);
+    let d2 = cross2(b, c, p);
+    let d3 = cross2(c, a, p);
+    d1 >= -1e-12 && d2 >= -1e-12 && d3 >= -1e-12
+}
+
+fn point_in_poly_2d(p: [f64; 2], poly: &[[f64; 2]]) -> bool {
+    let mut inside = false;
+    let n = poly.len();
+    let mut j = n.saturating_sub(1);
+    for i in 0..n {
+        let pi = poly[i];
+        let pj = poly[j];
+        if ((pi[1] > p[1]) != (pj[1] > p[1]))
+            && (p[0] < (pj[0] - pi[0]) * (p[1] - pi[1]) / (pj[1] - pi[1] + 1e-30) + pi[0])
+        {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+fn ear_clip_2d(poly: &[([f64; 2], [f64; 3])]) -> Vec<[[f64; 3]; 3]> {
+    if poly.len() < 3 {
+        return Vec::new();
+    }
+    let mut idx: Vec<usize> = (0..poly.len()).collect();
+    let mut out = Vec::with_capacity(poly.len().saturating_sub(2));
+    let mut guard = 0usize;
+    let max_guard = poly.len() * poly.len() + 8;
+    while idx.len() > 3 && guard < max_guard {
+        guard += 1;
+        let m = idx.len();
+        let mut clipped = false;
+        for i in 0..m {
+            let ip = idx[(i + m - 1) % m];
+            let ic = idx[i];
+            let inx = idx[(i + 1) % m];
+            let a = poly[ip].0;
+            let b = poly[ic].0;
+            let c = poly[inx].0;
+            let area2 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            if area2 <= 1e-14 {
+                continue;
+            }
+            let any_inside = idx.iter().any(|&k| {
+                if k == ip || k == ic || k == inx {
+                    return false;
+                }
+                let q = poly[k].0;
+                if (q[0] - a[0]).hypot(q[1] - a[1]) <= 1e-10
+                    || (q[0] - b[0]).hypot(q[1] - b[1]) <= 1e-10
+                    || (q[0] - c[0]).hypot(q[1] - c[1]) <= 1e-10
+                {
+                    return false;
+                }
+                point_in_tri_2d(q, a, b, c)
+            });
+            if !any_inside {
+                out.push([poly[ip].1, poly[ic].1, poly[inx].1]);
+                idx.remove(i);
+                clipped = true;
+                break;
+            }
+        }
+        if !clipped {
+            // Degenerate/collinear vertex: remove smallest-angle corner to make progress.
+            if let Some((best_i, _)) = (0..m)
+                .map(|i| {
+                    let a = poly[idx[(i + m - 1) % m]].0;
+                    let b = poly[idx[i]].0;
+                    let c = poly[idx[(i + 1) % m]].0;
+                    let area2 =
+                        ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs();
+                    (i, area2)
+                })
+                .min_by(|x, y| x.1.total_cmp(&y.1))
+            {
+                let ip = idx[(best_i + m - 1) % m];
+                let ic = idx[best_i];
+                let inx = idx[(best_i + 1) % m];
+                let a = poly[ip].0;
+                let b = poly[ic].0;
+                let c = poly[inx].0;
+                if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 1e-14 {
+                    out.push([poly[ip].1, poly[ic].1, poly[inx].1]);
+                }
+                idx.remove(best_i);
+            } else {
+                break;
+            }
+        }
+    }
+    if idx.len() == 3 {
+        out.push([poly[idx[0]].1, poly[idx[1]].1, poly[idx[2]].1]);
+    }
+    out
+}
+
+/// Triangulate oriented planar cap segments lying on plane `dot(n, x) = d` (outward normal `+n`
+/// for the negative/left half-space). Handles multiple disjoint outer loops and nested holes.
+fn triangulate_planar_cap(
+    segments: &[([f64; 3], [f64; 3])],
+    normal: [f64; 3],
+    scale: f64,
+) -> Vec<[[f64; 3]; 3]> {
+    if segments.len() < 3 {
+        return Vec::new();
+    }
+    let (u_axis, v_axis) = orthonormal_basis_from_normal(normal);
+    let snap = (scale * 1e-7).max(1e-9);
+    let inv_snap = 1.0 / snap;
+    let qkey = |p: [f64; 3]| -> [i64; 3] {
+        [
+            (p[0] * inv_snap).round() as i64,
+            (p[1] * inv_snap).round() as i64,
+            (p[2] * inv_snap).round() as i64,
+        ]
+    };
+
+    let mut vert_map = BTreeMap::<[i64; 3], usize>::new();
+    let mut verts_3d = Vec::<[f64; 3]>::new();
+    let mut verts_2d = Vec::<[f64; 2]>::new();
+    let mut next_map = BTreeMap::<usize, Vec<usize>>::new();
+
+    let mut intern = |p: [f64; 3]| -> usize {
+        let k = qkey(p);
+        if let Some(&id) = vert_map.get(&k) {
+            id
+        } else {
+            let id = verts_3d.len();
+            vert_map.insert(k, id);
+            verts_3d.push(p);
+            verts_2d.push([dot(p, u_axis), dot(p, v_axis)]);
+            id
+        }
+    };
+
+    for &(a, b) in segments {
+        let ia = intern(a);
+        let ib = intern(b);
+        if ia != ib {
+            next_map.entry(ia).or_default().push(ib);
+        }
     }
 
-    let mut tris = Vec::<MeshTri>::new();
+    // Chain directed segments into closed loops deterministically.
+    let mut loops: Vec<Vec<usize>> = Vec::new();
+    let start_keys: Vec<usize> = next_map.keys().copied().collect();
+    for start in start_keys {
+        loop {
+            let next_opt = next_map.get_mut(&start).and_then(Vec::pop);
+            let Some(mut cur) = next_opt else {
+                break;
+            };
+            let mut ring = vec![start];
+            let mut steps = 0usize;
+            while cur != start && steps <= segments.len() + 2 {
+                steps += 1;
+                ring.push(cur);
+                let Some(nxt) = next_map.get_mut(&cur).and_then(Vec::pop) else {
+                    break;
+                };
+                cur = nxt;
+            }
+            if cur == start && ring.len() >= 3 {
+                loops.push(ring);
+            }
+        }
+    }
+
+    let mut outers: Vec<Vec<([f64; 2], [f64; 3])>> = Vec::new();
+    let mut holes: Vec<Vec<([f64; 2], [f64; 3])>> = Vec::new();
+    for ring in loops {
+        let pts2: Vec<[f64; 2]> = ring.iter().map(|&i| verts_2d[i]).collect();
+        let area = polygon_2d_area(&pts2);
+        let poly: Vec<([f64; 2], [f64; 3])> =
+            ring.iter().map(|&i| (verts_2d[i], verts_3d[i])).collect();
+        if area > 1e-12 {
+            outers.push(poly);
+        } else if area < -1e-12 {
+            holes.push(poly);
+        }
+    }
+
+    // Attach each hole to its smallest enclosing outer loop via closest-vertex bridge.
+    for hole in holes {
+        let probe = hole[0].0;
+        let mut best_outer: Option<(usize, f64)> = None;
+        for (oi, outer) in outers.iter().enumerate() {
+            let pts2: Vec<[f64; 2]> = outer.iter().map(|x| x.0).collect();
+            if point_in_poly_2d(probe, &pts2) {
+                let area = polygon_2d_area(&pts2);
+                if best_outer.is_none_or(|(_, ba)| area < ba) {
+                    best_outer = Some((oi, area));
+                }
+            }
+        }
+        if let Some((oi, _)) = best_outer {
+            let outer = &mut outers[oi];
+            // Pick rightmost hole vertex and closest outer vertex for a clean bridge.
+            let h_idx = (0..hole.len())
+                .max_by(|&a, &b| hole[a].0[0].total_cmp(&hole[b].0[0]))
+                .unwrap_or(0);
+            let hp = hole[h_idx].0;
+            let o_idx = (0..outer.len())
+                .min_by(|&a, &b| {
+                    let da = (outer[a].0[0] - hp[0]).hypot(outer[a].0[1] - hp[1]);
+                    let db = (outer[b].0[0] - hp[0]).hypot(outer[b].0[1] - hp[1]);
+                    da.total_cmp(&db)
+                })
+                .unwrap_or(0);
+            let mut merged = Vec::with_capacity(outer.len() + hole.len() + 2);
+            merged.extend_from_slice(&outer[..=o_idx]);
+            for k in 0..=hole.len() {
+                merged.push(hole[(h_idx + k) % hole.len()]);
+            }
+            merged.extend_from_slice(&outer[o_idx..]);
+            *outer = merged;
+        }
+    }
+
+    let mut cap_tris = Vec::new();
+    for outer in outers {
+        cap_tris.extend(ear_clip_2d(&outer));
+    }
+    cap_tris
+}
+
+type TriSoup = Vec<[[f64; 3]; 3]>;
+
+/// Clip an oriented triangle soup against plane `dot(axis, p) = d`, emitting closed
+/// left (`dot <= d`) and right (`dot >= d`) triangle submeshes with planar caps.
+fn clip_tri_soup_by_plane(
+    tris: &[[[f64; 3]; 3]],
+    axis: [f64; 3],
+    d: f64,
+    scale: f64,
+) -> (TriSoup, TriSoup) {
+    let eps = (scale * 1e-8).max(1e-10);
+    let mut left = Vec::with_capacity(tris.len());
+    let mut right = Vec::with_capacity(tris.len());
+    let mut cut_segments: Vec<([f64; 3], [f64; 3])> = Vec::new();
+
+    for &tri in tris {
+        let dist = [
+            dot(tri[0], axis) - d,
+            dot(tri[1], axis) - d,
+            dot(tri[2], axis) - d,
+        ];
+        let side = [
+            if dist[0] < -eps {
+                -1i8
+            } else if dist[0] > eps {
+                1i8
+            } else {
+                0i8
+            },
+            if dist[1] < -eps {
+                -1i8
+            } else if dist[1] > eps {
+                1i8
+            } else {
+                0i8
+            },
+            if dist[2] < -eps {
+                -1i8
+            } else if dist[2] > eps {
+                1i8
+            } else {
+                0i8
+            },
+        ];
+
+        let any_neg = side.contains(&-1);
+        let any_pos = side.contains(&1);
+
+        if !any_pos && !any_neg {
+            // Coplanar triangle: assign by normal alignment with plane axis.
+            let n = cross(vsub(tri[1], tri[0]), vsub(tri[2], tri[0]));
+            if dot(n, axis) >= 0.0 {
+                left.push(tri);
+            } else {
+                right.push(tri);
+            }
+            continue;
+        }
+        if !any_pos {
+            left.push(tri);
+            // If exactly two vertices lie on the plane, that edge borders the cap for left.
+            for k in 0..3 {
+                let k2 = (k + 1) % 3;
+                if side[k] == 0 && side[k2] == 0 {
+                    cut_segments.push((tri[k2], tri[k]));
+                }
+            }
+            continue;
+        }
+        if !any_neg {
+            right.push(tri);
+            continue;
+        }
+
+        // Straddling triangle: Sutherland-Hodgman clip into left (<= 0) and right (>= 0).
+        let mut l_poly = Vec::<[f64; 3]>::with_capacity(4);
+        let mut r_poly = Vec::<[f64; 3]>::with_capacity(4);
+        let mut enter_pt: Option<[f64; 3]> = None;
+        let mut exit_pt: Option<[f64; 3]> = None;
+
+        for k in 0..3 {
+            let kn = (k + 1) % 3;
+            let a = tri[k];
+            let b = tri[kn];
+            let da = dist[k];
+            let db = dist[kn];
+            let sa = side[k];
+            let sb = side[kn];
+
+            if sa <= 0 {
+                l_poly.push(a);
+            }
+            if sa >= 0 {
+                r_poly.push(a);
+            }
+
+            if (sa < 0 && sb > 0) || (sa > 0 && sb < 0) {
+                let t = (da / (da - db)).clamp(0.0, 1.0);
+                let p = [
+                    a[0] + (b[0] - a[0]) * t,
+                    a[1] + (b[1] - a[1]) * t,
+                    a[2] + (b[2] - a[2]) * t,
+                ];
+                l_poly.push(p);
+                r_poly.push(p);
+                if sa < 0 {
+                    // Leaving left into right.
+                    exit_pt = Some(p);
+                } else {
+                    // Entering left from right.
+                    enter_pt = Some(p);
+                }
+            } else if sa == 0 && sb > 0 {
+                exit_pt = Some(a);
+            } else if sa == 0 && sb < 0 {
+                enter_pt = Some(a);
+            }
+        }
+
+        if l_poly.len() >= 3 {
+            for i in 1..(l_poly.len() - 1) {
+                left.push([l_poly[0], l_poly[i], l_poly[i + 1]]);
+            }
+        }
+        if r_poly.len() >= 3 {
+            for i in 1..(r_poly.len() - 1) {
+                right.push([r_poly[0], r_poly[i], r_poly[i + 1]]);
+            }
+        }
+        // In left half-space, the clipped triangle runs enter_pt -> ... -> exit_pt along the
+        // solid boundary, so the cap polygon closing left runs exit_pt -> enter_pt -> ...
+        // wait: verify orientation! For a triangle on Z=0? Let tri be CCW in XZ plane with
+        // outward normal -Y, clipped by X=0 (axis = +X): enter (+X -> -X) at (0,0,1), exit
+        // (-X -> +X) at (0,0,0). Left half has edge (0,0,0) -> (0,0,1) on X=0?
+        // In left_poly, the triangle traverses enter(0,0,1) -> neg_v -> exit(0,0,0), so the
+        // closing edge of the left triangle is exit(0,0,0) -> enter(0,0,1). Its opposite edge
+        // on the cap must run enter(0,0,1) -> exit(0,0,0). Wait: check normal of cap on X=0:
+        // cap normal is +X. With right-hand rule around +X, from +Y to +Z is CCW; on -Y face
+        // at Z in [0,1], moving (0,-1,1) -> (0,-1,0) goes -Z, which is CCW on X=0 viewed from +X!
+        // YES! So cap boundary segment is (enter_pt -> exit_pt)!
+        if let (Some(en), Some(ex)) = (enter_pt, exit_pt)
+            && vnorm(vsub(ex, en)) > eps
+        {
+            cut_segments.push((en, ex));
+        }
+    }
+
+    if !cut_segments.is_empty() {
+        let cap_tris = triangulate_planar_cap(&cut_segments, axis, scale);
+        for [a, b, c] in cap_tris {
+            left.push([a, b, c]);
+            right.push([a, c, b]);
+        }
+    }
+
+    (left, right)
+}
+
+struct VhacdNode {
+    tris: Vec<[[f64; 3]; 3]>,
+    hull: PolyMesh,
+    hull_volume: f64,
+    part_volume: f64,
+    concavity: f64,
+}
+
+impl VhacdNode {
+    fn from_tris(
+        tris: Vec<[[f64; 3]; 3]>,
+        max_hull_vertices: usize,
+        min_thickness: f32,
+    ) -> Result<Self, ModelError> {
+        let pts = tri_soup_points(&tris);
+        if pts.len() < 4 {
+            return Err(invalid("vhacd part has fewer than 4 points"));
+        }
+        let hull = fit_convex_hull_mesh(&pts, max_hull_vertices, min_thickness)?;
+        let hull_volume = mesh_signed_volume(&hull)?.max(1e-12);
+        let raw_part_vol = tri_soup_signed_volume(&tris);
+        let part_volume = raw_part_vol.clamp(0.0, hull_volume);
+        let concavity = ((hull_volume - part_volume) / hull_volume).clamp(0.0, 1.0);
+        Ok(Self {
+            tris,
+            hull,
+            hull_volume,
+            part_volume,
+            concavity,
+        })
+    }
+
+    fn excess_volume(&self) -> f64 {
+        (self.hull_volume - self.part_volume).max(0.0)
+    }
+}
+
+fn build_vhacd_candidate_thresholds(
+    tris: &[[[f64; 3]; 3]],
+    axis: [f64; 3],
+    resolution_splits: usize,
+) -> Vec<f64> {
+    let mut min_p = f64::INFINITY;
+    let mut max_p = f64::NEG_INFINITY;
+    let mut face_planes = Vec::<f64>::new();
+    for tri in tris {
+        for p in tri {
+            let proj = dot(*p, axis);
+            min_p = min_p.min(proj);
+            max_p = max_p.max(proj);
+        }
+        // Record exact interior face-plane offsets for triangles perpendicular to `axis`
+        // (e.g. doorway jambs, lintels, U-channel inner walls, L-bracket inner steps).
+        let n = cross(vsub(tri[1], tri[0]), vsub(tri[2], tri[0]));
+        if let Some(un) = vunit(n)
+            && dot(un, axis).abs() > 0.98
+        {
+            let d = (dot(tri[0], axis) + dot(tri[1], axis) + dot(tri[2], axis)) / 3.0;
+            face_planes.push(d);
+        }
+    }
+    let span = max_p - min_p;
+    if !span.is_finite() || span <= 1e-7 {
+        return Vec::new();
+    }
+    let margin = span * 0.02;
+    let dedup_tol = span * 1e-3;
+    let mut candidates = Vec::<f64>::new();
+    let mut push_unique = |val: f64| {
+        if val > min_p + margin
+            && val < max_p - margin
+            && !candidates.iter().any(|&p| (p - val).abs() <= dedup_tol)
+        {
+            candidates.push(val);
+        }
+    };
+
+    // Prioritize exact interior aligned face planes first (up to 12) so architectural/CAD openings
+    // split cleanly along exact jamb/lintel/step planes.
+    face_planes.sort_by(f64::total_cmp);
+    let mut unique_faces = Vec::new();
+    for d in face_planes {
+        if d > min_p + margin
+            && d < max_p - margin
+            && unique_faces
+                .last()
+                .is_none_or(|&prev: &f64| (d - prev).abs() > dedup_tol)
+        {
+            unique_faces.push(d);
+        }
+    }
+    if unique_faces.len() <= 12 {
+        for d in unique_faces {
+            push_unique(d);
+        }
+    } else {
+        for i in 0..12 {
+            let idx = i * (unique_faces.len() - 1) / 11;
+            push_unique(unique_faces[idx]);
+        }
+    }
+
+    let splits = resolution_splits.clamp(1, 32);
+    for i in 1..=splits {
+        let frac = i as f64 / (splits + 1) as f64;
+        push_unique(min_p + span * frac);
+    }
+    candidates.sort_by(f64::total_cmp);
+    candidates
+}
+
+fn fit_vhacd_hulls(
+    mesh: &PolyMesh,
+    opts: &VhacdOptions,
+    min_thickness: f32,
+) -> Result<Vec<PolyMesh>, ModelError> {
+    let max_hulls = opts.max_hulls.clamp(1, 64);
+    let max_concavity = opts.max_concavity.clamp(0.0, 1.0);
+    let max_hull_vertices = opts.max_vertices_per_hull.clamp(4, 256);
+    let resolution_splits = opts.resolution_splits.clamp(1, 32);
+
+    // Extract triangulated soup in f64 grouped by connected component.
+    let mut all_tris = Vec::<([VertexId; 3], [[f64; 3]; 3])>::new();
     for f in mesh.faces.values() {
         for t in face_triangles(mesh, f)? {
             let vids = t.map(|i| f.vertices[i]);
             let pts = vids.map(|v| mesh.vertices[&v].map(f64::from));
-            let centroid = std::array::from_fn(|k| (pts[0][k] + pts[1][k] + pts[2][k]) / 3.0);
-            tris.push(MeshTri {
-                vids,
-                pts,
-                centroid,
-            });
+            all_tris.push((vids, pts));
         }
     }
-    if tris.is_empty() {
+    if all_tris.is_empty() {
         return Err(invalid("collision fitting requires nonempty triangles"));
     }
 
-    let mesh_vol = if mesh_is_closed_manifold(mesh)? {
-        mesh_signed_volume(mesh)?.max(0.0)
-    } else {
-        0.0
-    };
-
-    // Connected components by shared vertices.
+    // Separate disconnected components cleanly before plane-clipping.
     let mut vert_to_tris = BTreeMap::<VertexId, Vec<usize>>::new();
-    for (ti, t) in tris.iter().enumerate() {
-        for &v in &t.vids {
+    for (ti, (vids, _)) in all_tris.iter().enumerate() {
+        for &v in vids {
             vert_to_tris.entry(v).or_default().push(ti);
         }
     }
-    let mut visited = vec![false; tris.len()];
-    let mut comp_tris: Vec<Vec<usize>> = Vec::new();
-    for start in 0..tris.len() {
+    let mut visited = vec![false; all_tris.len()];
+    let mut comp_soups: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+    for start in 0..all_tris.len() {
         if visited[start] {
             continue;
         }
         visited[start] = true;
         let mut stack = vec![start];
-        let mut comp = Vec::new();
+        let mut soup = Vec::new();
         while let Some(cur) = stack.pop() {
-            comp.push(cur);
-            for &v in &tris[cur].vids {
+            soup.push(all_tris[cur].1);
+            for &v in &all_tris[cur].0 {
                 if let Some(nbs) = vert_to_tris.get(&v) {
                     for &nb in nbs {
                         if !visited[nb] {
@@ -1382,199 +1942,195 @@ fn fit_compound_convex(
                 }
             }
         }
-        comp_tris.push(comp);
+        comp_soups.push(soup);
     }
 
-    // If there are more connected components than max_parts, merge smallest into nearest.
-    while comp_tris.len() > limit_parts {
-        let centroid_of = |indices: &[usize]| -> [f64; 3] {
+    // If more initial components than max_hulls, merge smallest into nearest by centroid.
+    while comp_soups.len() > max_hulls {
+        let centroid_of = |soup: &[[[f64; 3]; 3]]| -> [f64; 3] {
             let mut c = [0.0; 3];
-            for &i in indices {
-                for (ck, &tk) in c.iter_mut().zip(tris[i].centroid.iter()) {
-                    *ck += tk;
+            for tri in soup {
+                for p in tri {
+                    for k in 0..3 {
+                        c[k] += p[k];
+                    }
                 }
             }
-            let inv = 1.0 / indices.len() as f64;
+            let inv = 1.0 / (soup.len() * 3).max(1) as f64;
             [c[0] * inv, c[1] * inv, c[2] * inv]
         };
-        let smallest_idx = (0..comp_tris.len())
-            .min_by_key(|&i| (comp_tris[i].len(), i))
+        let smallest = (0..comp_soups.len())
+            .min_by_key(|&i| (comp_soups[i].len(), i))
             .unwrap();
-        let sc = centroid_of(&comp_tris[smallest_idx]);
-        let nearest_idx = (0..comp_tris.len())
-            .filter(|&i| i != smallest_idx)
+        let sc = centroid_of(&comp_soups[smallest]);
+        let nearest = (0..comp_soups.len())
+            .filter(|&i| i != smallest)
             .min_by(|&a, &b| {
-                let da = vsub(centroid_of(&comp_tris[a]), sc);
-                let db = vsub(centroid_of(&comp_tris[b]), sc);
+                let da = vsub(centroid_of(&comp_soups[a]), sc);
+                let db = vsub(centroid_of(&comp_soups[b]), sc);
                 dot(da, da).total_cmp(&dot(db, db)).then(a.cmp(&b))
             })
             .unwrap();
-        let moved = comp_tris.remove(smallest_idx);
-        let dst = if nearest_idx > smallest_idx {
-            nearest_idx - 1
+        let moved = comp_soups.remove(smallest);
+        let dst = if nearest > smallest {
+            nearest - 1
         } else {
-            nearest_idx
+            nearest
         };
-        comp_tris[dst].extend(moved);
+        comp_soups[dst].extend(moved);
     }
 
-    let collect_pts = |tri_indices: &[usize]| -> Vec<[f64; 3]> {
-        let mut uniq = BTreeMap::<VertexId, [f64; 3]>::new();
-        for &ti in tri_indices {
-            for k in 0..3 {
-                uniq.entry(tris[ti].vids[k]).or_insert(tris[ti].pts[k]);
-            }
-        }
-        uniq.into_values().collect()
-    };
-
-    let mut clusters: Vec<TriCluster> = Vec::with_capacity(comp_tris.len());
-    for c_tris in comp_tris {
-        let pts = collect_pts(&c_tris);
-        let hull = fit_convex_hull_mesh(&pts, max_hull_vertices, min_thickness)?;
-        let volume = mesh_signed_volume(&hull)?;
-        clusters.push(TriCluster {
-            tris: c_tris,
-            hull,
-            volume,
-        });
+    let mut nodes: Vec<VhacdNode> = Vec::with_capacity(comp_soups.len());
+    for soup in comp_soups {
+        nodes.push(VhacdNode::from_tris(
+            soup,
+            max_hull_vertices,
+            min_thickness,
+        )?);
     }
 
-    while clusters.len() < limit_parts {
-        let total_hull_vol: f64 = clusters.iter().map(|c| c.volume).sum();
-        if mesh_vol > 0.0 {
-            let threshold = if clusters.len() == 1 { 1.15 } else { 1.10 };
-            if total_hull_vol <= mesh_vol * threshold {
-                break;
+    // Recursively split the highest-concavity node using clipped-mesh plane cuts.
+    let mut unsplit = vec![false; nodes.len()];
+    while nodes.len() < max_hulls {
+        let next_idx = (0..nodes.len())
+            .filter(|&i| !unsplit[i] && nodes[i].concavity > max_concavity)
+            .max_by(|&a, &b| {
+                nodes[a]
+                    .excess_volume()
+                    .total_cmp(&nodes[b].excess_volume())
+                    .then(a.cmp(&b))
+            });
+        let Some(ci) = next_idx else {
+            break;
+        };
+
+        let node = &nodes[ci];
+        let (lo, hi) = tri_soup_bounds(&node.tris);
+        let scale = vnorm(vsub(hi, lo)).max(1e-4);
+        let pts = tri_soup_points(&node.tris);
+        let pca = jacobi_pca(&pts);
+        let raw_axes = [
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            pca[0],
+            pca[1],
+            pca[2],
+        ];
+        let mut axes: Vec<[f64; 3]> = Vec::with_capacity(6);
+        for ax in raw_axes {
+            if let Some(u) = vunit(ax)
+                && !axes.iter().any(|&prev| dot(prev, u).abs() > 0.995)
+            {
+                axes.push(u);
             }
         }
 
-        // Order candidate clusters by descending hull volume.
-        let mut order: Vec<usize> = (0..clusters.len()).collect();
-        order.sort_by(|&a, &b| {
-            clusters[b]
-                .volume
-                .total_cmp(&clusters[a].volume)
-                .then(a.cmp(&b))
-        });
+        let parent_excess = node.excess_volume();
+        let parent_vol = node.part_volume.max(1e-12);
+        let mut best: Option<(f64, VhacdNode, VhacdNode)> = None;
 
-        let mut best_split: Option<(f64, usize, TriCluster, TriCluster)> = None;
-        for &ci in &order {
-            let cluster = &clusters[ci];
-            if cluster.tris.len() < 4 {
-                continue;
-            }
-            let c_pts = collect_pts(&cluster.tris);
-            let pca = jacobi_pca(&c_pts);
-            let candidate_axes = [
-                [1.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [0.0, 0.0, 1.0],
-                pca[0],
-                pca[1],
-                pca[2],
-            ];
-            for axis in candidate_axes {
-                let mut projs: Vec<f64> = cluster
-                    .tris
-                    .iter()
-                    .map(|&ti| dot(tris[ti].centroid, axis))
-                    .collect();
-                projs.sort_by(f64::total_cmp);
-                let span = projs.last().copied().unwrap_or(0.0) - projs[0];
-                if span <= 1e-9 {
+        for axis in axes {
+            let thresholds = build_vhacd_candidate_thresholds(&node.tris, axis, resolution_splits);
+            for d in thresholds {
+                let (l_tris, r_tris) = clip_tri_soup_by_plane(&node.tris, axis, d, scale);
+                if l_tris.len() < 4 || r_tris.len() < 4 {
                     continue;
                 }
-                let mut thresholds = Vec::new();
-                for frac in [0.25_f64, 0.50, 0.75] {
-                    let idx = ((projs.len() as f64 - 1.0) * frac).round() as usize;
-                    let t = projs[idx.min(projs.len() - 1)];
-                    if !thresholds
-                        .iter()
-                        .any(|&prev: &f64| (prev - t).abs() <= span * 1e-4)
-                    {
-                        thresholds.push(t);
-                    }
+                let Ok(l_node) = VhacdNode::from_tris(l_tris, max_hull_vertices, min_thickness)
+                else {
+                    continue;
+                };
+                let Ok(r_node) = VhacdNode::from_tris(r_tris, max_hull_vertices, min_thickness)
+                else {
+                    continue;
+                };
+                let combined_excess = l_node.excess_volume() + r_node.excess_volume();
+                // Require strict improvement in excess void volume (at least 1% of parent excess).
+                if combined_excess >= parent_excess * 0.99 {
+                    continue;
                 }
-                // Also test midpoint of bounding projection along axis.
-                let mid_val = 0.5 * (projs[0] + projs[projs.len() - 1]);
-                if !thresholds
-                    .iter()
-                    .any(|&prev: &f64| (prev - mid_val).abs() <= span * 1e-4)
-                {
-                    thresholds.push(mid_val);
+                let balance_penalty =
+                    0.01 * (l_node.part_volume - r_node.part_volume).abs() / parent_vol;
+                let score = combined_excess + balance_penalty * parent_excess;
+                if best.as_ref().is_none_or(|(bs, _, _)| score < *bs) {
+                    best = Some((score, l_node, r_node));
                 }
-
-                for thresh in thresholds {
-                    let mut left = Vec::new();
-                    let mut right = Vec::new();
-                    for &ti in &cluster.tris {
-                        if dot(tris[ti].centroid, axis) <= thresh {
-                            left.push(ti);
-                        } else {
-                            right.push(ti);
-                        }
-                    }
-                    if left.is_empty() || right.is_empty() {
-                        continue;
-                    }
-                    let l_pts = collect_pts(&left);
-                    let r_pts = collect_pts(&right);
-                    let Ok(l_hull) = fit_convex_hull_mesh(&l_pts, max_hull_vertices, min_thickness)
-                    else {
-                        continue;
-                    };
-                    let Ok(r_hull) = fit_convex_hull_mesh(&r_pts, max_hull_vertices, min_thickness)
-                    else {
-                        continue;
-                    };
-                    let Ok(l_vol) = mesh_signed_volume(&l_hull) else {
-                        continue;
-                    };
-                    let Ok(r_vol) = mesh_signed_volume(&r_hull) else {
-                        continue;
-                    };
-                    let combined = l_vol + r_vol;
-                    if combined < cluster.volume * 0.98 {
-                        let gain = cluster.volume - combined;
-                        let better = match &best_split {
-                            None => true,
-                            Some((bg, _, _, _)) => gain > *bg,
-                        };
-                        if better {
-                            best_split = Some((
-                                gain,
-                                ci,
-                                TriCluster {
-                                    tris: left,
-                                    hull: l_hull,
-                                    volume: l_vol,
-                                },
-                                TriCluster {
-                                    tris: right,
-                                    hull: r_hull,
-                                    volume: r_vol,
-                                },
-                            ));
-                        }
-                    }
-                }
-            }
-            if best_split.is_some() {
-                break;
             }
         }
 
-        if let Some((_, ci, left_c, right_c)) = best_split {
-            clusters.swap_remove(ci);
-            clusters.push(left_c);
-            clusters.push(right_c);
+        if let Some((_, left_n, right_n)) = best {
+            nodes.swap_remove(ci);
+            unsplit.swap_remove(ci);
+            nodes.push(left_n);
+            unsplit.push(false);
+            nodes.push(right_n);
+            unsplit.push(false);
+        } else {
+            unsplit[ci] = true;
+        }
+    }
+
+    // Post-split merge pass: merge pairs whose combined convex hull stays within max_concavity.
+    loop {
+        let mut best_merge: Option<(f64, usize, usize, VhacdNode)> = None;
+        for i in 0..nodes.len() {
+            let bi = bounds(&nodes[i].hull);
+            for j in (i + 1)..nodes.len() {
+                let bj = bounds(&nodes[j].hull);
+                let tol = min_thickness.max(1e-3);
+                let touching =
+                    (0..3).all(|k| bi.min[k] <= bj.max[k] + tol && bj.min[k] <= bi.max[k] + tol);
+                if !touching {
+                    continue;
+                }
+                let mut combined_tris =
+                    Vec::with_capacity(nodes[i].tris.len() + nodes[j].tris.len());
+                combined_tris.extend_from_slice(&nodes[i].tris);
+                combined_tris.extend_from_slice(&nodes[j].tris);
+                let pts = tri_soup_points(&combined_tris);
+                let Ok(merged_hull) = fit_convex_hull_mesh(&pts, max_hull_vertices, min_thickness)
+                else {
+                    continue;
+                };
+                let Ok(merged_hull_vol) = mesh_signed_volume(&merged_hull) else {
+                    continue;
+                };
+                let merged_part_vol =
+                    (nodes[i].part_volume + nodes[j].part_volume).min(merged_hull_vol);
+                let merged_concavity = ((merged_hull_vol - merged_part_vol)
+                    / merged_hull_vol.max(1e-12))
+                .clamp(0.0, 1.0);
+                if merged_concavity <= max_concavity
+                    && best_merge
+                        .as_ref()
+                        .is_none_or(|(bc, _, _, _)| merged_concavity < *bc)
+                {
+                    best_merge = Some((
+                        merged_concavity,
+                        i,
+                        j,
+                        VhacdNode {
+                            tris: combined_tris,
+                            hull: merged_hull,
+                            hull_volume: merged_hull_vol,
+                            part_volume: merged_part_vol,
+                            concavity: merged_concavity,
+                        },
+                    ));
+                }
+            }
+        }
+        if let Some((_, i, j, merged)) = best_merge {
+            nodes.remove(j);
+            nodes.remove(i);
+            nodes.push(merged);
         } else {
             break;
         }
     }
 
-    clusters.sort_by(|a, b| {
+    nodes.sort_by(|a, b| {
         let ba = bounds(&a.hull);
         let bb = bounds(&b.hull);
         ba.min[0]
@@ -1582,7 +2138,98 @@ fn fit_compound_convex(
             .then(ba.min[1].total_cmp(&bb.min[1]))
             .then(ba.min[2].total_cmp(&bb.min[2]))
     });
-    Ok(clusters.into_iter().map(|c| c.hull).collect())
+    Ok(nodes.into_iter().map(|n| n.hull).collect())
+}
+
+/// Convert [`FittedCollisionPart`]s into a collision [`Output`] suitable for [`contains`]
+/// and [`ray_cast`] queries.
+pub fn fitted_parts_to_output(parts: &[FittedCollisionPart]) -> Output {
+    let built: Vec<BuiltPart> = parts
+        .iter()
+        .map(|p| BuiltPart {
+            name: p.name.clone(),
+            mesh: p.mesh.clone(),
+            bounds: p.bounds.clone(),
+        })
+        .collect();
+    let aggregate = if built.is_empty() {
+        Bounds {
+            min: [0.0; 3],
+            max: [0.0; 3],
+        }
+    } else {
+        Bounds {
+            min: std::array::from_fn(|k| {
+                built
+                    .iter()
+                    .map(|p| p.bounds.min[k])
+                    .fold(f32::INFINITY, f32::min)
+            }),
+            max: std::array::from_fn(|k| {
+                built
+                    .iter()
+                    .map(|p| p.bounds.max[k])
+                    .fold(f32::NEG_INFINITY, f32::max)
+            }),
+        }
+    };
+    Output {
+        parts: built,
+        bounds: aggregate,
+    }
+}
+
+/// True clipped-mesh volumetric VHACD convex decomposition.
+///
+/// Splits straddling triangles against candidate axis-aligned, PCA, and aligned interior face
+/// planes with planar caps to evaluate exact volumetric concavity `(hull_vol - part_vol) / hull_vol`,
+/// preserving concave openings such as doorways, archways, U-channels, and hollow interiors.
+pub fn decompose_convex_vhacd(
+    mesh: &PolyMesh,
+    opts: &VhacdOptions,
+) -> Result<Vec<FittedCollisionPart>, ModelError> {
+    validate(mesh)?;
+    if mesh.vertices.is_empty() || mesh.vertices.len() > 32768 || mesh.faces.is_empty() {
+        return Err(invalid(
+            "VHACD decomposition requires nonempty mesh with <=32768 vertices",
+        ));
+    }
+    if !opts.max_concavity.is_finite() || !(0.0..=1.0).contains(&opts.max_concavity) {
+        return Err(invalid("VHACD max_concavity must be finite in 0.0..=1.0"));
+    }
+    let b = bounds(mesh);
+    let diag = vnorm(vsub(b.max.map(f64::from), b.min.map(f64::from)));
+    let min_thickness = ((diag * 1e-4) as f32).clamp(1e-5, 0.02);
+    let meshes = fit_vhacd_hulls(mesh, opts, min_thickness)?;
+
+    let mut parts = Vec::with_capacity(meshes.len());
+    for (idx, part_mesh) in meshes.into_iter().enumerate() {
+        let part_bounds = bounds(&part_mesh);
+        parts.push(FittedCollisionPart {
+            name: format!("UCX_vhacd_{idx}"),
+            kind: "convex_hull".into(),
+            mesh: part_mesh,
+            bounds: part_bounds,
+        });
+    }
+    let output = fitted_parts_to_output(&parts);
+    validate_output(&output)?;
+    Ok(parts)
+}
+
+fn fit_compound_convex(
+    mesh: &PolyMesh,
+    max_parts: usize,
+    max_hull_vertices: usize,
+    min_thickness: f32,
+) -> Result<Vec<PolyMesh>, ModelError> {
+    let opts = VhacdOptions {
+        max_hulls: max_parts.clamp(1, 32),
+        max_concavity: 0.02,
+        max_vertices_per_hull: max_hull_vertices,
+        resolution_splits: 6,
+    };
+    fit_vhacd_hulls(mesh, &opts, min_thickness)
 }
 
 /// Automatically fit engine-ready watertight convex collision proxy parts to an
@@ -1658,6 +2305,20 @@ pub fn fit_collision(
             "UCX",
             "convex_hull",
             fit_compound_convex(mesh, max_parts, max_hull_vertices, min_thickness)?,
+        ),
+        AutoCollisionMode::Vhacd => (
+            "UCX",
+            "convex_hull",
+            fit_vhacd_hulls(
+                mesh,
+                &VhacdOptions {
+                    max_hulls: max_parts,
+                    max_concavity: 0.03,
+                    max_vertices_per_hull: max_hull_vertices,
+                    resolution_splits: 8,
+                },
+                min_thickness,
+            )?,
         ),
     };
 

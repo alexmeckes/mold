@@ -52,15 +52,15 @@ wall independently. The [battery bezel workflow](../scripts/review_superellipse_
 mounts the extruded part on the sensor socket and edits only its outer exponent.
 Run `python3 scripts/review_superellipse_bezel.py` with a release CLI built.
 
-Compare the [ellipse](../artifacts/superellipse-bezel/exponent-2.html) and
-[exponent-4 bezel](../artifacts/superellipse-bezel/exponent-4.html). The
+Compare the ellipse (`artifacts/superellipse-bezel/exponent-2.html`, archived) and
+exponent-4 bezel (`artifacts/superellipse-bezel/exponent-4.html`, archived). The
 1.625 × 1.15625 footprint and all 64 opening vertices stayed fixed across the
 edit, save, and replay. The minimum measured clearance between the sampled
 lens rim and the aperture edges was 0.049759 model units in both shapes.
-The [comparison report](../artifacts/superellipse-bezel/comparison.json)
+The comparison report (`artifacts/superellipse-bezel/comparison.json`, archived)
 records the reference and wgpu results. Apply the
-[assembly commands](../artifacts/superellipse-bezel/assembly-commands.json) to
-a fresh asset session to edit it, or import the [GLB](../artifacts/superellipse-bezel/bezel.glb).
+assembly commands (`artifacts/superellipse-bezel/assembly-commands.json`, archived) to
+a fresh asset session to edit it, or import the GLB (`artifacts/superellipse-bezel/bezel.glb`, archived).
 
 ## Offset and hollow extrusion
 

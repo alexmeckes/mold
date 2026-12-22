@@ -209,15 +209,15 @@ fn source_edge_sweep_named_selection_preserves_source_ids_and_fields_and_open_pr
         .unwrap()
         .iter()
         .map(|p| {
-            std::array::from_fn(
-                |k| match serde_json::from_value::<Scalar>(p[k].clone()).unwrap() {
-                    Scalar::Literal(value) => value,
-                    Scalar::Parameter(reference) => {
-                        definition.parameters[&reference.parameter].value * reference.scale
-                            + reference.offset
-                    }
-                },
-            )
+            std::array::from_fn(|k| {
+                let scalar = serde_json::from_value::<Scalar>(p[k].clone()).unwrap();
+                let values: std::collections::BTreeMap<String, f64> = definition
+                    .parameters
+                    .iter()
+                    .map(|(name, param)| (name.clone(), param.value))
+                    .collect();
+                scalar.eval(&values).unwrap()
+            })
         })
         .collect();
     let controls = program_edge_path_sweep::SelectionParams {

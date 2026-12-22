@@ -1,9 +1,9 @@
 # Editable robot wrist housing
 
-The [wrist program](../artifacts/wrist-primitives/program.json) combines four topology
+The wrist program (`artifacts/wrist-primitives/program.json`, archived) combines four topology
 primitives with a hollow wall and a separate protective dorsal rail. It uses semantic
 queries and count-checked named outputs throughout; no generated numeric IDs are authored.
-Optimization remains paused. The [verification record](../artifacts/wrist-primitives/verification.md)
+Optimization remains paused. The verification record (`artifacts/wrist-primitives/verification.md`, archived)
 separates focused checks, reference execution and actual GPU evidence.
 
 ## Construction
@@ -53,7 +53,7 @@ the bridge resolves a separate second-loop target and scalar anchors. The suppor
 operation resolves its own side-face target. All references resolve afresh during
 regeneration. Use `describe_operation`/`schema` for the exact request shapes.
 
-The [driver](../artifacts/wrist-primitives/verify.py) independently checks source
+The driver (`artifacts/wrist-primitives/verify.py`, archived) independently checks source
 perimeter membership, exact pins/fixed ring, joined boundary incidence, real quad
 counts, support distance/source-facet membership/area, analytic removed bevel volume,
 and paired shell thickness. It also checks preview isolation, replay, atomic

@@ -145,7 +145,7 @@ CARGO_PROFILE_RELEASE_LTO=off cargo test --release --locked -p mesh-model --test
 These tests use the CPU reference recipe executor. Actual GPU validation is a
 separate check; see [contributing](../CONTRIBUTING.md).
 
-The [retained topology acceptance report](../artifacts/organic-character-tools/topology-final/report.json)
+The retained topology acceptance report (`artifacts/organic-character-tools/topology-final/report.json`, archived)
 records separate CPU reference and actual Apple M5 Pro/Metal construction runs
 against a frozen CLI. Five complete mesh snapshots agree exactly and three GLBs
 are byte-identical. The facial example retains three authored eight-quad rings
@@ -153,9 +153,9 @@ and adds two connected four-edge strips per feature: upper eyelid bands extend
 toward the forehead and a lower lip band extends toward the chin. The result has
 48 quads, 78 vertices and six boundary loops, with all original samples retained.
 The separate reference and retopology shells appear together in a derived
-[context OBJ](../artifacts/organic-character-tools/topology-final/gpu/face/facial-context.obj);
+context OBJ (`artifacts/organic-character-tools/topology-final/gpu/face/facial-context.obj`, archived);
 this visualization does not weld the sheets to the bust. Independent bridge and
 curved-reference fill fixtures check area, correspondence and projected positions.
 All three workflows check request replay, native reopening and exports. The
-[six exported GLB validations](../artifacts/organic-character-tools/topology-final/glb-validation-summary.json)
+six exported GLB validations (`artifacts/organic-character-tools/topology-final/glb-validation-summary.json`, archived)
 report zero errors and warnings; informational unused tangent/UV notices remain.
