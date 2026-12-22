@@ -13,15 +13,18 @@ pub use material_graph::{
     OutputPbrPins, PinType, VoronoiMode, evaluate_material_graph, mossy_carved_stone_graph,
     stitched_leather_graph, worn_painted_armor_graph,
 };
+pub mod bc7;
 pub mod texture_compress;
 pub use texture_compress::{
-    KTX2_IDENTIFIER, Ktx2LevelInfo, Ktx2Summary, MipLevel, VK_FORMAT_BC1_RGB_SRGB_BLOCK,
+    BcnFormat, KTX2_IDENTIFIER, Ktx2LevelInfo, Ktx2Summary, MipLevel, VK_FORMAT_BC1_RGB_SRGB_BLOCK,
     VK_FORMAT_BC1_RGB_UNORM_BLOCK, VK_FORMAT_BC4_UNORM_BLOCK, VK_FORMAT_BC5_UNORM_BLOCK,
-    compute_psnr_u8, compute_rmse_u8, decode_bc1_block, decode_bc1_image, decode_bc4_block,
-    decode_bc4_image, decode_bc5_image, encode_bc1_block, encode_bc1_image, encode_bc1_image_rgba,
-    encode_bc4_block, encode_bc4_image, encode_bc5_image, extract_ktx2_level,
-    generate_mipmaps_gray, generate_mipmaps_rg, generate_mipmaps_rgb, generate_mipmaps_rgba,
-    inspect_ktx2, mip_level_count, rgb_to_rg, write_ktx2_bc1, write_ktx2_bc4, write_ktx2_bc5,
+    VK_FORMAT_BC7_SRGB_BLOCK, VK_FORMAT_BC7_UNORM_BLOCK, bc7_block_mode, compute_psnr_u8,
+    compute_rmse_u8, decode_bc1_block, decode_bc1_image, decode_bc4_block, decode_bc4_image,
+    decode_bc5_image, decode_bc7_block, decode_bc7_image_rgba, encode_bc1_block, encode_bc1_image,
+    encode_bc1_image_rgba, encode_bc4_block, encode_bc4_image, encode_bc5_image, encode_bc7_block,
+    encode_bc7_image_rgb, encode_bc7_image_rgba, extract_ktx2_level, generate_mipmaps_gray,
+    generate_mipmaps_rg, generate_mipmaps_rgb, generate_mipmaps_rgba, inspect_ktx2,
+    mip_level_count, rgb_to_rg, write_ktx2_bc1, write_ktx2_bc4, write_ktx2_bc5, write_ktx2_bc7,
 };
 pub mod synth;
 pub use synth::{
