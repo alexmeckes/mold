@@ -198,22 +198,12 @@ fn fit_equipment_to_body_and_validate_equipment_set() {
         skin: Some(&fitted.skin),
         texture_size: [512, 512],
     };
-    // Align character_base sockets to HeroBiped's +X=left convention (while preserving
-    // head_crown, back_mount, chest_center, waist_belt exact positions) for the passing check,
-    // and also verify that misaligned sockets are caught!
-    let mut hero_sockets = base.sockets.clone();
-    for sock in &mut hero_sockets {
-        if (sock.bone_name == "hand_l" && sock.position[0] < 0.0)
-            || (sock.bone_name == "hand_r" && sock.position[0] > 0.0)
-        {
-            sock.position[0] = -sock.position[0];
-        }
-    }
+    // Unmodified character_base sockets now directly match HeroBiped's +X=left / -X=right chirality!
     let validation = validate_equipment_set(
         &body_piece,
         &body_skin,
         &[chest_piece],
-        &hero_sockets,
+        &base.sockets,
         &EquipmentValidationOptions {
             max_texel_density_ratio: 4.0,
             max_socket_bone_distance: 0.35,
@@ -222,12 +212,18 @@ fn fit_equipment_to_body_and_validate_equipment_set() {
     )
     .expect("validate_equipment_set executes");
 
-    // Negative check: original mirrored hand sockets must be flagged by validate_equipment_set!
+    // Negative check: intentionally mirrored hand sockets must be flagged by validate_equipment_set!
+    let mut mirrored_sockets = base.sockets.clone();
+    for sock in &mut mirrored_sockets {
+        if sock.bone_name == "hand_l" || sock.bone_name == "hand_r" {
+            sock.position[0] = -sock.position[0];
+        }
+    }
     let bad_validation = validate_equipment_set(
         &body_piece,
         &body_skin,
         &[],
-        &base.sockets,
+        &mirrored_sockets,
         &EquipmentValidationOptions {
             max_texel_density_ratio: 4.0,
             max_socket_bone_distance: 0.35,
@@ -414,4 +410,153 @@ fn pose_swept_clipping_catches_and_resolves_poke_through_deterministically() {
             .map(|(name, count)| format!("{name}({count})"))
             .unwrap_or_else(|| "none".into()),
     );
+}
+
+#[test]
+fn character_base_sockets_match_hero_biped_chirality() {
+    for archetype in [
+        CharacterArchetype::Heroic,
+        CharacterArchetype::Stylized,
+        CharacterArchetype::Athletic,
+        CharacterArchetype::Stout,
+    ] {
+        for pose in [CharacterPose::APose, CharacterPose::TPose] {
+            let mut base = build_character_base(&CharacterBaseOptions {
+                archetype,
+                pose,
+                height: 1.80,
+                resolution: 20,
+                ..CharacterBaseOptions::default()
+            })
+            .expect("biped character base builds");
+
+            let faces: Vec<FaceId> = base.mesh.faces.keys().copied().collect();
+            smart_unwrap_and_pack(&mut base.mesh, &faces, &SmartUvOptions::default())
+                .expect("smart unwrap");
+
+            let bones =
+                preset_bones(&base.mesh, RigPreset::HeroBiped, None).expect("hero biped bones");
+            let skin = auto_bind(&base.mesh, 0, bones, &AutoSkinOptions::default())
+                .expect("auto_bind")
+                .definition;
+
+            // Compute rest world origins by accumulating parent rest_local frames.
+            let mut world_pos: Vec<[f32; 3]> = vec![[0.0; 3]; skin.bones.len()];
+            for (idx, b) in skin.bones.iter().enumerate() {
+                let t = b.rest_local.translation;
+                world_pos[idx] = if let Some(p) = b.parent {
+                    let wp = world_pos[p as usize];
+                    [wp[0] + t[0], wp[1] + t[1], wp[2] + t[2]]
+                } else {
+                    t
+                };
+            }
+
+            // Every `_l` socket must sit at +X and every `_r` socket at -X, within < 0.25 m of its bone.
+            for sock in &base.sockets {
+                let (bone_idx, bone) = skin
+                    .bones
+                    .iter()
+                    .enumerate()
+                    .find(|(_, b)| {
+                        b.name == sock.bone_name
+                            || (matches!(sock.bone_name.as_str(), "hips" | "pelvis")
+                                && b.name == "root")
+                    })
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "{archetype:?}/{pose:?} socket '{}' references missing bone '{}'",
+                            sock.name, sock.bone_name
+                        )
+                    });
+                let bone_pos = world_pos[bone_idx];
+                if sock.name.contains("_l_") || sock.bone_name.ends_with("_l") {
+                    assert!(
+                        sock.position[0] > 0.0 && bone_pos[0] > 0.0,
+                        "{archetype:?}/{pose:?} left socket '{}' ({:?}) and bone '{}' ({:?}) must both be at +X",
+                        sock.name,
+                        sock.position,
+                        bone.name,
+                        bone_pos
+                    );
+                }
+                if sock.name.contains("_r_") || sock.bone_name.ends_with("_r") {
+                    assert!(
+                        sock.position[0] < 0.0 && bone_pos[0] < 0.0,
+                        "{archetype:?}/{pose:?} right socket '{}' ({:?}) and bone '{}' ({:?}) must both be at -X",
+                        sock.name,
+                        sock.position,
+                        bone.name,
+                        bone_pos
+                    );
+                }
+                let dx = sock.position[0] - f64::from(bone_pos[0]);
+                let dy = sock.position[1] - f64::from(bone_pos[1]);
+                let dz = sock.position[2] - f64::from(bone_pos[2]);
+                let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+                assert!(
+                    dist < 0.25,
+                    "{archetype:?}/{pose:?} socket '{}' dist {:.3}m >= 0.25m from bone '{}' (sock={:?}, bone={:?})",
+                    sock.name,
+                    dist,
+                    bone.name,
+                    sock.position,
+                    bone_pos
+                );
+            }
+
+            // Semantic left/right face roles must also align with +X = left, -X = right.
+            for (l_role, r_role) in [
+                ("arm_l", "arm_r"),
+                ("hand_l", "hand_r"),
+                ("leg_l", "leg_r"),
+                ("foot_l", "foot_r"),
+            ] {
+                let mean_x = |role: &str| -> f32 {
+                    let fids = base.role_faces.get(role).expect("role exists");
+                    let mut sum = 0.0f32;
+                    let mut cnt = 0usize;
+                    for fid in fids {
+                        for vid in &base.mesh.faces[fid].vertices {
+                            sum += base.mesh.vertices[vid][0];
+                            cnt += 1;
+                        }
+                    }
+                    sum / (cnt.max(1) as f32)
+                };
+                assert!(
+                    mean_x(l_role) > 0.0,
+                    "{archetype:?}/{pose:?} role '{l_role}' must have positive mean X"
+                );
+                assert!(
+                    mean_x(r_role) < 0.0,
+                    "{archetype:?}/{pose:?} role '{r_role}' must have negative mean X"
+                );
+            }
+
+            let body_piece = EquipmentPieceInput {
+                name: "base_body".into(),
+                mesh: &base.mesh,
+                skin: Some(&skin),
+                texture_size: [1024, 1024],
+            };
+            let report = validate_equipment_set(
+                &body_piece,
+                &skin,
+                &[],
+                &base.sockets,
+                &EquipmentValidationOptions {
+                    max_texel_density_ratio: 4.0,
+                    max_socket_bone_distance: 0.25,
+                    require_kiln_basis_parity: true,
+                },
+            )
+            .expect("validate_equipment_set");
+            assert!(
+                report.passed,
+                "{archetype:?}/{pose:?} validate_equipment_set failed: {:?}",
+                report.errors
+            );
+        }
+    }
 }

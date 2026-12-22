@@ -1082,8 +1082,12 @@ pub(super) fn call_assembly_tool(
             materials: session.materials.clone(),
             pivot: [0.0; 3],
         };
-        let glb_bytes =
-            assembly_export::glb_with_part_materials(&output, &glb_opts, &part_materials)?;
+        let glb_bytes = assembly_export::glb_with_part_materials_and_textures(
+            &output,
+            &glb_opts,
+            &part_materials,
+            &part_textures,
+        )?;
         let check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
             .map_err(|err| format!("assembly GLB verification failed: {err}"))?;
         if check.get("ok").and_then(Value::as_bool) != Some(true) {

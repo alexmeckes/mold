@@ -1,0 +1,1292 @@
+{
+  "binary": "target/release/mold",
+  "pass_rate_pct": 100.0,
+  "passed": 20,
+  "results": [
+    {
+      "authoring_error": null,
+      "brief_id": "b01_stepped_mounting_flange",
+      "friction": [
+        "Order sensitivity in `boolean_op`: subtracting wider counterbore cylinders *after* concentric narrower through-holes rejected with `degenerate polygon`; cutting counterbores first then drilling through-holes succeeded cleanly.",
+        "`boolean_op(operation='union')` emitted 8 sub-micron (`3.7e-9`..`4.7e-8 m`) micro-sliver triangles along the flange cap retriangulation (exact float32 topology remains 100% manifold: 1491/1491 edges shared by 2 triangles, 0 boundary, 0 non-manifold)."
+      ],
+      "grade": {
+        "brief_id": "b01_stepped_mounting_flange",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.11961,
+            0.06,
+            0.12
+          ],
+          "bounds_min": [
+            -0.11961,
+            -0.0,
+            -0.11961
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.23922,
+            0.06,
+            0.23961
+          ],
+          "file_bytes": 144500,
+          "materials": 1,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.2504,
+            "negative_space_pockets": 0,
+            "shading_contrast": 0.10618,
+            "silhouette_complexity": 1.26,
+            "silhouette_coverage": 0.08138
+          },
+          "skins": 0,
+          "triangles": 994,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 2982
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 8,
+      "passed": true,
+      "wall_clock_ms": 3162.83
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b02_curved_cable_bracket",
+      "friction": [],
+      "grade": {
+        "brief_id": "b02_curved_cable_bracket",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.09,
+            0.05,
+            0.07
+          ],
+          "bounds_min": [
+            -0.09,
+            -0.05,
+            -0.07
+          ],
+          "degenerate_triangles": 1,
+          "extents": [
+            0.18,
+            0.1,
+            0.14
+          ],
+          "file_bytes": 43996,
+          "materials": 1,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.5556,
+            "negative_space_pockets": 1,
+            "shading_contrast": 0.03448,
+            "silhouette_complexity": 1.2088,
+            "silhouette_coverage": 0.2487
+          },
+          "skins": 0,
+          "triangles": 296,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 888
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 6,
+      "passed": true,
+      "wall_clock_ms": 537.95
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b03_dungeon_archway_module",
+      "friction": [
+        "KERNEL BUG (worked around via `sketch_extrude`): Boolean-cut archway (`box` minus `box + cylinder`) + normal map fails `export_mesh` with `MikkTSpace produced an unsupported nonunit or nonorthogonal tangent frame` across `lscm`, `smart`, and `box+pack_only` UVs (even without `bevel_edges`); authoring the profile via `sketch_extrude` passes cleanly.",
+        "`MaterialGraph` serde tag for `Fbm3D`/`Noise3D`/`Voronoi3D` is `fbm3_d`/`noise3_d`/`voronoi3_d` (awkward `snake_case` split on `3D`) rather than `fbm_3d`/`noise_3d`/`voronoi_3d`."
+      ],
+      "grade": {
+        "brief_id": "b03_dungeon_archway_module",
+        "checks": {
+          "bounding_extents": true,
+          "clearance_navigable_doorway": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "material_texture_baseColorTexture": true,
+          "material_texture_metallicRoughnessTexture": true,
+          "material_texture_normalTexture": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "valid_uv1": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            1.5,
+            3.2,
+            0.4
+          ],
+          "bounds_min": [
+            -1.5,
+            -0.0,
+            -0.4
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            3.0,
+            3.2,
+            0.8
+          ],
+          "file_bytes": 178932,
+          "materials": 1,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.0667,
+            "negative_space_pockets": 2,
+            "shading_contrast": 0.04849,
+            "silhouette_complexity": 2.1487,
+            "silhouette_coverage": 0.22266
+          },
+          "skins": 0,
+          "triangles": 112,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 336
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 10,
+      "passed": true,
+      "wall_clock_ms": 717.5
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b04_articulated_lantern_prop",
+      "friction": [],
+      "grade": {
+        "brief_id": "b04_articulated_lantern_prop",
+        "checks": {
+          "bounding_extents": true,
+          "emissive_strength_gt_one": true,
+          "extension_KHR_materials_emissive_strength": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_mesh_nodes": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.12,
+            0.42,
+            0.12
+          ],
+          "bounds_min": [
+            -0.12,
+            -0.0,
+            -0.12
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.24,
+            0.42,
+            0.24
+          ],
+          "file_bytes": 64512,
+          "materials": 3,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 3,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.75,
+            "negative_space_pockets": 0,
+            "shading_contrast": 0.25217,
+            "silhouette_complexity": 1.3119,
+            "silhouette_coverage": 0.2583
+          },
+          "skins": 0,
+          "triangles": 420,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 1260
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 18,
+      "passed": true,
+      "wall_clock_ms": 1784.1
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b05_sculpted_relic_totem",
+      "friction": [
+        "`export_mesh(action='load_binary')` clears the session's `capture_high_poly` snapshot; passing `high_poly_checkpoint` directly to `bake_pbr_maps` works cleanly."
+      ],
+      "grade": {
+        "brief_id": "b05_sculpted_relic_totem",
+        "checks": {
+          "bounding_extents": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "material_texture_baseColorTexture": true,
+          "material_texture_metallicRoughnessTexture": true,
+          "material_texture_normalTexture": true,
+          "material_texture_occlusionTexture": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.24,
+            1.38,
+            0.24
+          ],
+          "bounds_min": [
+            -0.24,
+            -0.0,
+            -0.24
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.48,
+            1.38,
+            0.48
+          ],
+          "file_bytes": 200856,
+          "materials": 1,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 2.875,
+            "negative_space_pockets": 8,
+            "shading_contrast": 0.10076,
+            "silhouette_complexity": 1.9954,
+            "silhouette_coverage": 0.25798
+          },
+          "skins": 0,
+          "triangles": 794,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 2382
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 12,
+      "passed": true,
+      "wall_clock_ms": 552.14
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b06_biped_automaton_rig",
+      "friction": [
+        "Coordinate-axis inconsistency: `rig_and_skin(action='export_skinned_glb')` exports verbatim coordinates (no Z-up -> glTF Y-up root transform), whereas `export_mesh(action='export_glb')` and `assemble_parts` convert Z-up -> Y-up.",
+        "`voxel_heat` at coarse `voxel_resolution=40, diffusion_iterations=24` diffused `0.091` opposite-hip weight across the solid pelvis (0.0 bleed in separated legs); `voxel_resolution=64, diffusion_iterations=12` eliminates pelvis cross-bleed cleanly (0 vertices)."
+      ],
+      "grade": {
+        "brief_id": "b06_biped_automaton_rig",
+        "checks": {
+          "animation_clips": true,
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "normalized_skin_weights": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_skin": true,
+          "valid_uv0": true,
+          "watertight_manifold": true,
+          "zero_cross_limb_bleed": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 2,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.4,
+            1.8,
+            0.22
+          ],
+          "bounds_min": [
+            -0.4,
+            0.0,
+            -0.22
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.8,
+            1.8,
+            0.44
+          ],
+          "file_bytes": 288024,
+          "materials": 1,
+          "max_cross_limb_weight": 0.04526,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 2.25,
+            "negative_space_pockets": 3,
+            "shading_contrast": 0.00543,
+            "silhouette_complexity": 2.5325,
+            "silhouette_coverage": 0.16374
+          },
+          "skins": 1,
+          "triangles": 1236,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 3708
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 11,
+      "passed": true,
+      "wall_clock_ms": 1047.01
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b07_armored_paladin_character",
+      "friction": [],
+      "grade": {
+        "brief_id": "b07_armored_paladin_character",
+        "checks": {
+          "animation_clips": true,
+          "bounding_extents": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_materials": true,
+          "normalized_skin_weights": true,
+          "perceptual_proportions": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_skin": true,
+          "valid_uv0": true,
+          "watertight_manifold": true,
+          "zero_cross_limb_bleed": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 2,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.48,
+            1.89,
+            0.26
+          ],
+          "bounds_min": [
+            -0.48,
+            -0.0,
+            -0.26
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.96,
+            1.89,
+            0.52
+          ],
+          "file_bytes": 540360,
+          "materials": 2,
+          "max_cross_limb_weight": 0.04701,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.9688,
+            "negative_space_pockets": 4,
+            "shading_contrast": 0.00979,
+            "silhouette_complexity": 2.8796,
+            "silhouette_coverage": 0.16683
+          },
+          "skins": 1,
+          "triangles": 1882,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 5646
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 13,
+      "passed": true,
+      "wall_clock_ms": 1445.63
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b08_modular_trim_wall_corner",
+      "friction": [],
+      "grade": {
+        "brief_id": "b08_modular_trim_wall_corner",
+        "checks": {
+          "bounding_extents": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "material_texture_baseColorTexture": true,
+          "material_texture_metallicRoughnessTexture": true,
+          "material_texture_normalTexture": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "valid_uv1": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            3.0,
+            3.0,
+            0.04
+          ],
+          "bounds_min": [
+            -0.04,
+            -0.0,
+            -3.0
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            3.04,
+            3.0,
+            3.04
+          ],
+          "file_bytes": 217448,
+          "materials": 1,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.9868,
+            "negative_space_pockets": 5,
+            "shading_contrast": 0.00815,
+            "silhouette_complexity": 1.7714,
+            "silhouette_coverage": 0.25578
+          },
+          "skins": 0,
+          "triangles": 316,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 948
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 7,
+      "passed": true,
+      "wall_clock_ms": 764.23
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b09_runed_broadsword_weapon",
+      "friction": [],
+      "grade": {
+        "brief_id": "b09_runed_broadsword_weapon",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_materials": true,
+          "perceptual_proportions": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.14,
+            1.15,
+            0.028
+          ],
+          "bounds_min": [
+            -0.14,
+            -0.0,
+            -0.028
+          ],
+          "degenerate_triangles": 1,
+          "extents": [
+            0.28,
+            1.15,
+            0.056
+          ],
+          "file_bytes": 47340,
+          "materials": 2,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 4.1071,
+            "negative_space_pockets": 4,
+            "shading_contrast": 0.13379,
+            "silhouette_complexity": 3.7452,
+            "silhouette_coverage": 0.03711
+          },
+          "skins": 0,
+          "triangles": 312,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 936
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 8,
+      "passed": true,
+      "wall_clock_ms": 431.23
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b10_kite_shield_heraldic",
+      "friction": [],
+      "grade": {
+        "brief_id": "b10_kite_shield_heraldic",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_materials": true,
+          "perceptual_shading_contrast": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.31625,
+            1.04092,
+            0.13114
+          ],
+          "bounds_min": [
+            -0.31625,
+            -0.0,
+            -0.0275
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.6325,
+            1.04092,
+            0.15864
+          ],
+          "file_bytes": 162840,
+          "materials": 2,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.6457,
+            "negative_space_pockets": 3,
+            "shading_contrast": 0.11263,
+            "silhouette_complexity": 1.8358,
+            "silhouette_coverage": 0.17285
+          },
+          "skins": 0,
+          "triangles": 1114,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 3342
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 11,
+      "passed": true,
+      "wall_clock_ms": 486.0
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b11_stylized_dungeon_brazier",
+      "friction": [],
+      "grade": {
+        "brief_id": "b11_stylized_dungeon_brazier",
+        "checks": {
+          "bounding_extents": true,
+          "emissive_strength_gt_one": true,
+          "extension_KHR_materials_emissive_strength": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.37,
+            1.101,
+            0.37
+          ],
+          "bounds_min": [
+            -0.37,
+            -0.0,
+            -0.37
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.74,
+            1.101,
+            0.74
+          ],
+          "file_bytes": 69488,
+          "materials": 3,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 5,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.4878,
+            "negative_space_pockets": 6,
+            "shading_contrast": 0.17531,
+            "silhouette_complexity": 4.6198,
+            "silhouette_coverage": 0.14616
+          },
+          "skins": 0,
+          "triangles": 732,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 2196
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 20,
+      "passed": true,
+      "wall_clock_ms": 1332.47
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b12_ancient_treasure_chest",
+      "friction": [],
+      "grade": {
+        "brief_id": "b12_ancient_treasure_chest",
+        "checks": {
+          "bounding_extents": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_materials": true,
+          "perceptual_shading_contrast": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.45,
+            0.69033,
+            0.301
+          ],
+          "bounds_min": [
+            -0.45,
+            -0.0,
+            -0.275
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.9,
+            0.69033,
+            0.576
+          ],
+          "file_bytes": 129924,
+          "materials": 2,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.767,
+            "negative_space_pockets": 4,
+            "shading_contrast": 0.0843,
+            "silhouette_complexity": 1.6889,
+            "silhouette_coverage": 0.27913
+          },
+          "skins": 0,
+          "triangles": 272,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 816
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 11,
+      "passed": true,
+      "wall_clock_ms": 524.73
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b13_oak_foliage_cluster",
+      "friction": [],
+      "grade": {
+        "brief_id": "b13_oak_foliage_cluster",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_materials": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            1.77881,
+            4.76524,
+            1.79881
+          ],
+          "bounds_min": [
+            -1.75445,
+            -0.0,
+            -1.77857
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            3.53326,
+            4.76524,
+            3.57737
+          ],
+          "file_bytes": 56500,
+          "materials": 3,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 9,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.3321,
+            "negative_space_pockets": 6,
+            "shading_contrast": 0.09052,
+            "silhouette_complexity": 2.7378,
+            "silhouette_coverage": 0.16032
+          },
+          "skins": 0,
+          "triangles": 1436,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 4308
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 19,
+      "passed": true,
+      "wall_clock_ms": 827.95
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b14_fern_groundcover_clump",
+      "friction": [],
+      "grade": {
+        "brief_id": "b14_fern_groundcover_clump",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.51483,
+            0.51368,
+            0.50701
+          ],
+          "bounds_min": [
+            -0.48379,
+            0.09822,
+            -0.50701
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.99862,
+            0.41545,
+            1.01403
+          ],
+          "file_bytes": 32468,
+          "materials": 1,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.4097,
+            "negative_space_pockets": 18,
+            "shading_contrast": 0.08995,
+            "silhouette_complexity": 7.5582,
+            "silhouette_coverage": 0.07365
+          },
+          "skins": 0,
+          "triangles": 216,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 648
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 9,
+      "passed": true,
+      "wall_clock_ms": 506.8
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b15_tracked_scout_mech",
+      "friction": [],
+      "grade": {
+        "brief_id": "b15_tracked_scout_mech",
+        "checks": {
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_materials": true,
+          "min_mesh_nodes": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            1.1,
+            3.1,
+            0.9
+          ],
+          "bounds_min": [
+            -1.1,
+            -0.0,
+            -0.9
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            2.2,
+            3.1,
+            1.8
+          ],
+          "file_bytes": 59092,
+          "materials": 3,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 5,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.4091,
+            "negative_space_pockets": 5,
+            "shading_contrast": 0.05951,
+            "silhouette_complexity": 4.263,
+            "silhouette_coverage": 0.1696
+          },
+          "skins": 0,
+          "triangles": 624,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 1872
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 23,
+      "passed": true,
+      "wall_clock_ms": 1723.45
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b16_hover_cargo_skiff",
+      "friction": [],
+      "grade": {
+        "brief_id": "b16_hover_cargo_skiff",
+        "checks": {
+          "bounding_extents": true,
+          "emissive_strength_gt_one": true,
+          "extension_KHR_materials_emissive_strength": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_mesh_nodes": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            1.2,
+            1.2,
+            2.25
+          ],
+          "bounds_min": [
+            -1.2,
+            -0.0,
+            -2.3
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            2.4,
+            1.2,
+            4.55
+          ],
+          "file_bytes": 72368,
+          "materials": 4,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 6,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.2637,
+            "negative_space_pockets": 2,
+            "shading_contrast": 0.1579,
+            "silhouette_complexity": 1.8854,
+            "silhouette_coverage": 0.09106
+          },
+          "skins": 0,
+          "triangles": 576,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 1728
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 28,
+      "passed": true,
+      "wall_clock_ms": 2253.22
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b17_stone_well_courtyard_minizone",
+      "friction": [],
+      "grade": {
+        "brief_id": "b17_stone_well_courtyard_minizone",
+        "checks": {
+          "bounding_extents": true,
+          "clearance_courtyard_gate": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_mesh_nodes": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            3.0,
+            3.2,
+            3.0
+          ],
+          "bounds_min": [
+            -3.0,
+            -0.0,
+            -3.0
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            6.0,
+            3.2,
+            6.0
+          ],
+          "file_bytes": 135372,
+          "materials": 4,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 5,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.5333,
+            "negative_space_pockets": 9,
+            "shading_contrast": 0.11793,
+            "silhouette_complexity": 4.663,
+            "silhouette_coverage": 0.11914
+          },
+          "skins": 0,
+          "triangles": 674,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 2022
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 29,
+      "passed": true,
+      "wall_clock_ms": 2322.44
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b18_dungeon_shrine_alcove_minizone",
+      "friction": [],
+      "grade": {
+        "brief_id": "b18_dungeon_shrine_alcove_minizone",
+        "checks": {
+          "bounding_extents": true,
+          "clearance_altar_approach": true,
+          "emissive_strength_gt_one": true,
+          "extension_KHR_materials_emissive_strength": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "min_mesh_nodes": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            2.5,
+            3.6,
+            2.0
+          ],
+          "bounds_min": [
+            -2.5,
+            -0.0,
+            -2.0
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            5.0,
+            3.6,
+            4.0
+          ],
+          "file_bytes": 83672,
+          "materials": 5,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 6,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 0.72,
+            "negative_space_pockets": 1,
+            "shading_contrast": 0.06866,
+            "silhouette_complexity": 2.4081,
+            "silhouette_coverage": 0.21533
+          },
+          "skins": 0,
+          "triangles": 588,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 1764
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 35,
+      "passed": true,
+      "wall_clock_ms": 1821.79
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b19_ornate_column_capital",
+      "friction": [],
+      "grade": {
+        "brief_id": "b19_ornate_column_capital",
+        "checks": {
+          "bounding_extents": true,
+          "embedded_images": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "material_texture_baseColorTexture": true,
+          "material_texture_metallicRoughnessTexture": true,
+          "material_texture_normalTexture": true,
+          "perceptual_proportions": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_uv0": true,
+          "valid_uv1": true,
+          "watertight_manifold": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 0,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.425,
+            3.4,
+            0.425
+          ],
+          "bounds_min": [
+            -0.425,
+            -0.0,
+            -0.425
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.85,
+            3.4,
+            0.85
+          ],
+          "file_bytes": 235328,
+          "materials": 1,
+          "max_cross_limb_weight": 0.0,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 4.0,
+            "negative_space_pockets": 6,
+            "shading_contrast": 0.16579,
+            "silhouette_complexity": 2.6778,
+            "silhouette_coverage": 0.13037
+          },
+          "skins": 0,
+          "triangles": 476,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 4,
+          "vertices": 1428
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 6,
+      "passed": true,
+      "wall_clock_ms": 697.52
+    },
+    {
+      "authoring_error": null,
+      "brief_id": "b20_rigged_goblin_raider",
+      "friction": [],
+      "grade": {
+        "brief_id": "b20_rigged_goblin_raider",
+        "checks": {
+          "animation_clips": true,
+          "bounding_extents": true,
+          "finite_positions": true,
+          "glb_container_valid": true,
+          "normalized_skin_weights": true,
+          "perceptual_proportions": true,
+          "perceptual_silhouette_complexity": true,
+          "triangle_budget": true,
+          "valid_normals": true,
+          "valid_skin": true,
+          "valid_uv0": true,
+          "watertight_manifold": true,
+          "zero_cross_limb_bleed": true
+        },
+        "failures": [],
+        "metrics": {
+          "animations": 2,
+          "boundary_edges": 0,
+          "bounds_max": [
+            0.36,
+            1.12,
+            0.19
+          ],
+          "bounds_min": [
+            -0.36,
+            -0.0,
+            -0.23
+          ],
+          "degenerate_triangles": 0,
+          "extents": [
+            0.72,
+            1.12,
+            0.42
+          ],
+          "file_bytes": 549532,
+          "materials": 1,
+          "max_cross_limb_weight": 0.00249,
+          "mesh_nodes": 1,
+          "non_manifold_edges": 0,
+          "perceptual": {
+            "height_to_footprint_ratio": 1.5556,
+            "negative_space_pockets": 8,
+            "shading_contrast": 0.00429,
+            "silhouette_complexity": 3.7446,
+            "silhouette_coverage": 0.19214
+          },
+          "skins": 1,
+          "triangles": 2432,
+          "uv0_overlap_ratio": 0.0,
+          "uv1_overlap_ratio": 0.0,
+          "valid_embedded_images": 0,
+          "vertices": 7296
+        },
+        "passed": true
+      },
+      "mcp_tool_calls": 11,
+      "passed": true,
+      "wall_clock_ms": 1778.18
+    }
+  ],
+  "script_loc": 1351,
+  "total": 20,
+  "total_mcp_tool_calls": 295,
+  "total_wall_clock_ms": 24717.18
+}
