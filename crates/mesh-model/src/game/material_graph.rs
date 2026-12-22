@@ -75,11 +75,13 @@ pub enum MatNode {
     WorldPosition,
     WorldNormal,
     UvCoord,
+    #[serde(alias = "noise_3d")]
     Noise3D {
         scale: f32,
         #[serde(default)]
         seed: u32,
     },
+    #[serde(alias = "fbm_3d")]
     Fbm3D {
         scale: f32,
         #[serde(default = "default_octaves")]
@@ -91,6 +93,7 @@ pub enum MatNode {
         #[serde(default)]
         seed: u32,
     },
+    #[serde(alias = "voronoi_3d")]
     Voronoi3D {
         scale: f32,
         #[serde(default = "default_jitter")]

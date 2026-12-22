@@ -602,6 +602,30 @@ class TestBlindNovelBriefGrader(unittest.TestCase):
             parsed = json.loads(out_a.read_text(encoding="utf-8"))
             self.assertTrue(parsed["passed"])
 
+    def test_quantized_micro_sliver_does_not_false_positive_non_manifold(self) -> None:
+        """A watertight manifold mesh with a sub-0.1 mm sliver triangle must not double-count its edge."""
+        p, n, u, idx = _make_subdivided_box(-0.12, 0.12, 0.0, 0.06, -0.12, 0.12, div=4)
+        # Split the first triangle (a, b, c) along a 1e-6 m sliver near vertex a while preserving manifoldness
+        a, b, c = idx[0], idx[1], idx[2]
+        pa, pb = p[a], p[b]
+        p_sliver = (pa[0] + (pb[0] - pa[0]) * 1e-6, pa[1] + (pb[1] - pa[1]) * 1e-6, pa[2] + (pb[2] - pa[2]) * 1e-6)
+        s_idx = len(p)
+        p.append(p_sliver)
+        n.append(n[a])
+        u.append(u[a])
+        # Replace (a, b, c) with (a, s_idx, c) + (s_idx, b, c) and split the adjacent triangle sharing (a, b)
+        idx[0:3] = [a, s_idx, c, s_idx, b, c]
+        for t in range(6, len(idx), 3):
+            tri = idx[t : t + 3]
+            if {a, b}.issubset(tri):
+                other = next(v for v in tri if v not in (a, b))
+                idx[t : t + 3] = [b, s_idx, other, s_idx, a, other]
+                break
+        glb_bytes = _pack_glb([{"positions": p, "normals": n, "uv0": u, "indices": idx}])
+        res = grade_glb.grade_glb_bytes(glb_bytes, self.briefs["b01_stepped_mounting_flange"])
+        self.assertTrue(res["checks"]["watertight_manifold"], res["failures"])
+        self.assertEqual(res["metrics"]["non_manifold_edges"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

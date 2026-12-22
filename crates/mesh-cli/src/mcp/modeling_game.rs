@@ -99,6 +99,11 @@ pub(super) fn definitions() -> Vec<Value> {
                         "default": [0.0, 0.0, 0.0],
                         "description": "Linear [r, g, b] emissive factor in 0..=1."
                     },
+                    "emissive_strength": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "description": "Optional HDR emissive multiplier >= 0 (emits KHR_materials_emissive_strength when set)."
+                    },
                     "double_sided": {
                         "type": "boolean",
                         "default": false
@@ -903,6 +908,23 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         }
     };
 
+    let emissive_strength = match optional_f64(args, "emissive_strength")? {
+        Some(v) => {
+            if !v.is_finite() || v < 0.0 {
+                return Err(format!(
+                    "field \"emissive_strength\" must be finite and >= 0 (got {v})"
+                )
+                .into());
+            }
+            let s = v as f32;
+            if !s.is_finite() {
+                return Err("field \"emissive_strength\" exceeds finite f32 range".into());
+            }
+            Some(s)
+        }
+        None => None,
+    };
+
     let double_sided = optional_bool(args, "double_sided", false)?;
 
     let (alpha_mode, alpha_mode_str) = match optional_str(args, "alpha_mode")?.unwrap_or("opaque") {
@@ -964,6 +986,7 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         "metallic": metallic,
         "roughness": roughness,
         "emissive": emissive,
+        "emissive_strength": emissive_strength,
         "double_sided": double_sided,
         "alpha_mode": alpha_mode_str,
         "alpha_cutoff": alpha_cutoff,
@@ -988,6 +1011,7 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         occlusion_texture,
         name: Some(name.clone()),
         emissive_factor: emissive,
+        emissive_strength,
         normal_scale,
         occlusion_strength,
         ..Material::default()

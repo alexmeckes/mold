@@ -496,8 +496,8 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
     bmin = [math.inf, math.inf, math.inf]
     bmax = [-math.inf, -math.inf, -math.inf]
     world_tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]] = []
-    uv0_tris: list[tuple[tuple[float, float], ...]] = []
-    uv1_tris: list[tuple[tuple[float, float], ...]] = []
+    uv0_groups: list[list[tuple[tuple[float, float], ...]]] = []
+    uv1_groups: list[list[tuple[tuple[float, float], ...]]] = []
 
     # Skinning telemetry
     unnormalized_weights = 0
@@ -513,6 +513,8 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
         mesh_obj = meshes[m_idx]
         # Quantized edge incidence per mesh instance so seams between UV splits weld cleanly
         edge_counts: dict[tuple[tuple[int, int, int], tuple[int, int, int]], int] = defaultdict(int)
+        mesh_uv0_tris: list[tuple[tuple[float, float], ...]] = []
+        mesh_uv1_tris: list[tuple[tuple[float, float], ...]] = []
 
         for prim in mesh_obj.get("primitives") or []:
             mode = int(prim.get("mode", 4))
@@ -601,20 +603,21 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
                 q0 = (round(p0[0] * 10000), round(p0[1] * 10000), round(p0[2] * 10000))
                 q1 = (round(p1[0] * 10000), round(p1[1] * 10000), round(p1[2] * 10000))
                 q2 = (round(p2[0] * 10000), round(p2[1] * 10000), round(p2[2] * 10000))
-                for a, b in ((q0, q1), (q1, q2), (q2, q0)):
-                    if a == b:
-                        continue
-                    key = (a, b) if a < b else (b, a)
-                    edge_counts[key] += 1
+                # Skip triangles whose quantized vertices collapse onto a line/point so
+                # sub-0.1 mm micro-slivers on manifold Boolean seams don't double-count an edge.
+                if q0 != q1 and q1 != q2 and q2 != q0:
+                    for a, b in ((q0, q1), (q1, q2), (q2, q0)):
+                        key = (a, b) if a < b else (b, a)
+                        edge_counts[key] += 1
 
                 if uv0_data is not None:
-                    uv0_tris.append((
+                    mesh_uv0_tris.append((
                         (float(uv0_data[i0][0]), float(uv0_data[i0][1])),
                         (float(uv0_data[i1][0]), float(uv0_data[i1][1])),
                         (float(uv0_data[i2][0]), float(uv0_data[i2][1])),
                     ))
                 if uv1_data is not None:
-                    uv1_tris.append((
+                    mesh_uv1_tris.append((
                         (float(uv1_data[i0][0]), float(uv1_data[i0][1])),
                         (float(uv1_data[i1][0]), float(uv1_data[i1][1])),
                         (float(uv1_data[i2][0]), float(uv1_data[i2][1])),
@@ -685,6 +688,10 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
                 boundary_edges += 1
             elif cnt > 2:
                 non_manifold_edges += 1
+        if mesh_uv0_tris:
+            uv0_groups.append(mesh_uv0_tris)
+        if mesh_uv1_tris:
+            uv1_groups.append(mesh_uv1_tris)
 
     # Bounding box & extents
     if total_vertices > 0 and all(math.isfinite(v) for v in bmin + bmax):
@@ -777,7 +784,7 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
             f"missing={missing_normals}, nan={nan_normals}, non_unit={non_unit_normals}",
         )
 
-    uv0_overlap = compute_uv_overlap_ratio(uv0_tris) if uv0_tris else 0.0
+    uv0_overlap = max((compute_uv_overlap_ratio(g) for g in uv0_groups), default=0.0)
     if constraints.get("require_uv0"):
         in_tile_ok = (uv0_out_of_tile == 0) if constraints.get("uv_in_tile") else True
         max_ov = float(constraints.get("max_uv_overlap_ratio", 1.0))
@@ -787,7 +794,7 @@ def grade_glb_bytes(raw: bytes, brief: dict[str, Any]) -> dict[str, Any]:
             f"missing={missing_uv0}, out_of_tile={uv0_out_of_tile}, overlap_ratio={uv0_overlap:.4f} (max={max_ov})",
         )
 
-    uv1_overlap = compute_uv_overlap_ratio(uv1_tris) if uv1_tris else 0.0
+    uv1_overlap = max((compute_uv_overlap_ratio(g) for g in uv1_groups), default=0.0)
     if constraints.get("require_uv1"):
         in_tile_ok = (uv1_out_of_tile == 0) if constraints.get("uv_in_tile") else True
         max_ov = float(constraints.get("max_uv_overlap_ratio", 1.0))
