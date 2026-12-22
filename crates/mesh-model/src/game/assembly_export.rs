@@ -19,7 +19,12 @@ fn offset(v: &mut Value, k: &str, base: usize) {
 /// pivot must be zero; part pivots have already been baked into local meshes.
 pub fn glb(output: &assembly::Output, options: &export::Options) -> Result<Vec<u8>, ModelError> {
     assembly::validate_output(output)?;
-    glb_validated_with_part_materials(output, options, &BTreeMap::new())
+    glb_validated_with_part_materials_and_textures(
+        output,
+        options,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+    )
 }
 /// Validates and exports assembly output with optional per-part PBR material tables.
 pub fn glb_with_part_materials(
@@ -28,20 +33,43 @@ pub fn glb_with_part_materials(
     part_materials: &BTreeMap<String, BTreeMap<u32, export::Material>>,
 ) -> Result<Vec<u8>, ModelError> {
     assembly::validate_output(output)?;
-    glb_validated_with_part_materials(output, options, part_materials)
+    glb_validated_with_part_materials_and_textures(
+        output,
+        options,
+        part_materials,
+        &BTreeMap::new(),
+    )
+}
+/// Validates and exports assembly output with optional per-part PBR material tables
+/// and embedded PNG texture maps (embedding PNG bytes into the GLB binary chunk with
+/// re-indexed `bufferView` offsets).
+pub fn glb_with_part_materials_and_textures(
+    output: &assembly::Output,
+    options: &export::Options,
+    part_materials: &BTreeMap<String, BTreeMap<u32, export::Material>>,
+    part_textures: &BTreeMap<String, BTreeMap<String, Vec<u8>>>,
+) -> Result<Vec<u8>, ModelError> {
+    assembly::validate_output(output)?;
+    glb_validated_with_part_materials_and_textures(output, options, part_materials, part_textures)
 }
 fn glb_validated(
     output: &assembly::Output,
     options: &export::Options,
 ) -> Result<Vec<u8>, ModelError> {
-    glb_validated_with_part_materials(output, options, &BTreeMap::new())
+    glb_validated_with_part_materials_and_textures(
+        output,
+        options,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+    )
 }
 /// Only reached after a public export entry point has validated this immutable
 /// output, including every part's complete mesh and placed-position checks.
-fn glb_validated_with_part_materials(
+fn glb_validated_with_part_materials_and_textures(
     output: &assembly::Output,
     options: &export::Options,
     part_materials: &BTreeMap<String, BTreeMap<u32, export::Material>>,
+    part_textures: &BTreeMap<String, BTreeMap<String, Vec<u8>>>,
 ) -> Result<Vec<u8>, ModelError> {
     if options.pivot != [0.; 3] {
         return Err(invalid(
@@ -68,7 +96,13 @@ fn glb_validated_with_part_materials(
         } else {
             options
         };
-        let bytes = export::glb_validated(&part.mesh, effective_opts)?;
+        let bytes = if let Some(texs) = part_textures.get(name)
+            && !texs.is_empty()
+        {
+            export::glb_with_textures(&part.mesh, effective_opts, texs)?
+        } else {
+            export::glb_validated(&part.mesh, effective_opts)?
+        };
         let jl = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
         let mut source: Value =
             serde_json::from_slice(&bytes[20..20 + jl]).map_err(|e| invalid(e.to_string()))?;
@@ -94,7 +128,10 @@ fn glb_validated_with_part_materials(
             accessors.push(a);
         }
         if let Some(values) = source["images"].as_array_mut() {
-            images.append(values);
+            for mut img in values.drain(..) {
+                offset(&mut img, "bufferView", view_base);
+                images.push(img);
+            }
         }
         if let Some(values) = source["textures"].as_array_mut() {
             for mut t in values.drain(..) {
@@ -2276,5 +2313,150 @@ mod tests {
         assert_eq!(par_m, seq_m);
         assert_eq!(par_n, seq_n);
         assert_eq!(par_o, seq_o);
+    }
+
+    #[test]
+    fn glb_with_part_materials_and_textures_embeds_pngs_and_offsets_buffer_views() {
+        use crate::assembly::{Frame, Instance, Placement, resolve_parts};
+
+        let mut parts = BTreeMap::new();
+        parts.insert(
+            "base".to_owned(),
+            primitive_part(Primitive::Box {
+                size: [1.0, 1.0, 0.5],
+            }),
+        );
+        parts.insert(
+            "cap".to_owned(),
+            primitive_part(Primitive::Box {
+                size: [0.8, 0.8, 0.4],
+            }),
+        );
+        let instances = vec![
+            Instance {
+                name: "base_0".into(),
+                part: "base".into(),
+                placement: Placement::Frame {
+                    frame: Frame::default(),
+                },
+            },
+            Instance {
+                name: "cap_0".into(),
+                part: "cap".into(),
+                placement: Placement::Frame {
+                    frame: Frame {
+                        translation: [0.0, 0.0, 0.45],
+                        ..Frame::default()
+                    },
+                },
+            },
+        ];
+        let output = resolve_parts(parts, &instances).unwrap();
+
+        let make_png = |rgb: [u8; 3]| -> Vec<u8> {
+            let mut pixels = Vec::with_capacity(4 * 4 * 3);
+            for _ in 0..16 {
+                pixels.extend_from_slice(&rgb);
+            }
+            encode_atlas_rgb_png(4, &pixels).unwrap()
+        };
+
+        let mut part_materials = BTreeMap::new();
+        let mut base_mats = BTreeMap::new();
+        base_mats.insert(
+            0,
+            export::Material {
+                name: Some("stone_base".into()),
+                base_color_texture: Some(export::TextureReference {
+                    uri: "stone_albedo.png".into(),
+                    tex_coord: 0,
+                }),
+                normal_texture: Some(export::TextureReference {
+                    uri: "stone_normal.png".into(),
+                    tex_coord: 0,
+                }),
+                ..export::Material::default()
+            },
+        );
+        part_materials.insert("base".to_owned(), base_mats);
+
+        let mut cap_mats = BTreeMap::new();
+        cap_mats.insert(
+            0,
+            export::Material {
+                name: Some("wood_cap".into()),
+                base_color_texture: Some(export::TextureReference {
+                    uri: "wood_albedo.png".into(),
+                    tex_coord: 0,
+                }),
+                normal_texture: Some(export::TextureReference {
+                    uri: "wood_normal.png".into(),
+                    tex_coord: 0,
+                }),
+                ..export::Material::default()
+            },
+        );
+        part_materials.insert("cap".to_owned(), cap_mats);
+
+        let mut part_textures = BTreeMap::new();
+        let mut base_texs = BTreeMap::new();
+        base_texs.insert("stone_albedo.png".to_owned(), make_png([140, 138, 132]));
+        base_texs.insert("stone_normal.png".to_owned(), make_png([128, 128, 255]));
+        part_textures.insert("base".to_owned(), base_texs);
+
+        let mut cap_texs = BTreeMap::new();
+        cap_texs.insert("wood_albedo.png".to_owned(), make_png([120, 82, 48]));
+        cap_texs.insert("wood_normal.png".to_owned(), make_png([128, 128, 255]));
+        part_textures.insert("cap".to_owned(), cap_texs);
+
+        let glb = glb_with_part_materials_and_textures(
+            &output,
+            &export::Options::default(),
+            &part_materials,
+            &part_textures,
+        )
+        .unwrap();
+
+        let check = crate::export_checks::check_glb_bytes(&glb).unwrap();
+        assert_eq!(check["ok"], json!(true), "{check}");
+
+        let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let doc: Value = serde_json::from_slice(&glb[20..20 + json_len]).unwrap();
+        let bin = &glb[28 + json_len..];
+        let views = doc["bufferViews"].as_array().unwrap();
+        let images = doc["images"].as_array().unwrap();
+        let textures = doc["textures"].as_array().unwrap();
+        assert_eq!(images.len(), 4);
+        assert_eq!(textures.len(), 4);
+        for img in images {
+            assert!(
+                img.get("uri").is_none(),
+                "embedded image must not keep external uri: {img}"
+            );
+            let bv_idx = img["bufferView"].as_u64().unwrap() as usize;
+            let bv = &views[bv_idx];
+            let byte_offset = bv["byteOffset"].as_u64().unwrap_or(0) as usize;
+            let byte_length = bv["byteLength"].as_u64().unwrap() as usize;
+            assert!(
+                byte_offset + byte_length <= bin.len(),
+                "image bufferView out of bounds"
+            );
+            assert_eq!(
+                &bin[byte_offset..byte_offset + 8],
+                b"\x89PNG\r\n\x1a\n",
+                "image bufferView {bv_idx} must point to embedded PNG magic header"
+            );
+        }
+        // Verify second part material references texture indices >= 2 (offset by texture_base).
+        let mats = doc["materials"].as_array().unwrap();
+        assert_eq!(mats.len(), 2);
+        let cap_albedo_idx = mats[1]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+            .as_u64()
+            .unwrap();
+        let cap_normal_idx = mats[1]["normalTexture"]["index"].as_u64().unwrap();
+        assert!(
+            cap_albedo_idx >= 2 && cap_normal_idx >= 2,
+            "second part textures must be offset by texture_base: {mats:?}"
+        );
     }
 }
