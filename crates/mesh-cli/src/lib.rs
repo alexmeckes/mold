@@ -29,6 +29,7 @@ pub mod preview_cmd;
 mod protocol;
 mod quality_export;
 mod quality_verify;
+pub mod remix_cmd;
 mod section_inspection;
 mod stream_json;
 mod view_textures;
@@ -1776,7 +1777,7 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
     Ok(report)
 }
 fn usage() -> &'static str {
-    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli demo --out DIRECTORY [--reference]"
+    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
 Mold — exact 3D modeling kernel (mold / mesh-cli)
@@ -1790,6 +1791,8 @@ Run an ordinary JSONL session, MCP server, Studio 3.0 previewer, or Zone Compile
                                       Inspect a .moldpack or .glb file in Mold • Studio 3.0
   mold compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]
                                       Compile a declarative ZoneManifest JSON into a validated MOLDPAK1
+  mold remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]
+                                      One-command ingest & game-ready remix pipeline (repair/UV/bake/rig/LOD/VHACD/BC7)
   mold demo --out DIR [--reference]
   GPU is the default. --reference selects the CPU reference executor.
   (mesh-cli is also installed as a backwards-compatible binary alias.)
@@ -1835,6 +1838,9 @@ fn entry() -> Result<()> {
     }
     if command == "compile-zone" {
         return compile_zone_cmd::run_cli(args);
+    }
+    if command == "remix" {
+        return remix_cmd::run_cli(args);
     }
     if command == "verify-export" && args.len() == 0 {
         return export_checks::standalone();

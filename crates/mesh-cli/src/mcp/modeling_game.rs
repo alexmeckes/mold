@@ -563,9 +563,9 @@ fn bake_pbr_maps_schema() -> Value {
     let part_a = json!({
         "action": {
             "type": "string",
-            "enum": ["bake", "capture_high_poly", "clear_high_poly"],
+            "enum": ["bake", "capture_high_poly", "clear_high_poly", "remix_asset"],
             "default": "bake",
-            "description": "Action to perform: 'bake' PBR maps (default), 'capture_high_poly' to snapshot the current mesh as the session high-poly source (preserved across undo_redo), or 'clear_high_poly' to release it."
+            "description": "Action to perform: 'bake' PBR maps (default), 'capture_high_poly' to snapshot the current mesh as the session high-poly source, 'clear_high_poly' to release it, or 'remix_asset' to run the full one-command remix pipeline (repair/simplify/quad-retopo/UV/high-to-low bake/auto-rig/LODs/VHACD/KTX2)."
         },
         "use_high_poly": {
             "type": "boolean",
@@ -686,7 +686,68 @@ fn bake_pbr_maps_schema() -> Value {
         "use_gpu": {
             "type": "boolean",
             "default": false,
-            "description": "When true, dispatch BVH2 ray-traced ambient occlusion via mesh_gpu::GpuAoBaker (WGSL compute). Returns an explicit error if no GPU adapter is available (never silently falls back to CPU)."
+            "description": "When true, dispatch BVH2 ray-traced ambient occlusion via mesh_gpu::GpuAoBaker (action='bake') or high-to-low normal/AO/height/thickness baking via mesh_gpu::GpuHighToLowBaker (action='remix_asset'). Returns an explicit error if no GPU adapter is available (never silently falls back to CPU)."
+        },
+        "asset_name": {
+            "type": "string",
+            "description": "Optional asset name for action='remix_asset' (default 'remixed_asset')."
+        },
+        "repair_voxel_resolution": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 128,
+            "description": "Optional voxel shrinkwrap repair grid resolution (12..=128) for action='remix_asset'."
+        },
+        "target_triangles": {
+            "type": "integer",
+            "minimum": 12,
+            "description": "Optional target LOD0 triangle budget (>= 12) for action='remix_asset'."
+        },
+        "quad_retopo": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true with action='remix_asset', apply 4-RoSy quad-dominant retopology to LOD0."
+        },
+        "uv_mode": {
+            "type": "string",
+            "enum": ["lscm", "smart", "preserve"],
+            "default": "lscm",
+            "description": "UV0 unwrap mode for action='remix_asset'."
+        },
+        "bake_maps": {
+            "type": "boolean",
+            "default": true,
+            "description": "When true with action='remix_asset', bake high-to-low PBR maps onto LOD0 UV0."
+        },
+        "auto_rig_preset": {
+            "type": "string",
+            "enum": ["biped", "hero_biped", "spine_chain", "hinge"],
+            "description": "Optional volumetric voxel-heat auto-rig skeleton preset for action='remix_asset'."
+        },
+        "lod_ratios": {
+            "type": "array",
+            "items": { "type": "number", "exclusiveMinimum": 0.05, "exclusiveMaximum": 0.99 },
+            "maxItems": 8,
+            "description": "Optional strictly decreasing LOD triangle ratios in (0.05, 0.99) for action='remix_asset'."
+        },
+        "build_vhacd_colliders": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true with action='remix_asset', build clipped-mesh volumetric VHACD convex colliders."
+        },
+        "texture_compression": {
+            "type": "string",
+            "enum": ["ktx2_bc7", "ktx2_bc1", "none"],
+            "default": "ktx2_bc7",
+            "description": "KTX2 block texture compression mode for action='remix_asset' MOLDPAK1 output."
+        },
+        "export_moldpack_path": {
+            "type": "string",
+            "description": "Optional filesystem path to write the compiled MOLDPAK1 archive for action='remix_asset'."
+        },
+        "export_glb_path": {
+            "type": "string",
+            "description": "Optional filesystem path to write the compiled GLB archive for action='remix_asset'."
         },
         "expected_revision": { "type": "integer", "minimum": 0 }
     });
@@ -2733,6 +2794,179 @@ fn call_set_auto_smooth(session: &mut Session, args: &Map<String, Value>) -> Res
     Ok(outcome)
 }
 
+fn call_remix_asset_in_session(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    use mesh_model::character_skin::{self, RigPreset};
+    use mesh_model::game::{RemixOptions, RemixTextureCompression, RemixUvMode};
+
+    let mesh = session.document.mesh();
+    if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+        return Err(
+            "bake_pbr_maps(action='remix_asset') requires a non-empty mesh; build or import geometry first"
+                .into(),
+        );
+    }
+
+    let mut opts = RemixOptions::default();
+    if let Some(name) = optional_str(args, "asset_name")? {
+        opts.asset_name = name.trim().to_owned();
+    }
+    if let Some(vox_res) = optional_u32(args, "repair_voxel_resolution")? {
+        opts.repair_voxel_resolution = Some(vox_res as usize);
+    }
+    if let Some(target_tris) = optional_u32(args, "target_triangles")? {
+        opts.target_triangles = Some(target_tris as usize);
+    }
+    opts.quad_retopo = optional_bool(args, "quad_retopo", false)?;
+    if let Some(uv_str) = optional_str(args, "uv_mode")? {
+        opts.uv_mode = match uv_str {
+            "lscm" => RemixUvMode::Lscm,
+            "smart" => RemixUvMode::Smart,
+            "preserve" => RemixUvMode::Preserve,
+            other => {
+                return Err(format!(
+                    "invalid bake_pbr_maps uv_mode {other:?}; expected lscm, smart, or preserve"
+                )
+                .into());
+            }
+        };
+    }
+    opts.bake_maps = optional_bool(args, "bake_maps", true)?;
+    if let Some(res) = optional_u32(args, "resolution")? {
+        opts.bake_resolution = res;
+    }
+    if let Some(ao_samples) = optional_u32(args, "ao_samples")? {
+        opts.bake_ao_samples = ao_samples;
+    }
+    if let Some(rig_str) = optional_str(args, "auto_rig_preset")? {
+        opts.auto_rig_preset = Some(match rig_str {
+            "biped" => RigPreset::Biped,
+            "hero_biped" => RigPreset::HeroBiped,
+            "spine_chain" => RigPreset::SpineChain,
+            "hinge" => RigPreset::Hinge,
+            other => {
+                return Err(format!(
+                    "invalid bake_pbr_maps auto_rig_preset {other:?}; expected biped, hero_biped, spine_chain, or hinge"
+                )
+                .into());
+            }
+        });
+    }
+    if let Some(raw_ratios) = args.get("lod_ratios").filter(|v| !v.is_null()) {
+        let arr = raw_ratios
+            .as_array()
+            .ok_or("bake_pbr_maps 'lod_ratios' must be an array of numbers")?;
+        let mut ratios = Vec::with_capacity(arr.len());
+        for item in arr {
+            let v = item
+                .as_f64()
+                .ok_or("bake_pbr_maps 'lod_ratios' entries must be numbers")?;
+            ratios.push(v);
+        }
+        opts.lod_ratios = ratios;
+    }
+    opts.build_vhacd_colliders = optional_bool(args, "build_vhacd_colliders", false)?;
+    if let Some(comp_str) = optional_str(args, "texture_compression")? {
+        opts.texture_compression = match comp_str {
+            "ktx2_bc7" => RemixTextureCompression::Ktx2Bc7,
+            "ktx2_bc1" => RemixTextureCompression::Ktx2Bc1,
+            "none" => RemixTextureCompression::None,
+            other => {
+                return Err(format!(
+                    "invalid bake_pbr_maps texture_compression {other:?}; expected ktx2_bc7, ktx2_bc1, or none"
+                )
+                .into());
+            }
+        };
+    }
+
+    let use_gpu = optional_bool(args, "use_gpu", false)?;
+    let export_moldpack_path =
+        optional_str(args, "export_moldpack_path")?.map(std::path::PathBuf::from);
+    let export_glb_path = optional_str(args, "export_glb_path")?.map(std::path::PathBuf::from);
+
+    let high_poly = mesh.clone();
+    let (remixed, executor) = crate::remix_cmd::run_remix_pipeline(&high_poly, &opts, use_gpu)?;
+
+    if let Some(ref mp_path) = export_moldpack_path {
+        super::super::tools::write_bytes_atomic(mp_path, &remixed.moldpack_bytes)?;
+    }
+    if let Some(ref glb_path) = export_glb_path {
+        super::super::tools::write_bytes_atomic(glb_path, &remixed.glb_bytes)?;
+    }
+
+    let report = remixed.report;
+    let remixed_mesh = remixed.mesh;
+    let remixed_materials = remixed.materials;
+    let remixed_textures = remixed.embedded_textures;
+    let remixed_skin = remixed.skin;
+    let remixed_lods = remixed.lods;
+    let remixed_colliders = remixed.colliders;
+    let asset_name = opts.asset_name.clone();
+
+    let req_id = session.next_mcp_request_id("remix_asset");
+    let expected_rev = session.document.revision();
+    let commands = vec![DocumentCommand::Operation {
+        operation: Operation::Game(GameOperation::LoadMesh {
+            mesh: Box::new(remixed_mesh),
+            replace: true,
+            allow_self_intersections: false,
+        }),
+        output_prefix: Some("remixed".into()),
+    }];
+
+    session.apply_or_prepare_commands_with_assets(
+        req_id,
+        expected_rev,
+        commands,
+        false,
+        ResponseDetail::Compact,
+        |new_mesh, new_rev, assets| {
+            assets.clear();
+            assets.materials = remixed_materials;
+            assets.material_names.insert(asset_name, 0);
+            assets.embedded_textures = remixed_textures;
+            if let Some(skin) = remixed_skin {
+                assets.character_skin = Some(character_skin::rebind(new_mesh, new_rev, &skin)?);
+            }
+            for lod in remixed_lods {
+                assets.lods.push(crate::SessionLod {
+                    level: lod.level,
+                    target_triangles: lod.triangle_count,
+                    actual_triangles: lod.triangle_count,
+                    mesh: lod.mesh,
+                    max_distance_error: lod.max_distance_error,
+                    max_normal_error_deg: lod.max_normal_error_deg,
+                    source_revision: new_rev,
+                });
+            }
+            for col in remixed_colliders {
+                assets.colliders.push(crate::SessionCollider {
+                    name: col.name,
+                    kind: col.kind,
+                    mesh: col.mesh,
+                    bounds: (col.bounds.min, col.bounds.max),
+                    source_revision: new_rev,
+                });
+            }
+            Ok(())
+        },
+    )?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "remix_asset",
+        "executor": executor,
+        "revision": session.document.revision(),
+        "document_id": session.document.id(),
+        "export_moldpack_path": export_moldpack_path,
+        "export_glb_path": export_glb_path,
+        "report": report,
+    })))
+}
+
 fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "bake_pbr_maps")?;
     if let Some(expected_revision) = optional_u64(args, "expected_revision")? {
@@ -2774,10 +3008,13 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
                 "cleared": true,
             })));
         }
+        "remix_asset" => {
+            return call_remix_asset_in_session(session, args);
+        }
         "bake" => {}
         other => {
             return Err(format!(
-                "invalid bake_pbr_maps action {other:?}; expected \"bake\", \"capture_high_poly\", or \"clear_high_poly\""
+                "invalid bake_pbr_maps action {other:?}; expected \"bake\", \"capture_high_poly\", \"clear_high_poly\", or \"remix_asset\""
             )
             .into());
         }
