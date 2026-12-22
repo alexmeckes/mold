@@ -81,6 +81,12 @@ pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
     TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
 };
+pub mod remix;
+pub use remix::{
+    LodEntry, PrebakedRemixTextures, PreparedRemixMesh, RemixOptions, RemixReport,
+    RemixTextureCompression, RemixUvMode, RemixedAsset, finalize_remix_asset,
+    prepare_remix_low_poly, remix_mesh,
+};
 pub mod surface_detail;
 pub use surface_detail::{
     DetailPlacementMode, DetailStampKind, FaceBarycentricAnchor, StampedTangentFrame,
