@@ -3031,6 +3031,7 @@ pub fn procedural_clip(
     Ok(Clip {
         name: clip_name.to_owned(),
         keys,
+        events: Vec::new(),
     })
 }
 
@@ -3639,6 +3640,7 @@ mod tests {
                     pose: bent_pose,
                 },
             ],
+            events: Vec::new(),
         });
 
         let bytes = glb(&column, 1, &def, &game::export::Options::default()).unwrap();
@@ -3927,6 +3929,7 @@ mod tests {
                     pose: Pose::default(),
                 },
             ],
+            events: Vec::new(),
         });
 
         let bytes = glb(&mesh, 7, &def, &game::export::Options::default()).unwrap();

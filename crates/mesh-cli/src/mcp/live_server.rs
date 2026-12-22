@@ -1976,6 +1976,7 @@ mod tests {
                         },
                     },
                 ],
+                events: Vec::new(),
             }],
         };
 
@@ -2151,6 +2152,7 @@ mod tests {
                         },
                     },
                 ],
+                events: Vec::new(),
             }],
         };
 

@@ -343,7 +343,7 @@ pub fn build_character_base(
                     .extend(fids.iter().copied()),
                 "leg_f" => {
                     for &fid in fids {
-                        if centroid_of(fid)[0] < 0.0 {
+                        if centroid_of(fid)[0] >= 0.0 {
                             leg_fl.push(fid);
                         } else {
                             leg_fr.push(fid);
@@ -352,7 +352,7 @@ pub fn build_character_base(
                 }
                 "leg_b" => {
                     for &fid in fids {
-                        if centroid_of(fid)[0] < 0.0 {
+                        if centroid_of(fid)[0] >= 0.0 {
                             leg_bl.push(fid);
                         } else {
                             leg_br.push(fid);
@@ -514,7 +514,7 @@ pub fn build_character_base(
             }
             "arm" => {
                 for &fid in fids {
-                    if centroid_of(fid)[0] < 0.0 {
+                    if centroid_of(fid)[0] >= 0.0 {
                         arm_l.push(fid);
                     } else {
                         arm_r.push(fid);
@@ -523,7 +523,7 @@ pub fn build_character_base(
             }
             "hand" => {
                 for &fid in fids {
-                    if centroid_of(fid)[0] < 0.0 {
+                    if centroid_of(fid)[0] >= 0.0 {
                         hand_l_buf.push(fid);
                     } else {
                         hand_r_buf.push(fid);
@@ -532,7 +532,7 @@ pub fn build_character_base(
             }
             "leg" => {
                 for &fid in fids {
-                    if centroid_of(fid)[0] < 0.0 {
+                    if centroid_of(fid)[0] >= 0.0 {
                         leg_l.push(fid);
                     } else {
                         leg_r.push(fid);
@@ -541,7 +541,7 @@ pub fn build_character_base(
             }
             "foot" => {
                 for &fid in fids {
-                    if centroid_of(fid)[0] < 0.0 {
+                    if centroid_of(fid)[0] >= 0.0 {
                         foot_l.push(fid);
                     } else {
                         foot_r.push(fid);
@@ -572,8 +572,11 @@ pub fn build_character_base(
         v.dedup();
     }
 
-    let hand_r = scale3(lm.hand_grip_r, scale);
-    let hand_l = [-hand_r[0], hand_r[1], hand_r[2]];
+    // Match auto_rig.rs Biped/HeroBiped chirality (+X = anatomical left `_l`, -X = right `_r`).
+    let hand_pos = scale3(lm.hand_grip_r, scale);
+    let hand_x = hand_pos[0].abs();
+    let hand_l = [hand_x, hand_pos[1], hand_pos[2]];
+    let hand_r = [-hand_x, hand_pos[1], hand_pos[2]];
     let sockets = vec![
         CharacterSocket {
             name: "head_crown".into(),

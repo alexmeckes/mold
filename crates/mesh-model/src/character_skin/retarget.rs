@@ -458,6 +458,7 @@ pub fn retarget_clip(
     let clip = Clip {
         name: output_name.to_owned(),
         keys: out_keys,
+        events: source_clip.events.clone(),
     };
     let report = RetargetReport {
         clip_name: clip.name.clone(),
@@ -754,6 +755,7 @@ mod tests {
                     },
                 },
             ],
+            events: Vec::new(),
         };
 
         let (retargeted, report) =
@@ -787,6 +789,7 @@ mod tests {
         let empty_clip = Clip {
             name: "empty".into(),
             keys: vec![],
+            events: Vec::new(),
         };
         assert!(
             retarget_clip(
@@ -855,6 +858,7 @@ mod tests {
                     },
                 },
             ],
+            events: Vec::new(),
         };
 
         let mut bone_map = BTreeMap::new();

@@ -286,6 +286,37 @@ pub struct PoseKey {
     pub pose: Pose,
 }
 
+/// Semantic kind of a timed animation [`ClipEvent`].
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ClipEventKind {
+    HitFrame,
+    FootstepLeft,
+    FootstepRight,
+    VfxTrigger,
+    SoundCue,
+    Custom(String),
+}
+
+fn default_clip_event_weight() -> f32 {
+    1.0
+}
+
+/// Timed gameplay / audio / VFX / footstep event authored on an animation [`Clip`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ClipEvent {
+    pub time: f32,
+    pub kind: ClipEventKind,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bone: Option<String>,
+    #[serde(default = "default_clip_event_weight")]
+    pub weight: f32,
+}
+
 /// Named keyframed skeletal & morph animation clip.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -294,6 +325,9 @@ pub struct Clip {
     pub name: String,
     /// Discrete STEP keys. No continuous-time safety claim.
     pub keys: Vec<PoseKey>,
+    /// Optional timed gameplay/footstep/VFX/sound events authored on this clip.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<ClipEvent>,
 }
 
 /// Type alias for animation clips stored inside `MOLDPAK1` packs.

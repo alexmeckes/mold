@@ -363,9 +363,12 @@ fn animate_character_schema() -> Value {
                 "solve_two_bone_ik",
                 "solve_fabrik_ik",
                 "retarget_clip",
-                "bake_spring_chain"
+                "bake_spring_chain",
+                "lock_feet_ik",
+                "add_clip_events",
+                "bake_cloth_sim"
             ],
-            "description": "Skeletal posing, clip authoring/blending/retargeting, root-motion extraction, 2-bone or multi-bone FABRIK IK, or spring-chain baking action."
+            "description": "Skeletal posing, clip authoring/blending/retargeting, root-motion extraction, 2-bone/FABRIK IK, foot-IK ground locking, clip event tracks, or spring/cloth baking action."
         },
         "bones": {
             "type": "object",
@@ -453,7 +456,46 @@ fn animate_character_schema() -> Value {
         "max_angle_rad": { "type": "number", "minimum": 0.0, "maximum": std::f64::consts::PI, "default": 0.65 },
         "warmup_cycles": { "type": "integer", "minimum": 1, "maximum": 8, "default": 2 }
     });
-    for part in [part_a, part_b] {
+    let part_c = json!({
+        "left_chain": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Ordered [hip, knee, foot] left leg bone chain for action='lock_feet_ik'."
+        },
+        "right_chain": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Ordered [hip, knee, foot] right leg bone chain for action='lock_feet_ik'."
+        },
+        "stance_height_threshold": { "type": "number", "minimum": 0.0, "default": 0.06 },
+        "ground_z": { "type": "number", "default": 0.0 },
+        "emit_footstep_events": { "type": "boolean", "default": true },
+        "events": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "time": { "type": "number", "minimum": 0.0 },
+                    "kind": { "type": "string" },
+                    "name": { "type": "string" },
+                    "bone": { "type": "string" },
+                    "weight": { "type": "number", "default": 1.0 }
+                },
+                "required": ["time", "kind", "name"],
+                "additionalProperties": false
+            },
+            "description": "Clip events to add for action='add_clip_events'."
+        },
+        "replace_events": { "type": "boolean", "default": false },
+        "substeps": { "type": "integer", "minimum": 1, "maximum": 64, "default": 8 },
+        "particle_radius": { "type": "number", "minimum": 0.0, "default": 0.015 },
+        "auto_body_capsules": { "type": "boolean", "default": true }
+    });
+    for part in [part_a, part_b, part_c] {
         if let Value::Object(m) = part {
             props.extend(m);
         }
@@ -1230,6 +1272,7 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     let clip = character_skin::Clip {
         name: clip_name.clone(),
         keys: pose_keys,
+        events: Vec::new(),
     };
 
     let mut updated = def.clone();
@@ -5047,6 +5090,255 @@ fn call_retarget_clip(session: &mut Session, args: &Map<String, Value>) -> Resul
     })))
 }
 
+fn parse_clip_event_kind(raw: &str) -> character_skin::ClipEventKind {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "hit_frame" => character_skin::ClipEventKind::HitFrame,
+        "footstep_left" => character_skin::ClipEventKind::FootstepLeft,
+        "footstep_right" => character_skin::ClipEventKind::FootstepRight,
+        "vfx_trigger" => character_skin::ClipEventKind::VfxTrigger,
+        "sound_cue" => character_skin::ClipEventKind::SoundCue,
+        other => character_skin::ClipEventKind::Custom(other.to_string()),
+    }
+}
+
+fn call_lock_feet_ik(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "animate_character")?;
+    let def = active_skin(session)?.clone();
+    let mesh = session.document.mesh().clone();
+    let rev = session.active_content_revision();
+    let clip_name = require_str(args, "clip_name")?;
+    let src_clip = def
+        .clips
+        .iter()
+        .find(|c| c.name == clip_name)
+        .ok_or_else(|| format!("unknown animation clip '{clip_name}'"))?
+        .clone();
+
+    let mut opts = character_skin::FootIkLockOptions::default();
+    if let Some(raw) = args.get("left_chain") {
+        opts.left_chain = serde_json::from_value(raw.clone())
+            .map_err(|e| format!("'left_chain' must be a 3-string array: {e}"))?;
+    }
+    if let Some(raw) = args.get("right_chain") {
+        opts.right_chain = serde_json::from_value(raw.clone())
+            .map_err(|e| format!("'right_chain' must be a 3-string array: {e}"))?;
+    }
+    if let Some(v) = optional_f64(args, "stance_height_threshold")? {
+        opts.stance_height_threshold = v as f32;
+    }
+    if let Some(v) = optional_f64(args, "ground_z")? {
+        opts.ground_z = v as f32;
+    }
+    opts.emit_footstep_events = optional_bool(args, "emit_footstep_events", true)?;
+
+    let (mut locked_clip, report) =
+        character_skin::lock_feet_to_ground(&def, &src_clip, None, &opts)?;
+    let out_name = optional_str(args, "output_clip_name")?
+        .unwrap_or(clip_name)
+        .to_string();
+    let replace_clip = optional_bool(args, "replace_clip", true)?;
+    locked_clip.name = out_name.clone();
+
+    let mut updated = def;
+    if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == out_name) {
+        if replace_clip {
+            *existing = locked_clip;
+        } else {
+            return Err(format!("clip '{out_name}' already exists (set replace_clip=true)").into());
+        }
+    } else {
+        updated.clips.push(locked_clip);
+    }
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(&mesh, rev, &updated)?)
+    })?;
+    commit_updated_skin(session, updated)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "lock_feet_ik",
+        "clip_name": out_name,
+        "report": report,
+    })))
+}
+
+fn call_add_clip_events(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "animate_character")?;
+    let mut updated = active_skin(session)?.clone();
+    let mesh = session.document.mesh().clone();
+    let rev = session.active_content_revision();
+    let clip_name = require_str(args, "clip_name")?;
+    let raw_events = args
+        .get("events")
+        .and_then(Value::as_array)
+        .ok_or("animate_character(action='add_clip_events') requires 'events' array")?;
+    let replace_events = optional_bool(args, "replace_events", false)?;
+
+    let mut parsed = Vec::with_capacity(raw_events.len());
+    for (idx, item) in raw_events.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("events[{idx}] must be an object"))?;
+        let time = obj
+            .get("time")
+            .and_then(Value::as_f64)
+            .ok_or_else(|| format!("events[{idx}] requires numeric 'time'"))?
+            as f32;
+        let kind_str = obj
+            .get("kind")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("events[{idx}] requires string 'kind'"))?;
+        let name = obj
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("events[{idx}] requires string 'name'"))?
+            .to_string();
+        let bone = obj
+            .get("bone")
+            .and_then(Value::as_str)
+            .map(ToString::to_string);
+        let weight = obj.get("weight").and_then(Value::as_f64).unwrap_or(1.0) as f32;
+        parsed.push(character_skin::ClipEvent {
+            time,
+            kind: parse_clip_event_kind(kind_str),
+            name,
+            bone,
+            weight,
+        });
+    }
+
+    let clip = updated
+        .clips
+        .iter_mut()
+        .find(|c| c.name == clip_name)
+        .ok_or_else(|| format!("unknown animation clip '{clip_name}'"))?;
+    if replace_events {
+        clip.events = parsed;
+    } else {
+        clip.events.extend(parsed);
+    }
+    clip.events.sort_by(|a, b| {
+        a.time
+            .total_cmp(&b.time)
+            .then_with(|| a.kind.cmp(&b.kind))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    let events_out = clip.events.clone();
+
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(&mesh, rev, &updated)?)
+    })?;
+    commit_updated_skin(session, updated)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "add_clip_events",
+        "clip_name": clip_name,
+        "event_count": events_out.len(),
+        "events": events_out,
+    })))
+}
+
+fn call_bake_cloth_sim(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "animate_character")?;
+    let def = active_skin(session)?.clone();
+    let mesh = session.document.mesh().clone();
+    let rev = session.active_content_revision();
+    let clip_name = require_str(args, "clip_name")?;
+    let src_clip = def
+        .clips
+        .iter()
+        .find(|c| c.name == clip_name)
+        .ok_or_else(|| format!("unknown animation clip '{clip_name}'"))?
+        .clone();
+
+    let raw_bones = args
+        .get("bone_names")
+        .ok_or("animate_character(action='bake_cloth_sim') requires 'bone_names' array")?;
+    let bone_names: Vec<String> = serde_json::from_value(raw_bones.clone())
+        .map_err(|e| format!("'bone_names' must be a string array: {e}"))?;
+
+    let mut cfg = character_skin::ClothChainConfig {
+        name: optional_str(args, "spring_name")?
+            .unwrap_or("cape")
+            .to_string(),
+        bone_names: bone_names.clone(),
+        ..character_skin::ClothChainConfig::default()
+    };
+    if let Some(v) = optional_f64(args, "stiffness")? {
+        cfg.stiffness = (v as f32).clamp(0.0, 1.0);
+    }
+    if let Some(v) = optional_f64(args, "damping")? {
+        cfg.damping = v as f32;
+    }
+    if let Some(v) = optional_u64(args, "substeps")? {
+        cfg.substeps = v as usize;
+    }
+    if let Some(v) = optional_u64(args, "warmup_cycles")? {
+        cfg.warmup_cycles = v as usize;
+    }
+    if let Some(v) = optional_f64(args, "particle_radius")? {
+        cfg.particle_radius = v as f32;
+    }
+    if let Some(raw_g) = args.get("gravity") {
+        cfg.gravity = serde_json::from_value(raw_g.clone())
+            .map_err(|e| format!("'gravity' must be [x, y, z]: {e}"))?;
+    }
+    if let Some(raw_w) = args.get("wind") {
+        cfg.wind = serde_json::from_value(raw_w.clone())
+            .map_err(|e| format!("'wind' must be [x, y, z]: {e}"))?;
+    }
+    if optional_bool(args, "auto_body_capsules", true)? {
+        let cloth_set: BTreeSet<&str> = bone_names.iter().map(String::as_str).collect();
+        if let Some(ragdoll) = session.document.game_assets().character_ragdoll.clone() {
+            cfg.collision_capsules = ragdoll
+                .capsules
+                .into_iter()
+                .filter(|c| !cloth_set.contains(c.bone_name.as_str()))
+                .collect();
+        } else if let Ok(ragdoll) = character_skin::fit_ragdoll_capsules(
+            &mesh,
+            &def,
+            &character_skin::RagdollOptions::default(),
+        ) {
+            cfg.collision_capsules = ragdoll
+                .capsules
+                .into_iter()
+                .filter(|c| !cloth_set.contains(c.bone_name.as_str()))
+                .collect();
+        }
+    }
+
+    let (mut baked_clip, report) = character_skin::bake_cloth_sim_to_clip(&def, &src_clip, &[cfg])?;
+    let out_name = optional_str(args, "output_clip_name")?
+        .unwrap_or(clip_name)
+        .to_string();
+    let replace_clip = optional_bool(args, "replace_clip", true)?;
+    baked_clip.name = out_name.clone();
+
+    let mut updated = def;
+    if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == out_name) {
+        if replace_clip {
+            *existing = baked_clip;
+        } else {
+            return Err(format!("clip '{out_name}' already exists (set replace_clip=true)").into());
+        }
+    } else {
+        updated.clips.push(baked_clip);
+    }
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(&mesh, rev, &updated)?)
+    })?;
+    commit_updated_skin(session, updated)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "bake_cloth_sim",
+        "clip_name": out_name,
+        "report": report,
+    })))
+}
+
 fn call_clear(session: &mut Session) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "rig_and_skin")?;
     session.commit_game_assets_update(|assets, _| {
@@ -5440,6 +5732,9 @@ pub(super) fn call_rig_tool(
             "fit_equipment" => call_fit_equipment(session, args),
             "audit_pose_clipping" => call_audit_pose_clipping(session, args),
             "resolve_pose_clipping" => call_resolve_pose_clipping(session, args),
+            "lock_feet_ik" => call_lock_feet_ik(session, args),
+            "add_clip_events" => call_add_clip_events(session, args),
+            "bake_cloth_sim" => call_bake_cloth_sim(session, args),
             other => Err(format!(
                 "invalid character_sculpt action {other:?}; expected \"build_character_base\", \"sdf_sculpt\", \"quad_retopo\", \"extract_garment_shell\", \"add_hair\", \"compose_character\", \"mask_body_regions\", \"fit_equipment\", \"audit_pose_clipping\", or \"resolve_pose_clipping\""
             )
@@ -5455,8 +5750,11 @@ pub(super) fn call_rig_tool(
             "solve_fabrik_ik" => call_solve_fabrik_ik(args),
             "retarget_clip" => call_retarget_clip(session, args),
             "bake_spring_chain" => call_bake_spring_chain(session, args),
+            "lock_feet_ik" => call_lock_feet_ik(session, args),
+            "add_clip_events" => call_add_clip_events(session, args),
+            "bake_cloth_sim" => call_bake_cloth_sim(session, args),
             other => Err(format!(
-                "invalid animate_character action {other:?}; expected \"test_pose\", \"add_clip\", \"add_procedural_clip\", \"blend_clips\", \"extract_root_motion\", \"solve_two_bone_ik\", \"solve_fabrik_ik\", \"retarget_clip\", or \"bake_spring_chain\""
+                "invalid animate_character action {other:?}; expected \"test_pose\", \"add_clip\", \"add_procedural_clip\", \"blend_clips\", \"extract_root_motion\", \"solve_two_bone_ik\", \"solve_fabrik_ik\", \"retarget_clip\", \"bake_spring_chain\", \"lock_feet_ik\", \"add_clip_events\", or \"bake_cloth_sim\""
             )
             .into()),
         },
@@ -5503,6 +5801,9 @@ pub(super) fn call_rig_tool(
             "fit_equipment" => call_fit_equipment(session, args),
             "audit_pose_clipping" => call_audit_pose_clipping(session, args),
             "resolve_pose_clipping" => call_resolve_pose_clipping(session, args),
+            "lock_feet_ik" => call_lock_feet_ik(session, args),
+            "add_clip_events" => call_add_clip_events(session, args),
+            "bake_cloth_sim" => call_bake_cloth_sim(session, args),
             "bake_spring_chain" => call_bake_spring_chain(session, args),
             other => Err(format!(
                 "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"transfer_weights\", \"attach_rigid\", \"mirror_weights\", \"add_socket\", \"fit_ragdoll\", \"inspect_rig\", \"export_skinned_glb\", \"export_skinned_moldpack\", or \"clear\""
