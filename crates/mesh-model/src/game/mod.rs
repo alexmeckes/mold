@@ -13,8 +13,8 @@ pub use material_graph::{
     OutputPbrPins, PinType, VoronoiMode, evaluate_material_graph, mossy_carved_stone_graph,
     stitched_leather_graph, worn_painted_armor_graph,
 };
-pub mod bc7;
-pub mod texture_compress;
+pub use mesh_textures::bc7;
+pub use mesh_textures::texture_compress;
 pub use texture_compress::{
     BcnFormat, KTX2_IDENTIFIER, Ktx2LevelInfo, Ktx2Summary, MipLevel, VK_FORMAT_BC1_RGB_SRGB_BLOCK,
     VK_FORMAT_BC1_RGB_UNORM_BLOCK, VK_FORMAT_BC4_UNORM_BLOCK, VK_FORMAT_BC5_UNORM_BLOCK,
@@ -66,10 +66,6 @@ pub mod character_compose;
 pub use character_compose::{
     CharacterPartInput, ComposeCharacterOptions, ComposedCharacterResult, compose_skinned_character,
 };
-pub mod trim_sheet;
-pub use trim_sheet::{
-    TrimBand, TrimSheetReport, TrimSheetSpec, auto_assign_architectural_bands, unwrap_to_trim_sheet,
-};
 pub mod wardrobe;
 pub use wardrobe::{
     BodyMaskReport, ClipFrameClippingSample, EquipmentFitReport, EquipmentPieceInput,
@@ -84,14 +80,6 @@ pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
     TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
-};
-pub mod zone_compiler;
-pub use zone_compiler::{
-    CompiledZone, ResolvedStructureTransform, ScatterPropKind, SocketSnapSpec,
-    TerrainFoundationSpec, TerrainOpeningSpec, TerrainRoadSpec, TerrainTerraceSpec,
-    ZoneCompileReport, ZoneManifest, ZoneModularKitSpec, ZoneOffMeshLinkSpec, ZonePoiCheck,
-    ZonePoiSpec, ZoneScatterSpec, ZoneSightlineCheck, ZoneSightlineSpec, ZoneStructurePlacement,
-    ZoneTerrainSpec, ZoneValidationReport, ZoneValidationSpec, compile_zone, validate_zone_spatial,
 };
 pub mod surface_detail;
 pub use surface_detail::{

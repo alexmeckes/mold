@@ -1,11 +1,12 @@
-use mesh_model::game::{
-    ModularKitOptions, ModularPieceKind, SocketSnapSpec, TerrainFoundationSpec, TerrainRoadSpec,
-    TrimSheetSpec, ZoneManifest, ZonePoiSpec, ZoneSightlineSpec, ZoneStructurePlacement,
-    auto_assign_architectural_bands, build_modular_kit, compile_zone, unwrap_to_trim_sheet,
-};
+use mesh_model::game::{ModularKitOptions, ModularPieceKind, build_modular_kit};
 use mesh_model::moldpack::{
     MOLDPAK_FLAG_COMPRESSED_TEXTURES, MOLDPAK_FLAG_INDEXED, MOLDPAK_FLAG_WORLD_PHYSICS_NAV,
     MemoryPackSource, MoldPack,
+};
+use mesh_world::{
+    SocketSnapSpec, TerrainFoundationSpec, TerrainRoadSpec, TrimSheetSpec, ZoneManifest,
+    ZonePoiSpec, ZoneSightlineSpec, ZoneStructurePlacement, auto_assign_architectural_bands,
+    compile_zone, unwrap_to_trim_sheet,
 };
 use mold_runtime::{WorldStreamer, WorldStreamerConfig};
 use std::collections::BTreeSet;

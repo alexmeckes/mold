@@ -1,7 +1,7 @@
 //! `mold compile-zone <manifest.json> --out <zone.moldpack> [--report <report.json>]` CLI subcommand.
 
 use crate::Result;
-use mesh_model::game::{ZoneManifest, compile_zone};
+use mesh_world::{ZoneManifest, compile_zone};
 use serde_json::json;
 use std::path::PathBuf;
 

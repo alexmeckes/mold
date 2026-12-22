@@ -13,7 +13,7 @@
 //! Each 4×4 block evaluates Mode 6 and (for opaque blocks with nonzero error) the top-ranked
 //! 2-subset partitions in Modes 1 and 3, selecting the strictly lowest RGBA SSE block.
 
-use crate::{ModelError, invalid};
+use crate::{TextureError, invalid};
 
 /// BC7 2-bit interpolation weights (Khronos Data Format Specification).
 const WEIGHTS_2: [u16; 4] = [0, 21, 43, 64];
@@ -1181,7 +1181,11 @@ pub fn decode_bc7_block(block: &[u8; 16]) -> [[u8; 4]; 16] {
 }
 
 /// Encodes an RGBA8 image into packed 16-byte BC7 blocks.
-pub fn encode_bc7_image_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn encode_bc7_image_rgba(
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC7 encoding requires nonzero dimensions"));
     }
@@ -1217,7 +1221,7 @@ pub fn encode_bc7_image_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec
 }
 
 /// Encodes an RGB8 image into packed 16-byte BC7 blocks (setting alpha = 255).
-pub fn encode_bc7_image_rgb(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn encode_bc7_image_rgb(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC7 encoding requires nonzero dimensions"));
     }
@@ -1240,7 +1244,7 @@ pub fn encode_bc7_image_rgb(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u
 }
 
 /// Decodes packed 16-byte BC7 blocks into an interleaved RGBA8 image.
-pub fn decode_bc7_image_rgba(width: u32, height: u32, bc7: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn decode_bc7_image_rgba(width: u32, height: u32, bc7: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC7 decoding requires nonzero dimensions"));
     }

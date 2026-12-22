@@ -461,6 +461,7 @@ dependencies = [
  "mesh-gpu",
  "mesh-model",
  "mesh-render",
+ "mesh-world",
  "mold-runtime",
  "png",
  "schemars",
@@ -509,6 +510,7 @@ name = "mesh-model"
 version = "0.1.0"
 dependencies = [
  "mesh-core",
+ "mesh-textures",
  "mikktspace",
  "mold-presets",
  "mold-runtime",
@@ -539,6 +541,26 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "mesh-textures"
+version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "mesh-world"
+version = "0.1.0"
+dependencies = [
+ "mesh-model",
+ "mold-runtime",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -577,6 +599,8 @@ dependencies = [
  "mesh-core",
  "mesh-document",
  "mesh-model",
+ "mesh-textures",
+ "mesh-world",
  "mold-presets",
  "mold-runtime",
  "serde",

@@ -7,8 +7,8 @@ use mesh_model::{
     game::{
         CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
         GameOperation, HeightfieldDiagonal, MaterialPreset, ModularKitOptions, ModularPieceKind,
-        Surface, TiledTerrainOptions, TopCoatKind, ZoneManifest, build_catenary_cable,
-        build_foliage_cards, build_modular_kit, build_tiled_terrain, compile_zone,
+        Surface, TiledTerrainOptions, TopCoatKind, build_catenary_cable, build_foliage_cards,
+        build_modular_kit, build_tiled_terrain,
     },
     leaf_blade::{LeafBladeParams, LeafStation, LeafTip},
     moldpack::{MOLDPAK_FLAG_INDEXED, MoldPack},
@@ -26,6 +26,7 @@ use mesh_model::{
     vcolor::{CarveKind, CarvePathOptions, VertexColorMode, carve_heightfield_path},
     wall_path::{WallOpening, WallOpeningPosition, WallPathParams},
 };
+use mesh_world::{ZoneManifest, compile_zone};
 use std::f64::consts::{PI, TAU};
 use std::path::Path;
 

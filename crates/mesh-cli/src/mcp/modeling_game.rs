@@ -1532,10 +1532,10 @@ fn compile_unwrap_and_pack_uvs(
                     "unwrap_and_pack_uvs(mode='trim_sheet') only supports channel=0 (UV0)".into(),
                 );
             }
-            let spec: mesh_model::game::TrimSheetSpec = match args.get("trim_sheet") {
+            let spec: mesh_world::TrimSheetSpec = match args.get("trim_sheet") {
                 Some(v) if !v.is_null() => serde_json::from_value(v.clone())
                     .map_err(|e| format!("invalid trim_sheet spec: {e}"))?,
-                _ => mesh_model::game::TrimSheetSpec::medieval_stone_kit(),
+                _ => mesh_world::TrimSheetSpec::medieval_stone_kit(),
             };
             spec.validate().map_err(|e| e.to_string())?;
             let default_band = optional_str(args, "band")?
@@ -1548,15 +1548,11 @@ fn compile_unwrap_and_pack_uvs(
                     .map(|fid| (fid, explicit_band.to_owned()))
                     .collect()
             } else {
-                mesh_model::game::auto_assign_architectural_bands(&content.mesh, &spec)
+                mesh_world::auto_assign_architectural_bands(&content.mesh, &spec)
             };
-            let (unwrapped, trim_rep) = mesh_model::game::unwrap_to_trim_sheet(
-                &content.mesh,
-                &spec,
-                &face_bands,
-                &default_band,
-            )
-            .map_err(|e| e.to_string())?;
+            let (unwrapped, trim_rep) =
+                mesh_world::unwrap_to_trim_sheet(&content.mesh, &spec, &face_bands, &default_band)
+                    .map_err(|e| e.to_string())?;
             lscm_report_json = Some(serde_json::to_value(&trim_rep)?);
             commands.push(DocumentCommand::Operation {
                 operation: Operation::Game(GameOperation::LoadMesh {

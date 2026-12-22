@@ -5,9 +5,37 @@
 //! multiple modular pieces (walls, archways, pillars, stairs, beams) share **1 single material
 //! slot + 1 shared trim sheet** with zero cross-band UV bleed.
 
-use crate::{FaceId, ModelError, PolyMesh, cross, dot, invalid, sub};
+use mesh_model::{FaceId, ModelError, PolyMesh};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+
+#[inline]
+fn invalid(s: impl Into<String>) -> ModelError {
+    ModelError::Invalid(s.into())
+}
+
+#[inline]
+fn sub(a: [f32; 3], b: [f32; 3]) -> [f64; 3] {
+    [
+        f64::from(a[0]) - f64::from(b[0]),
+        f64::from(a[1]) - f64::from(b[1]),
+        f64::from(a[2]) - f64::from(b[2]),
+    ]
+}
+
+#[inline]
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+#[inline]
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
 
 /// Single horizontal strip in a [`TrimSheetSpec`] texture atlas.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -218,7 +246,7 @@ fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     }
 }
 
-fn face_normal(mesh: &PolyMesh, verts: &[crate::VertexId]) -> [f64; 3] {
+fn face_normal(mesh: &PolyMesh, verts: &[mesh_model::VertexId]) -> [f64; 3] {
     let mut n = [0.0f64; 3];
     let count = verts.len();
     for i in 0..count {

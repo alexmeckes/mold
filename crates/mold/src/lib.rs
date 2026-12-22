@@ -205,6 +205,8 @@ pub use mesh_model::{
         bake_navmesh, bake_octahedral_impostor, bake_trimesh_bvh,
     },
 };
+pub use mesh_textures;
+pub use mesh_world;
 
 /// Convenient glob import for everyday Mold modeling and engine asset pipelines.
 pub mod prelude {

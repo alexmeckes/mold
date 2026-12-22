@@ -1,0 +1,11 @@
+[package]
+name = "mesh-textures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure-safe-Rust GPU block texture compression (BC1/BC4/BC5/BC7), mipmaps, and KTX2 containers."
+
+[dependencies]
+serde.workspace = true
+schemars.workspace = true
+thiserror.workspace = true

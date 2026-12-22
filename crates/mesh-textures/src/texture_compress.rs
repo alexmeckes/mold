@@ -5,11 +5,11 @@
 //! All encoders are `#![forbid(unsafe_code)]`, zero-dependency, deterministic, and
 //! `wasm32`-compatible.
 
-pub use super::bc7::{
+pub use crate::bc7::{
     bc7_block_mode, decode_bc7_block, decode_bc7_image_rgba, encode_bc7_block,
     encode_bc7_image_rgb, encode_bc7_image_rgba,
 };
-use crate::{ModelError, invalid};
+use crate::{TextureError, invalid};
 use serde::{Deserialize, Serialize};
 
 /// Khronos KTX2 12-byte magic identifier (`\xABKTX 20\xBB\r\n\x1A\n`).
@@ -117,7 +117,7 @@ pub fn generate_mipmaps_rgba(
     width: u32,
     height: u32,
     rgba: &[u8],
-) -> Result<Vec<MipLevel>, ModelError> {
+) -> Result<Vec<MipLevel>, TextureError> {
     generate_mipmaps_channels(width, height, rgba, 4)
 }
 
@@ -126,7 +126,7 @@ pub fn generate_mipmaps_rgb(
     width: u32,
     height: u32,
     rgb: &[u8],
-) -> Result<Vec<MipLevel>, ModelError> {
+) -> Result<Vec<MipLevel>, TextureError> {
     generate_mipmaps_channels(width, height, rgb, 3)
 }
 
@@ -135,7 +135,7 @@ pub fn generate_mipmaps_gray(
     width: u32,
     height: u32,
     gray: &[u8],
-) -> Result<Vec<MipLevel>, ModelError> {
+) -> Result<Vec<MipLevel>, TextureError> {
     generate_mipmaps_channels(width, height, gray, 1)
 }
 
@@ -144,7 +144,7 @@ pub fn generate_mipmaps_rg(
     width: u32,
     height: u32,
     rg: &[u8],
-) -> Result<Vec<MipLevel>, ModelError> {
+) -> Result<Vec<MipLevel>, TextureError> {
     generate_mipmaps_channels(width, height, rg, 2)
 }
 
@@ -153,7 +153,7 @@ fn generate_mipmaps_channels(
     height: u32,
     data: &[u8],
     channels: usize,
-) -> Result<Vec<MipLevel>, ModelError> {
+) -> Result<Vec<MipLevel>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid(
             "mipmap generation requires nonzero width and height",
@@ -342,7 +342,7 @@ pub fn decode_bc4_block(block: &[u8; 8]) -> [u8; 16] {
 }
 
 /// Encodes a single-channel R8 image into packed BC4 blocks (8 bytes per 4×4 block).
-pub fn encode_bc4_image(width: u32, height: u32, gray: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn encode_bc4_image(width: u32, height: u32, gray: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC4 encoding requires nonzero dimensions"));
     }
@@ -371,7 +371,7 @@ pub fn encode_bc4_image(width: u32, height: u32, gray: &[u8]) -> Result<Vec<u8>,
 }
 
 /// Decodes packed BC4 blocks into a single-channel R8 image.
-pub fn decode_bc4_image(width: u32, height: u32, bc4: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn decode_bc4_image(width: u32, height: u32, bc4: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC4 decoding requires nonzero dimensions"));
     }
@@ -414,7 +414,7 @@ pub fn decode_bc4_image(width: u32, height: u32, bc4: &[u8]) -> Result<Vec<u8>, 
 // ============================================================================
 
 /// Encodes a 2-channel RG8 image into packed BC5 blocks (16 bytes per 4×4 block).
-pub fn encode_bc5_image(width: u32, height: u32, rg: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn encode_bc5_image(width: u32, height: u32, rg: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC5 encoding requires nonzero dimensions"));
     }
@@ -449,7 +449,7 @@ pub fn encode_bc5_image(width: u32, height: u32, rg: &[u8]) -> Result<Vec<u8>, M
 }
 
 /// Decodes packed BC5 blocks into an interleaved 2-channel RG8 image.
-pub fn decode_bc5_image(width: u32, height: u32, bc5: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn decode_bc5_image(width: u32, height: u32, bc5: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC5 decoding requires nonzero dimensions"));
     }
@@ -493,7 +493,7 @@ pub fn decode_bc5_image(width: u32, height: u32, bc5: &[u8]) -> Result<Vec<u8>, 
 }
 
 /// Extracts the RG channels from an RGB8 tangent-space normal map into a 2-channel RG8 buffer.
-pub fn rgb_to_rg(rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn rgb_to_rg(rgb: &[u8]) -> Result<Vec<u8>, TextureError> {
     if !rgb.len().is_multiple_of(3) {
         return Err(invalid("rgb_to_rg input length must be a multiple of 3"));
     }
@@ -767,7 +767,7 @@ pub fn decode_bc1_block(block: &[u8; 8]) -> [[u8; 3]; 16] {
 }
 
 /// Encodes an RGB8 image into packed BC1 blocks (8 bytes per 4×4 block).
-pub fn encode_bc1_image(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn encode_bc1_image(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC1 encoding requires nonzero dimensions"));
     }
@@ -799,7 +799,11 @@ pub fn encode_bc1_image(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, 
 }
 
 /// Encodes an RGBA8 image into packed BC1 RGB blocks (dropping alpha).
-pub fn encode_bc1_image_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn encode_bc1_image_rgba(
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+) -> Result<Vec<u8>, TextureError> {
     let w = width as usize;
     let h = height as usize;
     if width == 0 || height == 0 || rgba.len() != w * h * 4 {
@@ -815,7 +819,7 @@ pub fn encode_bc1_image_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec
 }
 
 /// Decodes packed BC1 blocks into an interleaved RGB8 image.
-pub fn decode_bc1_image(width: u32, height: u32, bc1: &[u8]) -> Result<Vec<u8>, ModelError> {
+pub fn decode_bc1_image(width: u32, height: u32, bc1: &[u8]) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 {
         return Err(invalid("BC1 decoding requires nonzero dimensions"));
     }
@@ -917,7 +921,7 @@ fn write_ktx2_container(
     vk_format: u32,
     block_bytes: usize,
     mip_payloads: &[Vec<u8>],
-) -> Result<Vec<u8>, ModelError> {
+) -> Result<Vec<u8>, TextureError> {
     if width == 0 || height == 0 || mip_payloads.is_empty() {
         return Err(invalid(
             "KTX2 requires nonzero dimensions and >= 1 mip level",
@@ -992,7 +996,7 @@ pub fn write_ktx2_bc1(
     rgb: &[u8],
     generate_mips: bool,
     srgb: bool,
-) -> Result<Vec<u8>, ModelError> {
+) -> Result<Vec<u8>, TextureError> {
     let mips = if generate_mips {
         generate_mipmaps_rgb(width, height, rgb)?
     } else {
@@ -1023,7 +1027,7 @@ pub fn write_ktx2_bc4(
     height: u32,
     gray: &[u8],
     generate_mips: bool,
-) -> Result<Vec<u8>, ModelError> {
+) -> Result<Vec<u8>, TextureError> {
     let mips = if generate_mips {
         generate_mipmaps_gray(width, height, gray)?
     } else {
@@ -1049,7 +1053,7 @@ pub fn write_ktx2_bc5(
     height: u32,
     rg: &[u8],
     generate_mips: bool,
-) -> Result<Vec<u8>, ModelError> {
+) -> Result<Vec<u8>, TextureError> {
     let mips = if generate_mips {
         generate_mipmaps_rg(width, height, rg)?
     } else {
@@ -1076,7 +1080,7 @@ pub fn write_ktx2_bc7(
     rgba: &[u8],
     generate_mips: bool,
     srgb: bool,
-) -> Result<Vec<u8>, ModelError> {
+) -> Result<Vec<u8>, TextureError> {
     let mips = if generate_mips {
         generate_mipmaps_rgba(width, height, rgba)?
     } else {
@@ -1106,7 +1110,7 @@ pub fn write_ktx2_bc7(
 }
 
 #[inline]
-fn read_u32_le(bytes: &[u8], off: usize) -> Result<u32, ModelError> {
+fn read_u32_le(bytes: &[u8], off: usize) -> Result<u32, TextureError> {
     let slice: [u8; 4] = bytes
         .get(off..off + 4)
         .ok_or_else(|| invalid("truncated KTX2 header"))?
@@ -1116,7 +1120,7 @@ fn read_u32_le(bytes: &[u8], off: usize) -> Result<u32, ModelError> {
 }
 
 #[inline]
-fn read_u64_le(bytes: &[u8], off: usize) -> Result<u64, ModelError> {
+fn read_u64_le(bytes: &[u8], off: usize) -> Result<u64, TextureError> {
     let slice: [u8; 8] = bytes
         .get(off..off + 8)
         .ok_or_else(|| invalid("truncated KTX2 level index"))?
@@ -1126,7 +1130,7 @@ fn read_u64_le(bytes: &[u8], off: usize) -> Result<u64, ModelError> {
 }
 
 /// Validates a KTX2 binary container and returns its header and mip level index summary.
-pub fn inspect_ktx2(bytes: &[u8]) -> Result<Ktx2Summary, ModelError> {
+pub fn inspect_ktx2(bytes: &[u8]) -> Result<Ktx2Summary, TextureError> {
     if bytes.len() < 80 {
         return Err(invalid("KTX2 buffer shorter than 80-byte header"));
     }
@@ -1195,7 +1199,7 @@ pub fn inspect_ktx2(bytes: &[u8]) -> Result<Ktx2Summary, ModelError> {
 }
 
 /// Extracts the raw compressed bytes of mip level `level` from a validated KTX2 container.
-pub fn extract_ktx2_level(bytes: &[u8], level: usize) -> Result<&[u8], ModelError> {
+pub fn extract_ktx2_level(bytes: &[u8], level: usize) -> Result<&[u8], TextureError> {
     let summary = inspect_ktx2(bytes)?;
     let info = summary
         .levels
@@ -1208,7 +1212,7 @@ pub fn extract_ktx2_level(bytes: &[u8], level: usize) -> Result<&[u8], ModelErro
 
 /// Computes Peak Signal-to-Noise Ratio (PSNR in dB) between two equal-length 8-bit buffers.
 /// Returns `f64::INFINITY` when images are bit-exact identical.
-pub fn compute_psnr_u8(original: &[u8], decoded: &[u8]) -> Result<f64, ModelError> {
+pub fn compute_psnr_u8(original: &[u8], decoded: &[u8]) -> Result<f64, TextureError> {
     if original.len() != decoded.len() || original.is_empty() {
         return Err(invalid(
             "compute_psnr_u8 requires nonempty equal-length buffers",
@@ -1227,7 +1231,7 @@ pub fn compute_psnr_u8(original: &[u8], decoded: &[u8]) -> Result<f64, ModelErro
 }
 
 /// Computes Root Mean Square Error (RMSE in 0..=255) between two equal-length 8-bit buffers.
-pub fn compute_rmse_u8(original: &[u8], decoded: &[u8]) -> Result<f64, ModelError> {
+pub fn compute_rmse_u8(original: &[u8], decoded: &[u8]) -> Result<f64, TextureError> {
     if original.len() != decoded.len() || original.is_empty() {
         return Err(invalid(
             "compute_rmse_u8 requires nonempty equal-length buffers",

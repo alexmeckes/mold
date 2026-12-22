@@ -1,0 +1,15 @@
+[package]
+name = "mesh-world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Declarative MMO zone/biome compiler, trim-sheet modular UV planner, and Stage-A spatial validation."
+
+[dependencies]
+mesh-model.workspace = true
+mold-runtime = { workspace = true, features = ["schemars"] }
+serde.workspace = true
+schemars.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

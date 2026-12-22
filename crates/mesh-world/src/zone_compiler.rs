@@ -13,31 +13,34 @@
 //! - Built-in Stage-A spatial validation ([`ZoneValidationReport`]): `NavMesh` reachability from
 //!   `entry_anchor` to every POI/spawner/portal plus `TrimeshBvh::raycast` landmark sightlines.
 
-use crate::game::export::{EmbeddedTextures, Material};
-use crate::game::synth::{
+use crate::trim_sheet::{TrimSheetSpec, auto_assign_architectural_bands, unwrap_to_trim_sheet};
+use mesh_model::game::export::{EmbeddedTextures, Material};
+use mesh_model::game::synth::{
     MaterialPreset, MaterialSynthOptions, TopCoatKind, apply_synthesized_maps_to_material,
     synthesize_pbr_material,
 };
-use crate::game::trim_sheet::{
-    TrimSheetSpec, auto_assign_architectural_bands, unwrap_to_trim_sheet,
-};
-use crate::game::world_kit::{ModularKitOptions, ModularPieceKind, build_modular_kit};
-use crate::moldpack::{
+use mesh_model::game::world_kit::{ModularKitOptions, ModularPieceKind, build_modular_kit};
+use mesh_model::moldpack::{
     MoldPack, MoldPackBuilder, PackAsset, PackCompressedTexture, PackMesh, PackScene,
     PackSceneInstance, PackSubMesh, WorldPhysicsNav, pack_asset_from_mesh,
 };
-use crate::world_compiler::{
+use mesh_model::world_compiler::{
     HlodOptions, ImpostorOptions, NavMeshBakeOptions, bake_chunk_hlod, bake_navmesh,
     bake_octahedral_impostor, bake_trimesh_bvh,
 };
-use crate::{
-    FaceShading, ModelError, PolyMesh, VertexId, add_face, add_vertex, invalid, rebuild_edges,
+use mesh_model::{
+    FaceShading, ModelError, PolyMesh, VertexId, add_face, add_vertex, rebuild_edges,
     rebuild_edges_with_boundary,
 };
 use mold_runtime::{Frame, NavMesh, NavPathScratch, OffMeshLink, TrimeshBvh};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
+
+#[inline]
+fn invalid(s: impl Into<String>) -> ModelError {
+    ModelError::Invalid(s.into())
+}
 
 // ============================================================================
 // Declarative Zone Manifest Schema

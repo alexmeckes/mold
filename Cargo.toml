@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/mesh-core", "crates/mesh-reference", "crates/mesh-gpu", "crates/mold-runtime", "crates/mold-presets", "crates/mesh-model", "crates/mesh-render", "crates/mesh-document", "crates/mesh-cli", "crates/mold"]
+members = ["crates/mesh-core", "crates/mesh-reference", "crates/mesh-textures", "crates/mesh-gpu", "crates/mold-runtime", "crates/mold-presets", "crates/mesh-model", "crates/mesh-world", "crates/mesh-render", "crates/mesh-document", "crates/mesh-cli", "crates/mold"]
 resolver = "3"
 
 [workspace.package]
@@ -10,10 +10,12 @@ license = "MIT OR Apache-2.0"
 [workspace.dependencies]
 mesh-core = { path = "crates/mesh-core" }
 mesh-reference = { path = "crates/mesh-reference" }
+mesh-textures = { path = "crates/mesh-textures" }
 mesh-gpu = { path = "crates/mesh-gpu" }
 mold-runtime = { path = "crates/mold-runtime" }
 mold-presets = { path = "crates/mold-presets" }
 mesh-model = { path = "crates/mesh-model" }
+mesh-world = { path = "crates/mesh-world" }
 mesh-render = { path = "crates/mesh-render" }
 mesh-document = { path = "crates/mesh-document" }
 mold = { path = "crates/mold" }
@@ -30,3 +32,13 @@ schemars = "=1.2.3"
 [profile.release]
 opt-level = 3
 lto = "thin"
+
+# Keep line tables for workspace crates and strip dependency debuginfo to prevent
+# macOS `ld: __eh_frame section too large (max 16MB)` warnings and speed up debug tests.
+[profile.dev]
+debug = "line-tables-only"
+split-debuginfo = "off"
+
+[profile.dev.package."*"]
+opt-level = 1
+debug = false

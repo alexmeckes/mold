@@ -6,6 +6,7 @@ license.workspace = true
 [dependencies]
 schemars.workspace = true
 mesh-core.workspace = true
+mesh-textures.workspace = true
 mold-presets = { workspace = true, features = ["schemars"] }
 mold-runtime = { workspace = true, features = ["schemars"] }
 num-bigint = "0.4"
