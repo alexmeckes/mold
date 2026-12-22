@@ -452,7 +452,13 @@ pub(crate) fn definitions() -> Value {
                     "lod_level": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Optional LOD level to render (0 = base mesh, 1..=8 = generated LOD from generate_lods)." },
                     "path": { "type": "string", "description": "Output file path (required for format='html'; optional to also write PNG to disk)." },
                     "overlays": { "type": "array", "items": { "type": "object" }, "description": "Optional overlays for HTML view_preview." },
-                    "materials": { "type": "object", "description": "Optional material ID -> ViewMaterial visual overrides (merged on top of session PBR materials)." }
+                    "materials": { "type": "object", "description": "Optional material ID -> ViewMaterial visual overrides (merged on top of session PBR materials)." },
+                    "gameplay_audit": { "type": "boolean", "default": false, "description": "When true with format='png', run perceptual gameplay-camera readability audit (silhouette coverage, aspect ratio, distinctiveness, negative-space pockets, focal-vs-body role contrast, interior Sobel shading energy) and attach report under 'gameplay_audit'." },
+                    "camera_distance": { "type": "number", "exclusiveMinimum": 0.0, "default": 12.0, "description": "Gameplay camera distance in meters for gameplay_audit (default 12.0; e.g. 16.0 for isometric)." },
+                    "fov_deg": { "type": "number", "minimum": 10.0, "maximum": 120.0, "default": 45.0, "description": "Vertical camera FOV in degrees for gameplay_audit (default 45.0)." },
+                    "elevation_deg": { "type": "number", "minimum": -80.0, "maximum": 80.0, "default": 18.0, "description": "Camera elevation angle in degrees for gameplay_audit (default 18.0)." },
+                    "baseline_png_path": { "type": "string", "description": "Optional path to a baseline PNG render for deterministic PSNR/SSIM visual regression diffing ('visual_diff')." },
+                    "heatmap_png_path": { "type": "string", "description": "Optional output path to write the per-pixel visual diff heatmap PNG when baseline_png_path is provided." }
                 },
                 "additionalProperties": false
             }),
@@ -3140,9 +3146,107 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 };
                 (out, entity_scope, role_labels)
             };
+            let gameplay_audit_enabled = optional_bool(args, "gameplay_audit", false)?;
+            let baseline_png_path = optional_str(args, "baseline_png_path")?.map(str::to_owned);
+            let heatmap_png_path = optional_str(args, "heatmap_png_path")?.map(str::to_owned);
             let saved_path = if let Some(path_str) = optional_str(args, "path")? {
                 std::fs::write(path_str, &rendered.png_bytes)?;
                 Some(path_str.to_owned())
+            } else {
+                None
+            };
+            let gameplay_audit_json = if gameplay_audit_enabled {
+                let mut audit_opts = mesh_render::GameplayAuditOptions::default();
+                if let Some(d) = optional_f32(args, "camera_distance")? {
+                    audit_opts.camera_distance = d;
+                }
+                if let Some(fov) = optional_f32(args, "fov_deg")? {
+                    audit_opts.fov_deg = fov;
+                }
+                if let Some(el) = optional_f32(args, "elevation_deg")? {
+                    audit_opts.elevation_deg = el;
+                }
+                audit_opts.size = size.clamp(64, 256);
+                let mut role_faces: BTreeMap<String, Vec<mesh_model::FaceId>> = BTreeMap::new();
+                if composition.is_none() && session.session_mode() == "ordinary" {
+                    let content = if let Some(tok) = token.as_deref()
+                        && let Some(pending) = session.pending.get(tok)
+                    {
+                        pending.preview()
+                    } else {
+                        session.document.content()
+                    };
+                    for (name, sel) in &content.selections {
+                        let fids: Vec<mesh_model::FaceId> = sel
+                            .entities
+                            .iter()
+                            .filter_map(|e| match e {
+                                mesh_document::EntityRef::Face(id) => Some(*id),
+                                _ => None,
+                            })
+                            .collect();
+                        if !fids.is_empty() {
+                            role_faces.insert(name.clone(), fids);
+                        }
+                    }
+                    for (name, out) in &content.outputs {
+                        let fids: Vec<mesh_model::FaceId> = out
+                            .entities
+                            .iter()
+                            .filter_map(|e| match e {
+                                mesh_document::EntityRef::Face(id) => Some(*id),
+                                _ => None,
+                            })
+                            .collect();
+                        if !fids.is_empty() {
+                            role_faces.entry(name.clone()).or_insert(fids);
+                        }
+                    }
+                }
+                let report = if let Some(comp) = &composition {
+                    mesh_render::audit_gameplay_readability(
+                        &comp.mesh,
+                        &comp.pbr_materials,
+                        &comp.embedded_textures,
+                        &role_faces,
+                        &audit_opts,
+                    )?
+                } else {
+                    let (audit_mesh, _, _) = if let Some(lvl) = lod_level
+                        && lvl >= 1
+                    {
+                        let lod = lookup_session_lod(session, lvl)?;
+                        (Cow::Borrowed(&lod.mesh), "lod", Vec::new())
+                    } else {
+                        preview_polymesh(session, token.as_deref(), false, None)?
+                    };
+                    mesh_render::audit_gameplay_readability(
+                        audit_mesh.as_ref(),
+                        &active_assets.materials,
+                        &active_assets.embedded_textures,
+                        &role_faces,
+                        &audit_opts,
+                    )?
+                };
+                Some(serde_json::to_value(&report)?)
+            } else {
+                None
+            };
+            let visual_diff_json = if let Some(base_path) = baseline_png_path {
+                let baseline_bytes = std::fs::read(&base_path)
+                    .map_err(|e| format!("failed to read baseline_png_path {base_path:?}: {e}"))?;
+                let diff = mesh_render::compare_renders_png(&baseline_bytes, &rendered.png_bytes)
+                    .map_err(|e| format!("visual diff failed: {e}"))?;
+                if let Some(hm_path) = heatmap_png_path.as_deref() {
+                    write_bytes_atomic(std::path::Path::new(hm_path), &diff.heatmap_png)?;
+                }
+                let mut dj = serde_json::to_value(&diff)?;
+                if let Some(hm_path) = heatmap_png_path
+                    && let Some(obj) = dj.as_object_mut()
+                {
+                    obj.insert("heatmap_png_path".into(), json!(hm_path));
+                }
+                Some(dj)
             } else {
                 None
             };
@@ -3181,6 +3285,16 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 "bytes": rendered.png_bytes.len(),
                 "saved_path": saved_path,
             });
+            if let Some(ga) = gameplay_audit_json
+                && let Some(obj) = metadata.as_object_mut()
+            {
+                obj.insert("gameplay_audit".into(), ga);
+            }
+            if let Some(vd) = visual_diff_json
+                && let Some(obj) = metadata.as_object_mut()
+            {
+                obj.insert("visual_diff".into(), vd);
+            }
             if posed && let Some(obj) = metadata.as_object_mut() {
                 obj.insert("posed".into(), json!(true));
                 if let Some(ref cn) = clip_name {

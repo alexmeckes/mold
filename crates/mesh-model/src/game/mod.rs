@@ -68,6 +68,11 @@ pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
     TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
 };
+pub mod surface_detail;
+pub use surface_detail::{
+    DetailPlacementMode, DetailStampKind, FaceBarycentricAnchor, StampedTangentFrame,
+    SurfaceDetailReport, SurfaceDetailSpec, stamp_surface_details,
+};
 pub mod sculpt;
 pub use sculpt::{SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry};
 mod build;

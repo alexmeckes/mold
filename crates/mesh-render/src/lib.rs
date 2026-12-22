@@ -8,6 +8,7 @@
 //! share one deterministic visual inspection engine.
 
 pub mod overlays;
+pub mod quality_audit;
 mod rasterizer;
 
 use mesh_model::{EdgeId, FaceId, PolyMesh, VertexId};
@@ -15,6 +16,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub use overlays::{ColliderOverlayMesh, OverlayFlags, RenderOverlayData, SocketOverlay};
+pub use quality_audit::{
+    GameplayAuditAngle, GameplayAuditOptions, GameplayReadabilityReport, GameplayViewMetrics,
+    ReadabilityWarning, VisualDiffReport, audit_gameplay_readability, compare_renders_png,
+};
 pub use rasterizer::{
     CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RenderOutput, RenderResult,
     RoleLabel, ShadingMode, VariantTile, mesh_bounds, render_character_turnaround_png,
