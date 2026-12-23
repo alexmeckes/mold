@@ -87,7 +87,7 @@ jobs:
           Copy-Item README.md, CHANGELOG.md, CONSTITUTION.md "dist/$stage/"
           Compress-Archive -Path "dist/$stage" -DestinationPath "dist/$stage.zip" -Force
           $hash = (Get-FileHash -Algorithm SHA256 "dist/$stage.zip").Hash.ToLowerInvariant()
-          "$hash  $stage.zip" | Out-File -Encoding ascii -NoNewline "dist/$stage.zip.sha256"
+          "$hash  $stage.zip" | Out-File -Encoding ascii "dist/$stage.zip.sha256"
 
       - name: Upload packaged release artifact
         uses: actions/upload-artifact@v4
@@ -118,7 +118,7 @@ jobs:
         run: |
           set -euo pipefail
           cd release-assets
-          cat *.sha256 | sort > SHA256SUMS.txt
+          cat *.sha256 | tr -d '\r' | sort > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create GitHub Release and attach archives
@@ -127,10 +127,11 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" release-assets/* --clobber
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber
           else
             gh release create "${TAG}" release-assets/* \
+              --repo "${GITHUB_REPOSITORY}" \
               --title "Mold ${TAG}" \
               --generate-notes
           fi

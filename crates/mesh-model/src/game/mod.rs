@@ -14,17 +14,23 @@ pub use material_graph::{
     stitched_leather_graph, worn_painted_armor_graph,
 };
 pub use mesh_textures::bc7;
+pub use mesh_textures::etc2;
 pub use mesh_textures::texture_compress;
 pub use texture_compress::{
-    BcnFormat, KTX2_IDENTIFIER, Ktx2LevelInfo, Ktx2Summary, MipLevel, VK_FORMAT_BC1_RGB_SRGB_BLOCK,
-    VK_FORMAT_BC1_RGB_UNORM_BLOCK, VK_FORMAT_BC4_UNORM_BLOCK, VK_FORMAT_BC5_UNORM_BLOCK,
-    VK_FORMAT_BC7_SRGB_BLOCK, VK_FORMAT_BC7_UNORM_BLOCK, bc7_block_mode, compute_psnr_u8,
-    compute_rmse_u8, decode_bc1_block, decode_bc1_image, decode_bc4_block, decode_bc4_image,
-    decode_bc5_image, decode_bc7_block, decode_bc7_image_rgba, encode_bc1_block, encode_bc1_image,
+    BcnFormat, Etc2Mode, KTX2_IDENTIFIER, Ktx2LevelInfo, Ktx2Summary, MipLevel, TextureBlockFormat,
+    VK_FORMAT_BC1_RGB_SRGB_BLOCK, VK_FORMAT_BC1_RGB_UNORM_BLOCK, VK_FORMAT_BC4_UNORM_BLOCK,
+    VK_FORMAT_BC5_UNORM_BLOCK, VK_FORMAT_BC7_SRGB_BLOCK, VK_FORMAT_BC7_UNORM_BLOCK,
+    VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK, VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK, bc7_block_mode,
+    compute_psnr_u8, compute_rmse_u8, decode_bc1_block, decode_bc1_image, decode_bc4_block,
+    decode_bc4_image, decode_bc5_image, decode_bc7_block, decode_bc7_image_rgba, decode_etc2_block,
+    decode_etc2_image_rgb, decode_etc2_image_rgba, encode_bc1_block, encode_bc1_image,
     encode_bc1_image_rgba, encode_bc4_block, encode_bc4_image, encode_bc5_image, encode_bc7_block,
-    encode_bc7_image_rgb, encode_bc7_image_rgba, extract_ktx2_level, generate_mipmaps_gray,
+    encode_bc7_image_rgb, encode_bc7_image_rgba, encode_etc2_block, encode_etc2_h_mode,
+    encode_etc2_image_rgb, encode_etc2_image_rgba, encode_etc2_indiv_or_diff, encode_etc2_planar,
+    encode_etc2_t_mode, etc2_block_mode, extract_ktx2_level, generate_mipmaps_gray,
     generate_mipmaps_rg, generate_mipmaps_rgb, generate_mipmaps_rgba, inspect_ktx2,
     mip_level_count, rgb_to_rg, write_ktx2_bc1, write_ktx2_bc4, write_ktx2_bc5, write_ktx2_bc7,
+    write_ktx2_etc2,
 };
 pub mod synth;
 pub use synth::{
@@ -80,6 +86,11 @@ pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
     TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
+};
+pub mod multires;
+pub use multires::{
+    MAX_MULTIRES_LEVELS, MultiresBakedMaps, MultiresBrushKind, MultiresBrushOp, MultiresMesh,
+    MultiresSculptStats, catmull_clark_step,
 };
 pub mod remix;
 pub use remix::{

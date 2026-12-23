@@ -1154,9 +1154,55 @@ pub fn compress_pack_textures_ktx2_bc7(
     Ok(out)
 }
 
+/// Block-compress all embedded PNG textures across `pack.assets` into mobile/WebGL2-native KTX2
+/// ETC2 RGB8 containers (`6×` VRAM compression vs RGBA8, 8 bytes per 4×4 block):
+/// - Albedo / emissive maps → `Ktx2Etc2Srgb` (`VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK`)
+/// - Linear metallic-roughness / normal / AO maps → `Ktx2Etc2Unorm` (`VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK`)
+pub fn compress_pack_textures_ktx2_etc2(
+    pack: &MoldPack,
+) -> Result<Vec<PackCompressedTexture>, ModelError> {
+    use crate::game::texture_compress::{inspect_ktx2, write_ktx2_etc2};
+
+    let mut out = Vec::new();
+    for asset in &pack.assets {
+        for tex in &asset.textures {
+            let (width, height, color_type, raw) = decode_png_8bit(&tex.png_bytes)?;
+            let pixel_count = (width as usize)
+                .checked_mul(height as usize)
+                .ok_or_else(|| invalid("PNG dimensions overflow pixel count"))?;
+            let is_gray = matches!(
+                color_type,
+                png::ColorType::Grayscale | png::ColorType::GrayscaleAlpha
+            );
+            let role = classify_texture_role(asset, &tex.uri, is_gray);
+            let rgb = pixels_to_rgb(color_type, &raw, pixel_count)?;
+            let (format, srgb) = match role {
+                TextureChannelRole::AlbedoSrgb => (PackTextureFormat::Ktx2Etc2Srgb, true),
+                TextureChannelRole::LinearColor
+                | TextureChannelRole::NormalTangent
+                | TextureChannelRole::SingleChannelGray => {
+                    (PackTextureFormat::Ktx2Etc2Unorm, false)
+                }
+            };
+            let ktx2_bytes = write_ktx2_etc2(width, height, &rgb, true, srgb)?;
+            let summary = inspect_ktx2(&ktx2_bytes)?;
+            out.push(PackCompressedTexture {
+                asset_name: asset.name.clone(),
+                uri: tex.uri.clone(),
+                format,
+                width: summary.pixel_width,
+                height: summary.pixel_height,
+                mip_levels: summary.level_count,
+                ktx2_bytes,
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// Authoring builder for `MOLDPAK1` archives supporting optional [`WorldPhysicsNav`] and GPU
-/// block-compressed KTX2 (`BC1`/`BC4`/`BC5`/`BC7`) texture packing while preserving full backward
-/// compatibility with legacy PNG packs.
+/// block-compressed KTX2 (`BC1`/`BC4`/`BC5`/`BC7`/`ETC2`) texture packing while preserving full
+/// backward compatibility with legacy PNG packs.
 #[derive(Clone, Debug, Default)]
 pub struct MoldPackBuilder {
     pub pack: MoldPack,
@@ -1213,6 +1259,16 @@ impl MoldPackBuilder {
     /// with full mipmap chains.
     pub fn compress_textures_ktx2_bc7(&mut self) -> Result<usize, ModelError> {
         let compressed = compress_pack_textures_ktx2_bc7(&self.pack)?;
+        let count = compressed.len();
+        self.compressed_textures = compressed;
+        Ok(count)
+    }
+
+    /// Compress all embedded PNG textures across `self.pack.assets` into mobile/WebGL2-native
+    /// KTX2 ETC2 RGB8 (`Ktx2Etc2Srgb` for albedo/emissive, `Ktx2Etc2Unorm` for linear maps) with
+    /// full mipmap chains (`6×` VRAM compression vs RGBA8).
+    pub fn compress_textures_ktx2_etc2(&mut self) -> Result<usize, ModelError> {
+        let compressed = compress_pack_textures_ktx2_etc2(&self.pack)?;
         let count = compressed.len();
         self.compressed_textures = compressed;
         Ok(count)

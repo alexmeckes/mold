@@ -109,6 +109,28 @@ pub(crate) fn tool_def(
     })
 }
 
+fn with_render_preview_lookdev_fields(mut schema: Value) -> Value {
+    if let Some(props) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        props.insert(
+            "reference_png_path".into(),
+            json!({
+                "type": "string",
+                "description": "Optional path to a 2D concept-art or turnaround reference PNG for perceptual lookdev alignment scoring (Silhouette IoU, aspect ratio, value histogram, color palette alignment, and actionable feedback under 'lookdev_alignment')."
+            }),
+        );
+        props.insert(
+            "extract_palette_colors".into(),
+            json!({
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 12,
+                "description": "Optional k (2..=12) to extract dominant linear/sRGB style swatches and MaterialGraph ColorRamp stops from reference_png_path (or from the rendered preview when reference_png_path is omitted) under 'extracted_palette'."
+            }),
+        );
+    }
+    schema
+}
+
 pub(crate) fn definitions() -> Value {
     let defs = vec![
         tool_def(
@@ -368,7 +390,7 @@ pub(crate) fn definitions() -> Value {
         tool_def(
             "render_preview",
             "Render a visual preview of the published mesh, a prepared preview token, or the latest build_scene/assemble_parts composition (source='active'|'scene'|'assembly'). format='png' returns a native MCP image/png content block supporting single views (including posed/morphed preview via clip_name, clip_time, and morph_weights), 2x2 quad_sheet, 4-panel character_turnaround critique sheets (FRONT with X=0 centerline & 8-head proportion ruler, SIDE with height ticks, BACK with centerline, and 3/4 HEAD closeup), 2x2 facial expression_sheet (NEUTRAL + up to 3 morphed head closeups via morph_names), and 2x2 animation pose_sheet (BIND + clip at 25%/50%/75%), with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
-            json!({
+            with_render_preview_lookdev_fields(json!({
                 "type": "object",
                 "properties": {
                     "source": {
@@ -461,7 +483,7 @@ pub(crate) fn definitions() -> Value {
                     "heatmap_png_path": { "type": "string", "description": "Optional output path to write the per-pixel visual diff heatmap PNG when baseline_png_path is provided." }
                 },
                 "additionalProperties": false
-            }),
+            })),
             true,
         ),
         tool_def(
@@ -3149,6 +3171,17 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             let gameplay_audit_enabled = optional_bool(args, "gameplay_audit", false)?;
             let baseline_png_path = optional_str(args, "baseline_png_path")?.map(str::to_owned);
             let heatmap_png_path = optional_str(args, "heatmap_png_path")?.map(str::to_owned);
+            let reference_png_path = optional_str(args, "reference_png_path")?.map(str::to_owned);
+            let extract_palette_colors = match optional_u32(args, "extract_palette_colors")? {
+                None => None,
+                Some(k) if (2..=12).contains(&k) => Some(k as usize),
+                Some(k) => {
+                    return Err(format!(
+                        "render_preview 'extract_palette_colors' must be in 2..=12 (got {k})"
+                    )
+                    .into());
+                }
+            };
             let saved_path = if let Some(path_str) = optional_str(args, "path")? {
                 std::fs::write(path_str, &rendered.png_bytes)?;
                 Some(path_str.to_owned())
@@ -3250,6 +3283,28 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             } else {
                 None
             };
+            let (lookdev_alignment_json, extracted_palette_json) = if let Some(ref_path) =
+                reference_png_path
+            {
+                let ref_bytes = std::fs::read(&ref_path)
+                    .map_err(|e| format!("failed to read reference_png_path {ref_path:?}: {e}"))?;
+                let k = extract_palette_colors.unwrap_or(5);
+                let alignment =
+                    mesh_render::score_against_reference_with_k(&rendered.png_bytes, &ref_bytes, k)
+                        .map_err(|e| format!("lookdev alignment failed: {e}"))?;
+                let palette_json = if extract_palette_colors.is_some() {
+                    Some(serde_json::to_value(&alignment.reference_palette)?)
+                } else {
+                    None
+                };
+                (Some(serde_json::to_value(&alignment)?), palette_json)
+            } else if let Some(k) = extract_palette_colors {
+                let palette = mesh_render::extract_style_palette(&rendered.png_bytes, k)
+                    .map_err(|e| format!("palette extraction failed: {e}"))?;
+                (None, Some(serde_json::to_value(&palette)?))
+            } else {
+                (None, None)
+            };
             let png_base64 = STANDARD.encode(&rendered.png_bytes);
             let labeled_roles: Vec<&str> = role_labels.iter().map(|r| r.name.as_str()).collect();
             let mut metadata = json!({
@@ -3294,6 +3349,16 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 && let Some(obj) = metadata.as_object_mut()
             {
                 obj.insert("visual_diff".into(), vd);
+            }
+            if let Some(la) = lookdev_alignment_json
+                && let Some(obj) = metadata.as_object_mut()
+            {
+                obj.insert("lookdev_alignment".into(), la);
+            }
+            if let Some(ep) = extracted_palette_json
+                && let Some(obj) = metadata.as_object_mut()
+            {
+                obj.insert("extracted_palette".into(), ep);
             }
             if posed && let Some(obj) = metadata.as_object_mut() {
                 obj.insert("posed".into(), json!(true));

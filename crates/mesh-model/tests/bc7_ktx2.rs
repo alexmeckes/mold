@@ -292,5 +292,13 @@ fn moldpack_bc7_roundtrip_preserves_format_tags_and_backward_compat() {
         PackTextureFormat::from_u8(5).unwrap(),
         PackTextureFormat::Ktx2Bc7Srgb
     );
-    assert!(PackTextureFormat::from_u8(6).is_err());
+    assert_eq!(
+        PackTextureFormat::from_u8(6).unwrap(),
+        PackTextureFormat::Ktx2Etc2Unorm
+    );
+    assert_eq!(
+        PackTextureFormat::from_u8(7).unwrap(),
+        PackTextureFormat::Ktx2Etc2Srgb
+    );
+    assert!(PackTextureFormat::from_u8(8).is_err());
 }

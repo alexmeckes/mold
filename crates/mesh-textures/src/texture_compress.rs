@@ -9,6 +9,11 @@ pub use crate::bc7::{
     bc7_block_mode, decode_bc7_block, decode_bc7_image_rgba, encode_bc7_block,
     encode_bc7_image_rgb, encode_bc7_image_rgba,
 };
+pub use crate::etc2::{
+    Etc2Mode, decode_etc2_block, decode_etc2_image_rgb, decode_etc2_image_rgba, encode_etc2_block,
+    encode_etc2_h_mode, encode_etc2_image_rgb, encode_etc2_image_rgba, encode_etc2_indiv_or_diff,
+    encode_etc2_planar, encode_etc2_t_mode, etc2_block_mode,
+};
 use crate::{TextureError, invalid};
 use serde::{Deserialize, Serialize};
 
@@ -24,8 +29,10 @@ pub const VK_FORMAT_BC4_UNORM_BLOCK: u32 = 139;
 pub const VK_FORMAT_BC5_UNORM_BLOCK: u32 = 141;
 pub const VK_FORMAT_BC7_UNORM_BLOCK: u32 = 145;
 pub const VK_FORMAT_BC7_SRGB_BLOCK: u32 = 146;
+pub const VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK: u32 = 147;
+pub const VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK: u32 = 148;
 
-/// Supported GPU BCn block-compression formats for KTX2 packaging.
+/// Supported GPU block-compression formats (BCn + ETC2) for KTX2 packaging.
 #[derive(
     Clone,
     Copy,
@@ -46,7 +53,12 @@ pub enum BcnFormat {
     Bc5Unorm,
     Bc7RgbaUnorm,
     Bc7RgbaSrgb,
+    Etc2RgbUnorm,
+    Etc2RgbSrgb,
 }
+
+/// Alias for [`BcnFormat`] reflecting both desktop BCn and mobile ETC2 block formats.
+pub type TextureBlockFormat = BcnFormat;
 
 impl BcnFormat {
     /// Vulkan `VkFormat` enum value written into the KTX2 header.
@@ -58,13 +70,19 @@ impl BcnFormat {
             Self::Bc5Unorm => VK_FORMAT_BC5_UNORM_BLOCK,
             Self::Bc7RgbaUnorm => VK_FORMAT_BC7_UNORM_BLOCK,
             Self::Bc7RgbaSrgb => VK_FORMAT_BC7_SRGB_BLOCK,
+            Self::Etc2RgbUnorm => VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK,
+            Self::Etc2RgbSrgb => VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK,
         }
     }
 
-    /// Bytes per 4×4 compressed block (`8` for BC1/BC4, `16` for BC5/BC7).
+    /// Bytes per 4×4 compressed block (`8` for BC1/BC4/ETC2, `16` for BC5/BC7).
     pub const fn bytes_per_block(self) -> usize {
         match self {
-            Self::Bc1RgbUnorm | Self::Bc1RgbSrgb | Self::Bc4Unorm => 8,
+            Self::Bc1RgbUnorm
+            | Self::Bc1RgbSrgb
+            | Self::Bc4Unorm
+            | Self::Etc2RgbUnorm
+            | Self::Etc2RgbSrgb => 8,
             Self::Bc5Unorm | Self::Bc7RgbaUnorm | Self::Bc7RgbaSrgb => 16,
         }
     }
@@ -862,10 +880,10 @@ pub fn decode_bc1_image(width: u32, height: u32, bc1: &[u8]) -> Result<Vec<u8>, 
 // KTX2 Container Writer & Verifier
 // ============================================================================
 
-/// Builds a minimal Khronos Basic Data Format Descriptor (DFD) for BC1/BC4/BC5/BC7.
+/// Builds a minimal Khronos Basic Data Format Descriptor (DFD) for BC1/BC4/BC5/BC7/ETC2.
 fn build_ktx2_dfd(vk_format: u32) -> Vec<u8> {
     // Khronos DFD ColorModel values:
-    // BC1A = 128, BC4 = 131, BC5 = 132, BC7 = 134.
+    // BC1A = 128, BC4 = 131, BC5 = 132, BC7 = 134, ETC2 = 160.
     // TransferFunction: LINEAR = 1, SRGB = 2.
     let (color_model, transfer_fn, block_bytes, samples): (u8, u8, u8, Vec<(u16, u8, u8)>) =
         match vk_format {
@@ -875,6 +893,8 @@ fn build_ktx2_dfd(vk_format: u32) -> Vec<u8> {
             VK_FORMAT_BC5_UNORM_BLOCK => (132, 1, 16, vec![(0, 63, 0), (64, 63, 1)]),
             VK_FORMAT_BC7_SRGB_BLOCK => (134, 2, 16, vec![(0, 127, 0)]),
             VK_FORMAT_BC7_UNORM_BLOCK => (134, 1, 16, vec![(0, 127, 0)]),
+            VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK => (160, 2, 8, vec![(0, 63, 2)]),
+            VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK => (160, 1, 8, vec![(0, 63, 2)]),
             _ => (128, 1, 8, vec![(0, 63, 0)]),
         };
 
@@ -1107,6 +1127,68 @@ pub fn write_ktx2_bc7(
         VK_FORMAT_BC7_UNORM_BLOCK
     };
     write_ktx2_container(width, height, vk_format, 16, &payloads)
+}
+
+/// Encodes an RGB8 (`w*h*3`) or RGBA8 (`w*h*4`, dropping alpha) image (+ optional full mipmap
+/// chain) into a valid Khronos ETC2 RGB8 KTX2 container (`6×` VRAM compression vs RGBA8).
+pub fn write_ktx2_etc2(
+    width: u32,
+    height: u32,
+    rgb_or_rgba: &[u8],
+    generate_mips: bool,
+    srgb: bool,
+) -> Result<Vec<u8>, TextureError> {
+    if width == 0 || height == 0 {
+        return Err(invalid("write_ktx2_etc2 requires nonzero dimensions"));
+    }
+    let pixel_count = (width as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| invalid("write_ktx2_etc2 dimensions overflow"))?;
+    let expected_rgb = pixel_count
+        .checked_mul(3)
+        .ok_or_else(|| invalid("write_ktx2_etc2 RGB length overflow"))?;
+    let expected_rgba = pixel_count
+        .checked_mul(4)
+        .ok_or_else(|| invalid("write_ktx2_etc2 RGBA length overflow"))?;
+
+    let rgb_owned: Vec<u8>;
+    let rgb: &[u8] = if rgb_or_rgba.len() == expected_rgb {
+        rgb_or_rgba
+    } else if rgb_or_rgba.len() == expected_rgba {
+        let mut tmp = Vec::with_capacity(expected_rgb);
+        for px in rgb_or_rgba.as_chunks::<4>().0 {
+            tmp.extend_from_slice(&px[..3]);
+        }
+        rgb_owned = tmp;
+        &rgb_owned
+    } else {
+        return Err(invalid(format!(
+            "write_ktx2_etc2 input length {} does not match {}x{}x3 ({expected_rgb}) or x4 ({expected_rgba})",
+            rgb_or_rgba.len(),
+            width,
+            height
+        )));
+    };
+
+    let mips = if generate_mips {
+        generate_mipmaps_rgb(width, height, rgb)?
+    } else {
+        vec![MipLevel {
+            width,
+            height,
+            data: rgb.to_vec(),
+        }]
+    };
+    let mut payloads = Vec::with_capacity(mips.len());
+    for mip in &mips {
+        payloads.push(encode_etc2_image_rgb(mip.width, mip.height, &mip.data)?);
+    }
+    let vk_format = if srgb {
+        VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK
+    } else {
+        VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK
+    };
+    write_ktx2_container(width, height, vk_format, 8, &payloads)
 }
 
 #[inline]

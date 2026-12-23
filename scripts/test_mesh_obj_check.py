@@ -2,6 +2,7 @@
 """OBJ audit tests through the Rust CPU boundary; no GPU."""
 
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -276,15 +277,16 @@ class ObjCheckTests(unittest.TestCase):
             check_obj(pathlib.Path(self.directory.name) / "missing.obj")
 
     def test_cli_status_and_json(self):
-        module = pathlib.Path(mesh_obj_check.__file__)
+        env = dict(os.environ, PYTHONPATH=str(pathlib.Path(__file__).resolve().parents[1] / "sdk" / "python"))
+        cmd = [sys.executable, "-W", "ignore::RuntimeWarning:runpy", "-m", "mold._legacy.mesh_obj_check"]
         self.write(obj(BOX_POINTS, BOX_FACES))
-        good = subprocess.run([sys.executable, str(module), str(self.path)], capture_output=True, text=True)
+        good = subprocess.run([*cmd, str(self.path)], env=env, capture_output=True, text=True)
         self.assertEqual(good.returncode, 0, good.stderr)
         self.assertTrue(json.loads(good.stdout)["ok"])
-        bad = subprocess.run([sys.executable, str(module), str(self.path), "--expected", '{"signed_volume":2}'], capture_output=True, text=True)
+        bad = subprocess.run([*cmd, str(self.path), "--expected", '{"signed_volume":2}'], env=env, capture_output=True, text=True)
         self.assertEqual(bad.returncode, 1)
         self.write("v nan 0 0\n")
-        invalid = subprocess.run([sys.executable, str(module), str(self.path)], capture_output=True, text=True)
+        invalid = subprocess.run([*cmd, str(self.path)], env=env, capture_output=True, text=True)
         self.assertEqual(invalid.returncode, 2)
         self.assertIn("error", json.loads(invalid.stdout))
         self.assertEqual(invalid.stderr, "")

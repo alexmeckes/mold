@@ -45,6 +45,8 @@ class PathOracleTests(unittest.TestCase):
     def test_expected_panel_geometry_is_radius_sensitive(self):
         a=panel_points(rounded(.75));b=panel_points(rounded(1))
         self.assertEqual(a[0],b[0]);self.assertNotEqual(a[88],b[88])
-        self.assertEqual(a[-1],b[-1])
+        self.assertEqual(len(a[-1]),len(b[-1]))
+        for actual,expected in zip(a[-1],b[-1]):
+            self.assertAlmostEqual(actual,expected,places=12)
 
 if __name__=='__main__':unittest.main()

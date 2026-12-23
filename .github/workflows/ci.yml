@@ -133,31 +133,7 @@ jobs:
         run: python -m unittest benchmarks/blind_novel_briefs/test_grade_glb.py
 
       - name: Verify zero broken markdown links in README and docs
-        run: |
-          python - <<'PY'
-          import re, sys
-          from pathlib import Path
-
-          root = Path(".").resolve()
-          link_re = re.compile(r'(!?)\[([^\]]+)\]\(([^)\s]+)\)')
-          files = [root / "README.md", root / "CHANGELOG.md", root / "CONSTITUTION.md"] + sorted((root / "docs").rglob("*.md"))
-          broken = []
-          for f in files:
-              if not f.exists():
-                  continue
-              txt = f.read_text(encoding="utf-8")
-              for m in link_re.finditer(txt):
-                  target = m.group(3).split("#", 1)[0]
-                  if not target or target.startswith(("http://", "https://", "mailto:")):
-                      continue
-                  if not (f.parent / target).resolve().exists():
-                      broken.append((str(f.relative_to(root)), m.group(3)))
-          if broken:
-              for path, link in broken[:25]:
-                  print(f"BROKEN LINK: {path} -> {link}", file=sys.stderr)
-              sys.exit(f"Found {len(broken)} broken markdown link(s)")
-          print(f"OK: 0 broken links across {len(files)} markdown files")
-          PY
+        run: python scripts/check_markdown_links.py
 
       - name: Run script unit tests (Unix — full suite)
         if: runner.os != 'Windows'

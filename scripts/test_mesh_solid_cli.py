@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -107,7 +108,7 @@ class DrawingRouteTests(unittest.TestCase):
         arguments = ["edit-prism-corner", "--source", "source.mesh.json", "--index", "3",
                      "--expect", "1", ".5", "--to", "1", ".75", "--out", "edited",
                      "--binary", "kernel", "--reference"]
-        with patch.dict(sys.modules, {"mesh_prism_edit": module}):
+        with patch.dict(sys.modules, {"mold._legacy.mesh_prism_edit": module, "mesh_prism_edit": module}):
             self.assertEqual(self.invoke(arguments)[0], 0)
             edit.assert_called_once_with(Path("source.mesh.json"), index=3, expected=[1, .5],
                                          value=[1, .75], binary="kernel", out=Path("edited"), reference=True)
@@ -184,7 +185,19 @@ class IndexedTransformRouteTests(unittest.TestCase):
 class NativeCliTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.binary = ROOT / "target/release/mesh-cli"
+        configured = (
+            os.environ.get("MESH_TEST_BINARY")
+            or os.environ.get("MOLD_BINARY")
+            or os.environ.get("MESH_CLI")
+        )
+        if configured:
+            cls.binary = Path(configured).resolve()
+        else:
+            names = ("mesh-cli.exe", "mold.exe", "mesh-cli", "mold") if os.name == "nt" else ("mesh-cli", "mold")
+            cls.binary = next(
+                (ROOT / "target/release" / name for name in names if (ROOT / "target/release" / name).is_file()),
+                ROOT / "target/release/mesh-cli",
+            )
         if not cls.binary.is_file():
             raise unittest.SkipTest("existing release CLI required; no Rust builds performed")
         local = ROOT / "artifacts/local"
@@ -199,10 +212,11 @@ class NativeCliTests(unittest.TestCase):
         print("Solid CLI results:", cls.out)
 
     def run_cli(self, command, *arguments, spec=None, success=True, cwd=ROOT):
-        result = subprocess.run([sys.executable, str(ROOT / "sdk/python/mesh_solid_cli.py"), command,
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "sdk/python"))
+        result = subprocess.run([sys.executable, "-m", "mold._legacy.mesh_solid_cli", command,
                                  "--binary", str(self.binary), "--reference", *map(str, arguments)],
                                 input=None if spec is None else json.dumps(spec), text=True,
-                                cwd=cwd, capture_output=True, timeout=60)
+                                cwd=cwd, env=env, capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
         response = json.loads(result.stdout if success else result.stderr)
         self.assertEqual(response["ok"], success)

@@ -11,8 +11,8 @@ import sys
 SDK = Path(__file__).resolve().parents[1] / 'sdk/python'
 if SDK.is_dir():
     sys.path.insert(0, str(SDK))
-from mesh_handoff import check_handoff, _specification
-from mesh_measure import read_check_spec
+from mold._legacy.mesh_handoff import check_handoff, _specification
+from mold._legacy.mesh_measure import read_check_spec
 import seal_delivery
 
 

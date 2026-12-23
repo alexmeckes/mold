@@ -638,9 +638,185 @@
             },
             {
               "$ref": "#/$defs/ParameterRef"
+            },
+            {
+              "$ref": "#/$defs/ScalarExpr"
             }
           ],
-          "description": "A literal or a bounded affine reference; no scripting or arbitrary expressions."
+          "description": "A literal, affine parameter reference, or bounded deterministic arithmetic AST expression."
+        },
+        "ScalarExpr": {
+          "description": "Bounded deterministic arithmetic expression AST over [`Scalar`] operands.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "op": {
+                  "const": "add",
+                  "type": "string"
+                },
+                "right": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "op",
+                "left",
+                "right"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "op": {
+                  "const": "sub",
+                  "type": "string"
+                },
+                "right": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "op",
+                "left",
+                "right"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "op": {
+                  "const": "mul",
+                  "type": "string"
+                },
+                "right": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "op",
+                "left",
+                "right"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "denominator": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "numerator": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "op": {
+                  "const": "div",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "op",
+                "numerator",
+                "denominator"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "op": {
+                  "const": "neg",
+                  "type": "string"
+                },
+                "value": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "op",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "op": {
+                  "const": "min",
+                  "type": "string"
+                },
+                "right": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "op",
+                "left",
+                "right"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "op": {
+                  "const": "max",
+                  "type": "string"
+                },
+                "right": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "op",
+                "left",
+                "right"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "max": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "min": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "op": {
+                  "const": "clamp",
+                  "type": "string"
+                },
+                "value": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "op",
+                "value",
+                "min",
+                "max"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "WallKnot": {
           "additionalProperties": false,

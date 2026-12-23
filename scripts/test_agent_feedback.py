@@ -1,4 +1,5 @@
 """Check a visual decision against the exact ordinary candidate being committed."""
+from importlib.util import find_spec
 import os
 from pathlib import Path
 import sys
@@ -13,6 +14,7 @@ from mold._legacy.mesh_kernel import Client
 BINARY = Path(os.environ.get("MESH_CLI", ROOT / "target/release/mesh-cli"))
 
 
+@unittest.skipUnless(find_spec("numpy") and find_spec("PIL"), "Requires NumPy and Pillow")
 class HousingFeedback(unittest.TestCase):
     def test_choose_an_edit_and_commit_its_reviewed_token(self):
         local = ROOT / "artifacts/local"
