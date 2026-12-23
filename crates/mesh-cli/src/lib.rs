@@ -22,6 +22,7 @@ mod export_textures;
 mod face_inspection;
 mod inspect;
 mod local_parts_session;
+pub mod lookdev_cmd;
 mod mcp;
 mod operation_search;
 mod precise_session;
@@ -1777,7 +1778,7 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
     Ok(report)
 }
 fn usage() -> &'static str {
-    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]\n       mesh-cli demo --out DIRECTORY [--reference]"
+    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]\n       mesh-cli lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
 Mold — exact 3D modeling kernel (mold / mesh-cli)
@@ -1793,6 +1794,8 @@ Run an ordinary JSONL session, MCP server, Studio 3.0 previewer, or Zone Compile
                                       Compile a declarative ZoneManifest JSON into a validated MOLDPAK1
   mold remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]
                                       One-command ingest & game-ready remix pipeline (repair/UV/bake/rig/LOD/VHACD/BC7)
+  mold lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]
+                                      Score a render or 3D asset against 2D concept art & extract ColorRamp palettes
   mold demo --out DIR [--reference]
   GPU is the default. --reference selects the CPU reference executor.
   (mesh-cli is also installed as a backwards-compatible binary alias.)
@@ -1841,6 +1844,9 @@ fn entry() -> Result<()> {
     }
     if command == "remix" {
         return remix_cmd::run_cli(args);
+    }
+    if command == "lookdev" {
+        return lookdev_cmd::run_cli(args);
     }
     if command == "verify-export" && args.len() == 0 {
         return export_checks::standalone();

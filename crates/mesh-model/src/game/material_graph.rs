@@ -1472,11 +1472,11 @@ pub fn evaluate_material_graph(
         }
         let x0 = ((u_min * res_f).floor() as isize).clamp(0, res as isize - 1) as usize;
         let x1 = ((u_max * res_f).ceil() as isize).clamp(0, res as isize - 1) as usize;
-        let y0 = (((1.0 - v_max) * res_f).floor() as isize).clamp(0, res as isize - 1) as usize;
-        let y1 = (((1.0 - v_min) * res_f).ceil() as isize).clamp(0, res as isize - 1) as usize;
+        let y0 = ((v_min * res_f).floor() as isize).clamp(0, res as isize - 1) as usize;
+        let y1 = ((v_max * res_f).ceil() as isize).clamp(0, res as isize - 1) as usize;
 
         for y in y0..=y1 {
-            let v = 1.0 - (y as f64 + 0.5) / res_f;
+            let v = (y as f64 + 0.5) / res_f;
             for x in x0..=x1 {
                 let u = (x as f64 + 0.5) / res_f;
                 let du = u - uv[0][0];

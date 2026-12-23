@@ -7,6 +7,7 @@
 //! dependencies) so both AI-agent previews (`mold mcp`) and Rust game engines (`mold`) can
 //! share one deterministic visual inspection engine.
 
+pub mod lookdev;
 pub mod overlays;
 pub mod quality_audit;
 mod rasterizer;
@@ -15,6 +16,10 @@ use mesh_model::{EdgeId, FaceId, PolyMesh, VertexId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub use lookdev::{
+    ColorRampStop, LookdevAlignmentReport, LookdevFeedback, StylePaletteReport, StyleSwatch,
+    extract_style_palette, score_against_reference, score_against_reference_with_k,
+};
 pub use overlays::{ColliderOverlayMesh, OverlayFlags, RenderOverlayData, SocketOverlay};
 pub use quality_audit::{
     GameplayAuditAngle, GameplayAuditOptions, GameplayReadabilityReport, GameplayViewMetrics,
