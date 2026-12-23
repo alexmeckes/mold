@@ -4525,7 +4525,12 @@ pub(crate) fn apply_solid(
     ) {
         Ok(res) => Ok(res),
         Err(err) if should_fallback_to_arrangement(&err) => {
-            out.next_id = saved_next_id;
+            *out = PolyMesh {
+                next_id: saved_next_id,
+                ..PolyMesh::default()
+            };
+            recipes.clear();
+            provenance.clear();
             repolygonize::apply_arrangement_solid(
                 source,
                 out,
@@ -4551,6 +4556,7 @@ fn should_fallback_to_arrangement(err: &ModelError) -> bool {
         || msg.contains("collapse under f32 rounding")
         || msg.contains("rounding quotient")
         || msg.contains("Boolean rounding")
+        || msg.contains("Boolean f32 collision")
 }
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_attributed_solid(

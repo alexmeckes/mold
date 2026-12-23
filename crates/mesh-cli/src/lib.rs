@@ -35,6 +35,7 @@ pub mod remix_cmd;
 mod section_inspection;
 mod stream_json;
 mod view_textures;
+pub mod watch_cmd;
 pub use mcp::live_server::LiveViewportServer;
 pub use preview_cmd::{
     PreviewAssetSummary, PreviewPayload, PreviewSceneSummary, build_preview_payload_from_file,
@@ -1779,7 +1780,7 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
     Ok(report)
 }
 fn usage() -> &'static str {
-    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]\n       mesh-cli lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]\n       mesh-cli refine <INPUT_GLB> --reference <REF.png> --out <OUT_GLB> [--max-iters N] [--target-score F] [--gpu]\n       mesh-cli demo --out DIRECTORY [--reference]"
+    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli watch <ZONE_JSON> --out <OUT.moldpack> [--interval-ms 250] [--notify-port <PORT>] [--once]\n       mesh-cli remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]\n       mesh-cli lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]\n       mesh-cli refine <INPUT_GLB> --reference <REF.png> --out <OUT_GLB> [--max-iters N] [--target-score F] [--gpu]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
 Mold — exact 3D modeling kernel (mold / mesh-cli)
@@ -1793,6 +1794,8 @@ Run an ordinary JSONL session, MCP server, Studio 3.0 previewer, or Zone Compile
                                       Inspect a .moldpack or .glb file in Mold • Studio 3.0
   mold compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]
                                       Compile a declarative ZoneManifest JSON into a validated MOLDPAK1
+  mold watch <ZONE_JSON> --out <OUT.moldpack> [--interval-ms 250] [--notify-port <PORT>] [--once]
+                                      Watch a ZoneManifest JSON and hot-reload .moldpack + .reload.json (+ optional HTTP/SSE)
   mold remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]
                                       One-command ingest & game-ready remix pipeline (repair/UV/bake/rig/LOD/VHACD/BC7)
   mold lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]
@@ -1844,6 +1847,9 @@ fn entry() -> Result<()> {
     }
     if command == "compile-zone" {
         return compile_zone_cmd::run_cli(args);
+    }
+    if command == "watch" {
+        return watch_cmd::run_cli(args);
     }
     if command == "remix" {
         return remix_cmd::run_cli(args);
