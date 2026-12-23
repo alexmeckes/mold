@@ -198,6 +198,25 @@ pub(crate) fn definitions() -> Vec<Value> {
                             "additionalProperties": false
                         }
                     },
+                    "seam_fillet_width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional positive bevel/fillet width automatically applied to exact non-coplanar Boolean intersection seam edges (with geometric auto-clamping)."
+                    },
+                    "seam_fillet_segments": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 16,
+                        "default": 2,
+                        "description": "Segment count for Boolean-seam auto-filleting (1 = flat chamfer, 2..=16 = rounded fillet; default 2)."
+                    },
+                    "seam_fillet_profile": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 0.5,
+                        "description": "Cross-section profile tension for Boolean-seam auto-filleting: 0.0 = concave cove, 0.5 = circular fillet (default), 1.0 = sharp/chamfered ridge."
+                    },
                     "output_prefix": { "type": "string" },
                     "prepare_only": { "type": "boolean", "default": false },
                     "expected_revision": { "type": "integer", "minimum": 0 },
@@ -1834,8 +1853,131 @@ fn compile_boolean_op(content: &Content, args: &Map<String, Value>) -> Result<Co
         }
     }
 
+    let seam_fillet_width = optional_f64(args, "seam_fillet_width")?;
+    let seam_fillet_segments = optional_u32(args, "seam_fillet_segments")?.unwrap_or(2) as usize;
+    let seam_fillet_profile = optional_f64(args, "seam_fillet_profile")?.unwrap_or(0.5);
+    if let Some(w) = seam_fillet_width {
+        if !w.is_finite() || w <= 0.0 {
+            return Err("boolean_op 'seam_fillet_width' must be finite and positive".into());
+        }
+        if !(1..=16).contains(&seam_fillet_segments) {
+            return Err("boolean_op 'seam_fillet_segments' must be in 1..=16".into());
+        }
+        if !seam_fillet_profile.is_finite() || !(0.0..=1.0).contains(&seam_fillet_profile) {
+            return Err("boolean_op 'seam_fillet_profile' must be in 0.0..=1.0".into());
+        }
+    }
+
     let tool_count = tool_meshes.len();
     let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    if let Some(width) = seam_fillet_width {
+        let opts = mesh_model::SeamFilletOptions {
+            width,
+            segments: seam_fillet_segments,
+            profile: seam_fillet_profile,
+            auto_clamp: true,
+        };
+        let (operands, batched_single_pass): (Vec<PolyMesh>, bool) = if tool_count == 1 {
+            (tool_meshes, false)
+        } else if let Some(combined) = {
+            let refs: Vec<&PolyMesh> = tool_meshes.iter().collect();
+            merge_disjoint_meshes(&refs)
+        } {
+            (vec![combined], true)
+        } else {
+            let chunks = pack_disjoint_boolean_chunks(tool_meshes, MAX_BOOLEAN_CHUNK_TRIANGLES);
+            let single = chunks.len() == 1;
+            (chunks, single)
+        };
+
+        let mut current = content.mesh.clone();
+        let quad_faces: Vec<FaceId> = current
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| face.quad_diagonal.is_some().then_some(fid))
+            .collect();
+        let triangulated_quad_count = quad_faces.len();
+        for chunk in quad_faces.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            let (_plan, next) = mesh_model::plan_and_evaluate(
+                &current,
+                &Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+            )?;
+            current = next;
+        }
+
+        let boolean_pass_count = operands.len();
+        let face_count_before = current.faces.len();
+        let mut total_seam_edges = 0usize;
+        let mut total_filleted_edges = 0usize;
+        let mut total_clamped_edges = 0usize;
+        let mut min_eff_width = f64::INFINITY;
+        let mut max_eff_width = 0.0f64;
+
+        for operand in &operands {
+            let (next, report) =
+                mesh_model::boolean_with_seam_fillet(&current, operand, kind, &opts)?;
+            total_seam_edges += report.seam_edge_count;
+            total_filleted_edges += report.filleted_edge_count;
+            total_clamped_edges += report.clamped_edge_count;
+            if report.filleted_edge_count > 0 {
+                min_eff_width = min_eff_width.min(report.effective_min_width);
+                max_eff_width = max_eff_width.max(report.effective_max_width);
+            }
+            current = next;
+        }
+        let face_count_after = current.faces.len();
+        let effective_min_width = if min_eff_width.is_finite() {
+            min_eff_width
+        } else {
+            0.0
+        };
+
+        let mut extra = Map::new();
+        extra.insert("operation".into(), json!(op_str));
+        if let Some(tk) = single_tool_kind {
+            extra.insert("tool_kind".into(), json!(tk));
+        }
+        extra.insert("tool_count".into(), json!(tool_count));
+        extra.insert("batched_single_pass".into(), json!(batched_single_pass));
+        extra.insert("boolean_passes".into(), json!(boolean_pass_count));
+        if triangulated_quad_count > 0 {
+            extra.insert("auto_triangulated_quads".into(), json!(true));
+            extra.insert(
+                "triangulated_quad_count".into(),
+                json!(triangulated_quad_count),
+            );
+        }
+        extra.insert(
+            "seam_fillet".into(),
+            json!({
+                "width": width,
+                "segments": seam_fillet_segments,
+                "profile": seam_fillet_profile,
+                "seam_edge_count": total_seam_edges,
+                "filleted_edge_count": total_filleted_edges,
+                "clamped_edge_count": total_clamped_edges,
+                "effective_min_width": effective_min_width,
+                "effective_max_width": max_eff_width,
+                "face_count_before": face_count_before,
+                "face_count_after": face_count_after,
+            }),
+        );
+        return Ok(CompiledVerb {
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                    mesh: Box::new(current),
+                    replace: true,
+                    allow_self_intersections: false,
+                }),
+                output_prefix,
+            }],
+            extra_metadata: extra,
+        });
+    }
+
     let (boolean_commands, batched_single_pass) = if tool_count == 1 {
         let operand = tool_meshes.into_iter().next().unwrap();
         mesh_model::spatial::remember_validated_mesh(&operand);
