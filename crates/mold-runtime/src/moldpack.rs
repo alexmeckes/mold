@@ -543,6 +543,8 @@ pub enum PackTextureFormat {
     Ktx2Bc5 = 3,
     Ktx2Bc7Unorm = 4,
     Ktx2Bc7Srgb = 5,
+    Ktx2Etc2Unorm = 6,
+    Ktx2Etc2Srgb = 7,
 }
 
 impl PackTextureFormat {
@@ -555,6 +557,8 @@ impl PackTextureFormat {
             3 => Ok(Self::Ktx2Bc5),
             4 => Ok(Self::Ktx2Bc7Unorm),
             5 => Ok(Self::Ktx2Bc7Srgb),
+            6 => Ok(Self::Ktx2Etc2Unorm),
+            7 => Ok(Self::Ktx2Etc2Srgb),
             other => Err(invalid(format!(
                 "unknown MOLDPAK1 PackTextureFormat tag {other}"
             ))),
@@ -565,7 +569,7 @@ impl PackTextureFormat {
     pub fn bytes_per_block(self) -> Option<usize> {
         match self {
             Self::Png => None,
-            Self::Ktx2Bc1 | Self::Ktx2Bc4 => Some(8),
+            Self::Ktx2Bc1 | Self::Ktx2Bc4 | Self::Ktx2Etc2Unorm | Self::Ktx2Etc2Srgb => Some(8),
             Self::Ktx2Bc5 | Self::Ktx2Bc7Unorm | Self::Ktx2Bc7Srgb => Some(16),
         }
     }
