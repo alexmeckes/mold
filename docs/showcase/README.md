@@ -30,6 +30,12 @@ Declarative `ZoneManifest::ribstone_reach_sample()` compiled end-to-end via `mes
 
 ![Compiled Ribstone Reach zone overview showing carved terrain, modular stone archway ruins, boulders, and evergreen pine scatter](ribstone_zone_overview.png)
 
+## 5. Procedural Foliage Grove, Leaf-Card Atlas & Road Exclusion (`v0.4.0`)
+
+Pure-Rust procedural vegetation (`PineTree`, `GnarledOak`, `Deadwood`, `Shrub`, `GrassClump`) with Bishop-frame branching, procedural alpha-cutout leaf-card atlases + tangent normal maps, per-vertex `COLOR_0` wind weights (`trunk_sway`, `branch_flutter`, `leaf_phase`, `canopy_ao`), LOD1 + 3-plane billboard impostors, and deterministic Halton/Poisson biome scatter respecting road exclusion corridors (`448.6 KB`, `512×512`).
+
+![Procedural foliage grove with evergreen pines, gnarled oak, deadwood snag, shrubs, grass tufts, and carved exclusion trail](foliage_grove.png)
+
 ---
 
 ## Live 20/20 Blind Novel-Brief Benchmark (`v0.2.0`)

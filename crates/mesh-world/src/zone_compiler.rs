@@ -13,6 +13,7 @@
 //! - Built-in Stage-A spatial validation ([`ZoneValidationReport`]): `NavMesh` reachability from
 //!   `entry_anchor` to every POI/spawner/portal plus `TrimeshBvh::raycast` landmark sightlines.
 
+use crate::terrain::{CompiledTerrainField, RoadSplineSpec, TerrainSpec, compile_terrain};
 use crate::trim_sheet::{TrimSheetSpec, auto_assign_architectural_bands, unwrap_to_trim_sheet};
 use mesh_model::game::export::{EmbeddedTextures, Material};
 use mesh_model::game::synth::{
@@ -231,6 +232,11 @@ pub enum ScatterPropKind {
     RockBoulder,
     FoliageTuft,
     RuinedPillar,
+    BotanicalPine,
+    GnarledOak,
+    Deadwood,
+    Shrub,
+    GrassClump,
 }
 
 impl ScatterPropKind {
@@ -240,6 +246,23 @@ impl ScatterPropKind {
             Self::RockBoulder => "rock_boulder",
             Self::FoliageTuft => "foliage_tuft",
             Self::RuinedPillar => "ruined_pillar",
+            Self::BotanicalPine => "botanical_pine",
+            Self::GnarledOak => "gnarled_oak",
+            Self::Deadwood => "deadwood",
+            Self::Shrub => "shrub",
+            Self::GrassClump => "grass_clump",
+        }
+    }
+
+    pub fn foliage_species(self) -> Option<mesh_model::game::foliage::FoliageSpecies> {
+        use mesh_model::game::foliage::FoliageSpecies;
+        match self {
+            Self::BotanicalPine => Some(FoliageSpecies::PineTree),
+            Self::GnarledOak => Some(FoliageSpecies::GnarledOak),
+            Self::Deadwood => Some(FoliageSpecies::Deadwood),
+            Self::Shrub => Some(FoliageSpecies::Shrub),
+            Self::GrassClump => Some(FoliageSpecies::GrassClump),
+            _ => None,
         }
     }
 }
@@ -356,6 +379,14 @@ pub struct ZoneManifest {
     pub name: String,
     pub seed: u64,
     pub terrain: ZoneTerrainSpec,
+    /// Optional chunked FBM + ridged-noise heightfield terrain spec (`v0.4.0`).
+    /// When `Some`, supersedes `terrain` with crack-free streaming chunks, grade-clamped
+    /// Catmull-Rom spline roads, triplanar cliff-rock tagging, and an embedded 4-channel RGBA splatmap.
+    #[serde(default)]
+    pub heightfield_terrain: Option<TerrainSpec>,
+    /// Optional Catmull-Rom spline roads/rivers carved into `heightfield_terrain`.
+    #[serde(default)]
+    pub road_splines: Vec<RoadSplineSpec>,
     pub trim_sheet: TrimSheetSpec,
     pub modular_kit: ZoneModularKitSpec,
     pub structures: Vec<ZoneStructurePlacement>,
@@ -374,6 +405,8 @@ impl Default for ZoneManifest {
             name: "default_zone".to_owned(),
             seed: 42,
             terrain: ZoneTerrainSpec::default(),
+            heightfield_terrain: None,
+            road_splines: Vec::new(),
             trim_sheet: TrimSheetSpec::medieval_stone_kit(),
             modular_kit: ZoneModularKitSpec::default(),
             structures: Vec::new(),
@@ -457,6 +490,8 @@ impl ZoneManifest {
                     rim_blend: 1.5,
                 }],
             },
+            heightfield_terrain: None,
+            road_splines: Vec::new(),
             trim_sheet: TrimSheetSpec::medieval_stone_kit(),
             modular_kit: ZoneModularKitSpec {
                 grid_size: 2.4,
@@ -655,6 +690,18 @@ pub struct ZoneCompileReport {
     pub scene_instance_count: usize,
     pub terrain_vertices: usize,
     pub terrain_triangles: usize,
+    #[serde(default)]
+    pub terrain_chunk_count: usize,
+    #[serde(default)]
+    pub terrain_road_count: usize,
+    #[serde(default)]
+    pub terrain_cliff_faces: usize,
+    #[serde(default)]
+    pub terrain_max_road_slope_deg: f32,
+    #[serde(default)]
+    pub terrain_splatmap_resolution: Option<u32>,
+    #[serde(default)]
+    pub terrain_splatmap_bytes: usize,
     pub bvh_triangles: usize,
     pub navmesh_polys: usize,
     pub navmesh_portals: usize,
@@ -1027,8 +1074,33 @@ fn frame_to_scene_instance(
     }
 }
 
+enum GroundSampler<'a> {
+    Legacy(&'a ZoneTerrainSpec),
+    Heightfield(CompiledTerrainField),
+}
+
+impl GroundSampler<'_> {
+    fn sample_elevation_and_road(&self, wx: f64, wy: f64) -> (f64, f32) {
+        match self {
+            Self::Legacy(spec) => {
+                let (tz, mask) = eval_carved_terrain(spec, wx, wy);
+                (f64::from(spec.origin[2]) + tz, mask)
+            }
+            Self::Heightfield(field) => field.sample_zone_ground(wx, wy),
+        }
+    }
+
+    fn slope_deg(&self, wx: f64, wy: f64) -> f32 {
+        match self {
+            Self::Legacy(spec) => terrain_slope_deg(spec, wx, wy),
+            Self::Heightfield(field) => field.eval_slope_deg(wx, wy) as f32,
+        }
+    }
+}
+
 fn resolve_structures(
     manifest: &ZoneManifest,
+    ground: &GroundSampler<'_>,
 ) -> Result<Vec<ResolvedStructureTransform>, ModelError> {
     let mut resolved: Vec<ResolvedStructureTransform> =
         Vec::with_capacity(manifest.structures.len());
@@ -1081,8 +1153,8 @@ fn resolve_structures(
             ];
             if st.ground_to_terrain && self_sock.dir[2].abs() < 0.5 {
                 let (tz, _) =
-                    eval_carved_terrain(&manifest.terrain, f64::from(pos[0]), f64::from(pos[1]));
-                pos[2] = manifest.terrain.origin[2] + tz as f32;
+                    ground.sample_elevation_and_road(f64::from(pos[0]), f64::from(pos[1]));
+                pos[2] = tz as f32;
             }
             let deg = self_yaw.to_degrees().rem_euclid(360.0) as f32;
             (pos, deg, Some(snap.target_id.clone()))
@@ -1090,8 +1162,8 @@ fn resolve_structures(
             let mut pos = st.position;
             if st.ground_to_terrain {
                 let (tz, _) =
-                    eval_carved_terrain(&manifest.terrain, f64::from(pos[0]), f64::from(pos[1]));
-                pos[2] = manifest.terrain.origin[2] + tz as f32;
+                    ground.sample_elevation_and_road(f64::from(pos[0]), f64::from(pos[1]));
+                pos[2] = tz as f32;
             }
             (pos, st.yaw_deg, None)
         };
@@ -1279,6 +1351,15 @@ fn build_scatter_prop_mesh(
             }
             ([0.56, 0.54, 0.50, 1.0], 0.88)
         }
+        ScatterPropKind::BotanicalPine
+        | ScatterPropKind::GnarledOak
+        | ScatterPropKind::Deadwood
+        | ScatterPropKind::Shrub
+        | ScatterPropKind::GrassClump => {
+            unreachable!(
+                "botanical foliage scatter kinds are built by build_botanical_scatter_asset"
+            )
+        }
     };
 
     rebuild_edges(&mut mesh)?;
@@ -1464,9 +1545,18 @@ pub fn validate_zone_spatial(
     terrain: &ZoneTerrainSpec,
     spec: &ZoneValidationSpec,
 ) -> ZoneValidationReport {
+    validate_zone_spatial_with_ground(bvh, nav, &GroundSampler::Legacy(terrain), spec)
+}
+
+fn validate_zone_spatial_with_ground(
+    bvh: &TrimeshBvh,
+    nav: &NavMesh,
+    ground: &GroundSampler<'_>,
+    spec: &ZoneValidationSpec,
+) -> ZoneValidationReport {
     let snap_z = |p: [f32; 3]| -> [f32; 3] {
-        let (tz, _) = eval_carved_terrain(terrain, f64::from(p[0]), f64::from(p[1]));
-        let ground_z = terrain.origin[2] + tz as f32;
+        let (tz, _) = ground.sample_elevation_and_road(f64::from(p[0]), f64::from(p[1]));
+        let ground_z = tz as f32;
         if p[2].abs() < 1e-4 && ground_z.abs() > 1e-4 {
             [p[0], p[1], ground_z]
         } else {
@@ -1558,41 +1648,150 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
     }
     manifest.trim_sheet.validate()?;
 
-    // 1. Build carved terrain heightfield + shared terrain PBR material.
-    let terrain_mesh = build_carved_terrain_mesh(&manifest.terrain)?;
+    // 1. Build terrain heightfield (either v0.4.0 chunked FBM+ridged + spline roads + splatmap,
+    //    or legacy single-mesh ZoneTerrainSpec) and shared terrain PBR material(s).
+    let mut pack_assets: Vec<PackAsset> = Vec::new();
+    let mut scene_instances: Vec<PackSceneInstance> = Vec::new();
+
+    let (
+        terrain_mesh,
+        ground_sampler,
+        terrain_chunk_count,
+        terrain_road_count,
+        terrain_cliff_faces,
+        terrain_max_road_slope_deg,
+        terrain_splatmap_resolution,
+        terrain_splatmap_bytes,
+    ) = if let Some(ref hf_spec) = manifest.heightfield_terrain {
+        let compiled_hf = compile_terrain(hf_spec, &manifest.road_splines)?;
+        let field = CompiledTerrainField::build(hf_spec, &manifest.road_splines)?;
+
+        let terrain_synth = synthesize_pbr_material(
+            &compiled_hf.merged_mesh,
+            &MaterialSynthOptions {
+                preset: hf_spec.material_preset,
+                resolution: manifest.terrain.texture_resolution.clamp(64, 512),
+                seed: hf_spec.seed as u32,
+                ..MaterialSynthOptions::default()
+            },
+        )?;
+        let mut terrain_mat = Material {
+            name: Some(format!("{}_terrain_mat", manifest.name)),
+            ..Material::default()
+        };
+        let mut terrain_textures = EmbeddedTextures::new();
+        apply_synthesized_maps_to_material(
+            &mut terrain_mat,
+            &format!("{}_terrain", manifest.name),
+            &terrain_synth,
+            &mut terrain_textures,
+        );
+        // Embed the normalized 4-channel RGBA splatmap PNG (`R=grass, G=dirt, B=cliff_rock, A=road_cobble`).
+        let splat_uri = format!("{}_terrain_splatmap.png", manifest.name);
+        terrain_textures.insert(splat_uri, compiled_hf.splatmap_png.clone());
+
+        let cliff_mat = Material {
+            name: Some(format!("{}_cliff_rock_triplanar", manifest.name)),
+            base_color: [0.38, 0.36, 0.34, 1.0],
+            metallic: 0.0,
+            roughness: 0.92,
+            ..Material::default()
+        };
+        let terrain_materials = BTreeMap::from([(0u32, terrain_mat), (1u32, cliff_mat)]);
+        let empty_textures = EmbeddedTextures::new();
+
+        for (idx, chunk) in compiled_hf.chunks.iter().enumerate() {
+            let asset_name = format!("{}_{}", manifest.name, chunk.name);
+            let tex_ref = if idx == 0 {
+                &terrain_textures
+            } else {
+                &empty_textures
+            };
+            let chunk_asset = pack_asset_from_mesh(
+                &asset_name,
+                &chunk.mesh,
+                &[],
+                &[],
+                &terrain_materials,
+                tex_ref,
+                None,
+            )?;
+            pack_assets.push(chunk_asset);
+            scene_instances.push(frame_to_scene_instance(
+                format!("{asset_name}_inst"),
+                asset_name,
+                "terrain",
+                [0.0, 0.0, 0.0],
+                0.0,
+                1.0,
+            ));
+        }
+
+        let metrics = compiled_hf.metrics;
+        (
+            compiled_hf.merged_mesh,
+            GroundSampler::Heightfield(field),
+            metrics.chunk_count,
+            metrics.road_count,
+            metrics.cliff_face_count,
+            metrics.max_road_slope_deg,
+            Some(metrics.splatmap_resolution),
+            metrics.splatmap_png_bytes,
+        )
+    } else {
+        let terrain_mesh = build_carved_terrain_mesh(&manifest.terrain)?;
+        let terrain_synth = synthesize_pbr_material(
+            &terrain_mesh,
+            &MaterialSynthOptions {
+                preset: manifest.terrain.material_preset,
+                resolution: manifest.terrain.texture_resolution.clamp(64, 512),
+                seed: manifest.terrain.noise_seed as u32,
+                ..MaterialSynthOptions::default()
+            },
+        )?;
+        let mut terrain_mat = Material {
+            name: Some(format!("{}_terrain_mat", manifest.name)),
+            ..Material::default()
+        };
+        let mut terrain_textures = EmbeddedTextures::new();
+        apply_synthesized_maps_to_material(
+            &mut terrain_mat,
+            &format!("{}_terrain", manifest.name),
+            &terrain_synth,
+            &mut terrain_textures,
+        );
+        let terrain_materials = BTreeMap::from([(0u32, terrain_mat)]);
+        let terrain_asset = pack_asset_from_mesh(
+            &format!("{}_terrain", manifest.name),
+            &terrain_mesh,
+            &[],
+            &[],
+            &terrain_materials,
+            &terrain_textures,
+            None,
+        )?;
+        pack_assets.push(terrain_asset);
+        scene_instances.push(frame_to_scene_instance(
+            format!("{}_terrain_inst", manifest.name),
+            format!("{}_terrain", manifest.name),
+            "terrain",
+            [0.0, 0.0, 0.0],
+            0.0,
+            1.0,
+        ));
+        (
+            terrain_mesh,
+            GroundSampler::Legacy(&manifest.terrain),
+            1usize,
+            manifest.terrain.roads.len(),
+            0usize,
+            0.0f32,
+            None,
+            0usize,
+        )
+    };
     let terrain_vertices = terrain_mesh.vertices.len();
     let terrain_triangles = terrain_mesh.faces.len();
-
-    let terrain_synth = synthesize_pbr_material(
-        &terrain_mesh,
-        &MaterialSynthOptions {
-            preset: manifest.terrain.material_preset,
-            resolution: manifest.terrain.texture_resolution.clamp(64, 512),
-            seed: manifest.terrain.noise_seed as u32,
-            ..MaterialSynthOptions::default()
-        },
-    )?;
-    let mut terrain_mat = Material {
-        name: Some(format!("{}_terrain_mat", manifest.name)),
-        ..Material::default()
-    };
-    let mut terrain_textures = EmbeddedTextures::new();
-    apply_synthesized_maps_to_material(
-        &mut terrain_mat,
-        &format!("{}_terrain", manifest.name),
-        &terrain_synth,
-        &mut terrain_textures,
-    );
-    let terrain_materials = BTreeMap::from([(0u32, terrain_mat)]);
-    let terrain_asset = pack_asset_from_mesh(
-        &format!("{}_terrain", manifest.name),
-        &terrain_mesh,
-        &[],
-        &[],
-        &terrain_materials,
-        &terrain_textures,
-        None,
-    )?;
 
     // 2. Build trim-sheet modular architectural pieces sharing 1 single material slot.
     let needed_kinds: Vec<ModularPieceKind> = manifest
@@ -1605,7 +1804,6 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
 
     let mut trim_sheet_material_slots = BTreeSet::new();
     let mut piece_meshes: BTreeMap<ModularPieceKind, PolyMesh> = BTreeMap::new();
-    let mut pack_assets: Vec<PackAsset> = vec![terrain_asset];
 
     if !needed_kinds.is_empty() {
         let kit_opts = ModularKitOptions {
@@ -1646,16 +1844,8 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
     }
 
     // 3. Resolve socket-snapped modular structures & build merged static collision/navmesh world.
-    let resolved_structures = resolve_structures(manifest)?;
+    let resolved_structures = resolve_structures(manifest, &ground_sampler)?;
     let mut merged_world = terrain_mesh.clone();
-    let mut scene_instances: Vec<PackSceneInstance> = vec![frame_to_scene_instance(
-        format!("{}_terrain_inst", manifest.name),
-        format!("{}_terrain", manifest.name),
-        "terrain",
-        [0.0, 0.0, 0.0],
-        0.0,
-        1.0,
-    )];
 
     let mut hlod_sources: Vec<(PolyMesh, Frame)> = Vec::new();
     for st in &resolved_structures {
@@ -1684,18 +1874,45 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
     for layer in &manifest.scatter {
         let proto_name = format!("scatter_{}", layer.kind.as_str());
         if let std::collections::btree_map::Entry::Vacant(e) = scatter_meshes.entry(layer.kind) {
-            let (prop_mesh, prop_mat) =
-                build_scatter_prop_mesh(layer.kind, layer.wind_vertex_colors)?;
-            let mats = BTreeMap::from([(0u32, prop_mat)]);
-            let asset = pack_asset_from_mesh(
-                &proto_name,
-                &prop_mesh,
-                &[],
-                &[],
-                &mats,
-                &EmbeddedTextures::new(),
-                None,
-            )?;
+            let (prop_mesh, asset) = if let Some(species) = layer.kind.foliage_species() {
+                let params = mesh_model::game::foliage::FoliageParams::for_species(
+                    species,
+                    manifest.seed ^ layer.seed,
+                );
+                let foliage = mesh_model::game::foliage::generate_foliage(&params)?;
+                let extra_lods = vec![
+                    (1usize, foliage.lod1_mesh, 0.25f32, 0.05f32),
+                    (2usize, foliage.impostor_mesh, 0.08f32, 0.20f32),
+                ];
+                let mut prop_mesh = foliage.mesh;
+                if !layer.wind_vertex_colors {
+                    prop_mesh.game_attributes.colors.clear();
+                }
+                let asset = pack_asset_from_mesh(
+                    &proto_name,
+                    &prop_mesh,
+                    &extra_lods,
+                    &[],
+                    &foliage.materials,
+                    &foliage.embedded_textures,
+                    None,
+                )?;
+                (prop_mesh, asset)
+            } else {
+                let (prop_mesh, prop_mat) =
+                    build_scatter_prop_mesh(layer.kind, layer.wind_vertex_colors)?;
+                let mats = BTreeMap::from([(0u32, prop_mat)]);
+                let asset = pack_asset_from_mesh(
+                    &proto_name,
+                    &prop_mesh,
+                    &[],
+                    &[],
+                    &mats,
+                    &EmbeddedTextures::new(),
+                    None,
+                )?;
+                (prop_mesh, asset)
+            };
             pack_assets.push(asset);
             if first_scatter_mesh.is_none() {
                 first_scatter_mesh = Some((proto_name.clone(), prop_mesh.clone()));
@@ -1716,11 +1933,11 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
                 + rand_unit(&mut rng) * f64::from(layer.max_xy[0] - layer.min_xy[0]);
             let y = f64::from(layer.min_xy[1])
                 + rand_unit(&mut rng) * f64::from(layer.max_xy[1] - layer.min_xy[1]);
-            let (z, road_mask) = eval_carved_terrain(&manifest.terrain, x, y);
+            let (z, road_mask) = ground_sampler.sample_elevation_and_road(x, y);
             if layer.avoid_roads && road_mask > 0.15 {
                 continue;
             }
-            if terrain_slope_deg(&manifest.terrain, x, y) > layer.max_slope_deg {
+            if ground_sampler.slope_deg(x, y) > layer.max_slope_deg {
                 continue;
             }
             let p2 = [x as f32, y as f32];
@@ -1735,7 +1952,7 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
             let scale = (f64::from(layer.scale_range[0])
                 + rand_unit(&mut rng) * f64::from(layer.scale_range[1] - layer.scale_range[0]))
                 as f32;
-            let pos = [p2[0], p2[1], manifest.terrain.origin[2] + z as f32];
+            let pos = [p2[0], p2[1], z as f32];
             scene_instances.push(frame_to_scene_instance(
                 format!("{}_{}", layer.name, placed_xy.len()),
                 proto_name.clone(),
@@ -1839,7 +2056,7 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
     let bvh_ref = &builder.world_data.trimesh_bvhs[&manifest.name];
     let nav_ref = &builder.world_data.navmeshes[&manifest.name];
     let validation =
-        validate_zone_spatial(bvh_ref, nav_ref, &manifest.terrain, &manifest.validation);
+        validate_zone_spatial_with_ground(bvh_ref, nav_ref, &ground_sampler, &manifest.validation);
 
     let report = ZoneCompileReport {
         zone_name: manifest.name.clone(),
@@ -1849,6 +2066,12 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
         scene_instance_count: builder.pack.scenes[0].instances.len(),
         terrain_vertices,
         terrain_triangles,
+        terrain_chunk_count,
+        terrain_road_count,
+        terrain_cliff_faces,
+        terrain_max_road_slope_deg,
+        terrain_splatmap_resolution,
+        terrain_splatmap_bytes,
         bvh_triangles: bvh_ref.indices.len(),
         navmesh_polys: nav_ref.polys.len(),
         navmesh_portals: nav_ref.portals.len(),

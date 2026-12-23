@@ -9,6 +9,7 @@ pub mod layouts;
 pub mod material_graph_gpu;
 pub mod modeling;
 pub mod pbr_compute;
+pub mod pbr_renderer;
 mod precise;
 pub mod profiling;
 pub mod sdf_compute;
@@ -40,6 +41,7 @@ pub const PBR_SYNTH_SHADER_SOURCE: &str = include_str!("shaders/pbr_synth.wgsl")
 pub const MATERIAL_GRAPH_SHADER_SOURCE: &str = include_str!("shaders/material_graph.wgsl");
 pub const HIGH_TO_LOW_BAKE_SHADER_SOURCE: &str = include_str!("shaders/high_to_low_bake.wgsl");
 pub const BCN_ENCODE_SHADER_SOURCE: &str = include_str!("shaders/bcn_encode.wgsl");
+pub const PBR_PREVIEW_SHADER_SOURCE: &str = include_str!("shaders/pbr_preview.wgsl");
 
 #[derive(Debug, thiserror::Error)]
 pub enum GpuError {

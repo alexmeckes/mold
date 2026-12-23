@@ -42,6 +42,10 @@ pub use env_props::{
     CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
     build_catenary_cable, build_foliage_cards,
 };
+pub mod foliage;
+pub use foliage::{
+    FoliageAsset, FoliageAtlas, FoliageParams, FoliageSpecies, FoliageStats, generate_foliage,
+};
 pub mod character_hair;
 pub use character_hair::{
     HairAsset, HairGeometryMode, HairOptions, HairStyle, MirrorAxis, MirrorWeldOptions,

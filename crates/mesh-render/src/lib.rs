@@ -11,6 +11,7 @@ pub mod lookdev;
 pub mod overlays;
 pub mod quality_audit;
 mod rasterizer;
+pub mod refine;
 
 use mesh_model::{EdgeId, FaceId, PolyMesh, VertexId};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,10 @@ pub use rasterizer::{
     CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RenderOutput, RenderResult,
     RoleLabel, ShadingMode, VariantTile, mesh_bounds, render_character_turnaround_png,
     render_expression_sheet_png, render_png, render_pose_sheet_png, render_variant_grid_png,
+};
+pub use refine::{
+    RefineAction, RefineConfig, RefineIteration, RefineOutput, RefineReport, run_lookdev_refine,
+    run_lookdev_refine_with_renderer,
 };
 
 /// Error returned by [`mesh_render`](crate) rendering entrypoints.
