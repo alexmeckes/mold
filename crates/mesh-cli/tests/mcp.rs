@@ -11195,6 +11195,52 @@ fn mcp_gameplay_readability_audit_and_surface_detail_stamping() {
     assert_eq!(diff["ssim"].as_f64(), Some(1.0), "{diff}");
     assert!(hm_png.exists(), "expected heatmap PNG written to disk");
 
+    // 4. Concept-art lookdev alignment + palette extraction via render_preview.
+    let preview_c = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "material",
+            "size": 128,
+            "annotate": false,
+            "reference_png_path": base_png.to_str().unwrap(),
+            "extract_palette_colors": 4
+        }),
+    );
+    assert_ne!(preview_c["isError"], true, "preview C failed: {preview_c}");
+    let meta_c: Value = serde_json::from_str(
+        preview_c["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["type"] == "text")
+            .unwrap()["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .expect("meta C JSON");
+    let lookdev = &meta_c["lookdev_alignment"];
+    assert!(
+        lookdev["overall_alignment_score"].as_f64().unwrap_or(0.0) >= 99.0,
+        "self-reference lookdev alignment expected >= 99.0: {lookdev}"
+    );
+    let palette = &meta_c["extracted_palette"];
+    assert_eq!(
+        palette["swatches"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 extracted swatches: {palette}"
+    );
+    assert_eq!(
+        palette["color_ramp_stops"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 color_ramp_stops: {palette}"
+    );
+    assert_eq!(
+        palette["material_graph_stops"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 material_graph_stops: {palette}"
+    );
+
     let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
     assert_eq!(
         exit_status.code(),
