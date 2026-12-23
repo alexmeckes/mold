@@ -282,7 +282,7 @@ class HandoffTests(unittest.TestCase):
     def test_portable_sdk_uses_configured_rust_binary_without_repository_scripts(self):
         sdk = self.directory / 'sdk'
         shutil.copytree(ROOT/'sdk/python', sdk, ignore=shutil.ignore_patterns('__pycache__'))
-        code = 'from mesh_handoff import check_handoff; import mesh; assert mesh.check_handoff is check_handoff'
+        code = 'import mesh; from mesh_handoff import check_handoff; assert mesh.check_handoff is check_handoff'
         result = subprocess.run([sys.executable, '-c', code], cwd=self.directory,
                                 env=dict(os.environ, PYTHONPATH=str(sdk)), capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -291,10 +291,15 @@ class HandoffTests(unittest.TestCase):
         portable.mkdir()
         for name in ('check_handoff.py', 'seal_delivery.py'):
             shutil.copy2(ROOT/'scripts'/name, portable/name)
+        rust_bin = (
+            os.environ.get('MESH_GEOMETRY_BINARY')
+            or os.environ.get('MOLD_BINARY')
+            or str(ROOT / 'target/release/mesh-cli' if (ROOT / 'target/release/mesh-cli').is_file() else ROOT / 'target/release/mold')
+        )
         result = subprocess.run([sys.executable, str(portable/'check_handoff.py'),
                                  '--directory', str(self.directory.resolve()), '--spec', 'checks.json'],
                                 cwd=portable, env=dict(os.environ, PYTHONPATH=str(sdk.resolve()),
-                                    MESH_GEOMETRY_BINARY=str(ROOT/"target/release/mesh-cli")),
+                                    MESH_GEOMETRY_BINARY=rust_bin),
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)['sealed'])

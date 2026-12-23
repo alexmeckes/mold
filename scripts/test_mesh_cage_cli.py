@@ -35,7 +35,8 @@ class CageCliTests(unittest.TestCase):
 
     def test_group_and_original_coordinate_conditions_dispatch(self):
         edit = Mock(return_value={'ok': True, 'selected_vertex_count': 2})
-        with patch.dict(sys.modules, {'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
+        with patch.dict(sys.modules, {'mold._legacy.mesh_cage_edit': SimpleNamespace(move_indexed_region=edit),
+                                      'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
             status, output, _ = self.invoke(self.arguments())
             self.assertEqual(status, 0)
             self.assertEqual(json.loads(output)['selected_vertex_count'], 2)
@@ -49,7 +50,8 @@ class CageCliTests(unittest.TestCase):
         edit = Mock(return_value={'ok': True})
         args = ['move-indexed-region', '--source', 'source.json', '--step', 'body',
                 '--where', 'z=1', '--count', '4', '--axis', 'z', '--to', '1.25', '--tolerance', '.00001']
-        with patch.dict(sys.modules, {'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
+        with patch.dict(sys.modules, {'mold._legacy.mesh_cage_edit': SimpleNamespace(move_indexed_region=edit),
+                                      'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
             self.assertEqual(self.invoke(args)[0], 0)
             options = edit.call_args.kwargs
             self.assertIsNone(options['group'])
@@ -60,7 +62,8 @@ class CageCliTests(unittest.TestCase):
 
     def test_numeric_literals_reject_before_edit(self):
         edit = Mock()
-        with patch.dict(sys.modules, {'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
+        with patch.dict(sys.modules, {'mold._legacy.mesh_cage_edit': SimpleNamespace(move_indexed_region=edit),
+                                      'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
             for option in ('--delta', '--to', '--tolerance', '--where'):
                 for literal in ('9007199254740993', '9007199254740993.0', '1e-999', 'nan', 'inf'):
                     args = self.arguments()
@@ -75,7 +78,8 @@ class CageCliTests(unittest.TestCase):
 
     def test_invalid_selection_and_motion_reject_before_edit(self):
         edit = Mock()
-        with patch.dict(sys.modules, {'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
+        with patch.dict(sys.modules, {'mold._legacy.mesh_cage_edit': SimpleNamespace(move_indexed_region=edit),
+                                      'mesh_cage_edit': SimpleNamespace(move_indexed_region=edit)}):
             for option, value in (('--where', 'w=0'), ('--where', 'z=1'), ('--where', 'x'),
                                   ('--count', '0'), ('--count', '-1'), ('--count', '16385'), ('--step', ''),
                                   ('--group', ''), ('--tolerance', '-1')):
@@ -93,7 +97,13 @@ class CageCliTests(unittest.TestCase):
 
 class ReferenceCliTests(unittest.TestCase):
     def test_named_group_edit_in_a_standalone_working_directory(self):
-        binary = Path(os.environ.get('MESH_TEST_BINARY', ROOT / 'target/release/mesh-cli')).resolve()
+        configured = os.environ.get('MESH_TEST_BINARY') or os.environ.get('MOLD_BINARY')
+        if configured:
+            binary = Path(configured).resolve()
+        else:
+            binary = (ROOT / 'target/release/mesh-cli').resolve()
+            if not binary.is_file():
+                binary = (ROOT / 'target/release/mold').resolve()
         if not binary.is_file():
             self.skipTest('existing release CLI required; no Rust build performed')
         local = ROOT / 'artifacts/local'

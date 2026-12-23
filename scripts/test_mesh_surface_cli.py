@@ -11,7 +11,7 @@ from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mold._legacy.mesh_solid_cli import main
+from mold._legacy.mesh_solid_cli import _default_binary, main
 from mold._legacy.mesh_moves import compile_moves
 from mold._legacy.mesh_surface_plan import SurfacePlan
 
@@ -63,7 +63,12 @@ class SurfaceCliTests(unittest.TestCase):
 
     def run_cli(self, *args):
         stdout, stderr = io.StringIO(), io.StringIO()
-        with patch.dict(sys.modules, mesh_surface_edit=self.module, mesh_edit_files=self.module), \
+        with patch.dict(sys.modules, {
+                    "mold._legacy.mesh_surface_edit": self.module,
+                    "mold._legacy.mesh_edit_files": self.module,
+                    "mesh_surface_edit": self.module,
+                    "mesh_edit_files": self.module,
+                }), \
                 contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             status = main(args)
         return status, stdout.getvalue(), stderr.getvalue()
@@ -97,7 +102,7 @@ class SurfaceCliTests(unittest.TestCase):
         self.path.write_text(json.dumps(changes), encoding="utf-8")
         self.assertEqual(self.run_cli("edit-files", "--source", "originals", "--out", "revised",
                                       "--changes", str(self.path))[0], 0)
-        binary = str(ROOT / "target/release/mesh-cli")
+        binary = _default_binary()
         self.module.describe_edits.assert_called_once_with(
             Path("box.json"), binary=binary, reference=False, step=None, limit=8, detail="full")
         self.module.edit_files.assert_called_once_with(
