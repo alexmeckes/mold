@@ -82,13 +82,13 @@ class MeasureTests(unittest.TestCase):
             native, checks = Path(directory) / 'source.mesh', Path(directory) / 'checks.json'
             self.client.save_current(native)
             checks.write_text(json.dumps(self.spec()))
-            completed = subprocess.run([sys.executable, '-m', 'mold._legacy.mesh_measure', '--binary', self.client.binary,
+            completed = subprocess.run([sys.executable, '-W', 'ignore::RuntimeWarning', '-m', 'mold._legacy.mesh_measure', '--binary', self.client.binary,
                 '--reference', '--source', str(native), '--checks', str(checks), '--metres-per-model-unit', '2'],
                 cwd=ROOT / 'sdk/python', capture_output=True, text=True)
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertTrue(json.loads(completed.stdout)['ok'])
             checks.write_text('{"components":1,"components":2}')
-            failed = subprocess.run([sys.executable, '-m', 'mold._legacy.mesh_measure', '--binary', self.client.binary,
+            failed = subprocess.run([sys.executable, '-W', 'ignore::RuntimeWarning', '-m', 'mold._legacy.mesh_measure', '--binary', self.client.binary,
                 '--reference', '--source', str(native), '--checks', str(checks)],
                 cwd=ROOT / 'sdk/python', capture_output=True, text=True)
             self.assertEqual(failed.returncode, 1)
