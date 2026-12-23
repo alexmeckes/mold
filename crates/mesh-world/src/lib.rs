@@ -5,9 +5,14 @@
 //! geometry and character crates while remaining `#![forbid(unsafe_code)]` and
 //! `wasm32`-compatible.
 
+pub mod terrain;
 pub mod trim_sheet;
 pub mod zone_compiler;
 
+pub use terrain::{
+    CompiledTerrainField, RoadSplineKind, RoadSplineSpec, TerrainChunk, TerrainCompileOutput,
+    TerrainMetrics, TerrainSpec, compile_terrain, encode_rgba8_png,
+};
 pub use trim_sheet::{
     TrimBand, TrimSheetReport, TrimSheetSpec, auto_assign_architectural_bands, unwrap_to_trim_sheet,
 };
