@@ -5,9 +5,14 @@
 //! geometry and character crates while remaining `#![forbid(unsafe_code)]` and
 //! `wasm32`-compatible.
 
+pub mod foliage_scatter;
 pub mod trim_sheet;
 pub mod zone_compiler;
 
+pub use foliage_scatter::{
+    FoliageBiomeLayer, FoliageExclusionZone, FoliageScatterReport, FoliageScatterSpec,
+    ScatteredFoliageInstance, point_in_exclusion_zone, scatter_foliage_instances,
+};
 pub use trim_sheet::{
     TrimBand, TrimSheetReport, TrimSheetSpec, auto_assign_architectural_bands, unwrap_to_trim_sheet,
 };
