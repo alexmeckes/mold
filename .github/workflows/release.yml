@@ -26,9 +26,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: aarch64-apple-darwin
-            os: macos-latest
-            archive: tar.gz
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-latest
             archive: tar.gz
@@ -100,13 +97,61 @@ jobs:
             dist/*.zip.sha256
           if-no-files-found: error
 
+  build-release-macos:
+    name: Build Release (aarch64-apple-darwin)
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain and target
+        run: |
+          rustup show
+          rustup target add aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-aarch64-apple-darwin
+
+      - name: Build mold and mesh-cli release binaries
+        run: >
+          cargo build --locked --release
+          --target aarch64-apple-darwin
+          -p mesh-cli
+          --bin mold
+          --bin mesh-cli
+
+      - name: Package macOS archive & SHA-256 checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME:-${{ github.event.inputs.tag || 'dev' }}}"
+          STAGE="mold-${VERSION}-aarch64-apple-darwin"
+          mkdir -p "dist/${STAGE}"
+          cp "target/aarch64-apple-darwin/release/mold" "dist/${STAGE}/mold"
+          cp "target/aarch64-apple-darwin/release/mesh-cli" "dist/${STAGE}/mesh-cli"
+          cp README.md CHANGELOG.md CONSTITUTION.md "dist/${STAGE}/"
+          chmod +x "dist/${STAGE}/mold" "dist/${STAGE}/mesh-cli"
+          tar -C dist -czf "dist/${STAGE}.tar.gz" "${STAGE}"
+          (cd dist && shasum -a 256 "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256")
+
+      - name: Upload packaged macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-aarch64-apple-darwin
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+
   publish-release:
     name: Publish GitHub Release
-    needs: build-release
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-release, build-release-macos]
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.build-release.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Download all platform release archives
+      - name: Download all built platform release archives
         uses: actions/download-artifact@v4
         with:
           pattern: release-*
@@ -118,7 +163,13 @@ jobs:
         run: |
           set -euo pipefail
           cd release-assets
-          cat *.sha256 | tr -d '\r' | sort > SHA256SUMS.txt
+          shopt -s nullglob
+          sums=( *.sha256 )
+          if [ "${#sums[@]}" -eq 0 ]; then
+            echo "ERROR: no .sha256 files found in release-assets" >&2
+            exit 1
+          fi
+          cat "${sums[@]}" | tr -d '\r' | sort > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create GitHub Release and attach archives
