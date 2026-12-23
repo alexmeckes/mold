@@ -232,6 +232,11 @@ pub enum ScatterPropKind {
     RockBoulder,
     FoliageTuft,
     RuinedPillar,
+    BotanicalPine,
+    GnarledOak,
+    Deadwood,
+    Shrub,
+    GrassClump,
 }
 
 impl ScatterPropKind {
@@ -241,6 +246,23 @@ impl ScatterPropKind {
             Self::RockBoulder => "rock_boulder",
             Self::FoliageTuft => "foliage_tuft",
             Self::RuinedPillar => "ruined_pillar",
+            Self::BotanicalPine => "botanical_pine",
+            Self::GnarledOak => "gnarled_oak",
+            Self::Deadwood => "deadwood",
+            Self::Shrub => "shrub",
+            Self::GrassClump => "grass_clump",
+        }
+    }
+
+    pub fn foliage_species(self) -> Option<mesh_model::game::foliage::FoliageSpecies> {
+        use mesh_model::game::foliage::FoliageSpecies;
+        match self {
+            Self::BotanicalPine => Some(FoliageSpecies::PineTree),
+            Self::GnarledOak => Some(FoliageSpecies::GnarledOak),
+            Self::Deadwood => Some(FoliageSpecies::Deadwood),
+            Self::Shrub => Some(FoliageSpecies::Shrub),
+            Self::GrassClump => Some(FoliageSpecies::GrassClump),
+            _ => None,
         }
     }
 }
@@ -1329,6 +1351,15 @@ fn build_scatter_prop_mesh(
             }
             ([0.56, 0.54, 0.50, 1.0], 0.88)
         }
+        ScatterPropKind::BotanicalPine
+        | ScatterPropKind::GnarledOak
+        | ScatterPropKind::Deadwood
+        | ScatterPropKind::Shrub
+        | ScatterPropKind::GrassClump => {
+            unreachable!(
+                "botanical foliage scatter kinds are built by build_botanical_scatter_asset"
+            )
+        }
     };
 
     rebuild_edges(&mut mesh)?;
@@ -1843,18 +1874,45 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
     for layer in &manifest.scatter {
         let proto_name = format!("scatter_{}", layer.kind.as_str());
         if let std::collections::btree_map::Entry::Vacant(e) = scatter_meshes.entry(layer.kind) {
-            let (prop_mesh, prop_mat) =
-                build_scatter_prop_mesh(layer.kind, layer.wind_vertex_colors)?;
-            let mats = BTreeMap::from([(0u32, prop_mat)]);
-            let asset = pack_asset_from_mesh(
-                &proto_name,
-                &prop_mesh,
-                &[],
-                &[],
-                &mats,
-                &EmbeddedTextures::new(),
-                None,
-            )?;
+            let (prop_mesh, asset) = if let Some(species) = layer.kind.foliage_species() {
+                let params = mesh_model::game::foliage::FoliageParams::for_species(
+                    species,
+                    manifest.seed ^ layer.seed,
+                );
+                let foliage = mesh_model::game::foliage::generate_foliage(&params)?;
+                let extra_lods = vec![
+                    (1usize, foliage.lod1_mesh, 0.25f32, 0.05f32),
+                    (2usize, foliage.impostor_mesh, 0.08f32, 0.20f32),
+                ];
+                let mut prop_mesh = foliage.mesh;
+                if !layer.wind_vertex_colors {
+                    prop_mesh.game_attributes.colors.clear();
+                }
+                let asset = pack_asset_from_mesh(
+                    &proto_name,
+                    &prop_mesh,
+                    &extra_lods,
+                    &[],
+                    &foliage.materials,
+                    &foliage.embedded_textures,
+                    None,
+                )?;
+                (prop_mesh, asset)
+            } else {
+                let (prop_mesh, prop_mat) =
+                    build_scatter_prop_mesh(layer.kind, layer.wind_vertex_colors)?;
+                let mats = BTreeMap::from([(0u32, prop_mat)]);
+                let asset = pack_asset_from_mesh(
+                    &proto_name,
+                    &prop_mesh,
+                    &[],
+                    &[],
+                    &mats,
+                    &EmbeddedTextures::new(),
+                    None,
+                )?;
+                (prop_mesh, asset)
+            };
             pack_assets.push(asset);
             if first_scatter_mesh.is_none() {
                 first_scatter_mesh = Some((proto_name.clone(), prop_mesh.clone()));
