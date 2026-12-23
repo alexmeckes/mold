@@ -4013,7 +4013,10 @@ mod gpu_bake_mcp_tests {
         };
         assert_eq!(sculpt_val["mode"], json!("multires_sculpt"));
         assert!(
-            sculpt_val["total_affected_vertices"].as_u64().unwrap_or(0) > 0,
+            sculpt_val["stroke_stats"][0]["affected_vertices"]
+                .as_u64()
+                .unwrap_or(0)
+                > 0,
             "expected sculpted vertices: {sculpt_val}"
         );
         assert!(
