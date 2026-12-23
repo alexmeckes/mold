@@ -12,6 +12,7 @@ mod cdt2d;
 mod classify;
 mod implicit;
 mod repolygonize;
+pub mod seam_fillet;
 mod snap_round;
 
 pub use arrangement::MAX_ARRANGEMENT_TRIANGLES;
@@ -21,6 +22,7 @@ pub use repolygonize::{
     ArrangementOptions, ArrangementReport, boolean_arrangement, boolean_arrangement_nary,
     boolean_solid_arrangement,
 };
+pub use seam_fillet::{SeamFilletOptions, SeamFilletReport, boolean_with_seam_fillet};
 pub const MAX_INPUT_TRIANGLES: usize = 256;
 pub const MAX_SOURCE_TRIANGLES: usize = 4096;
 pub const MAX_OUTPUT_POLYGONS: usize = 8192;

@@ -81,6 +81,11 @@ pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
     TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
 };
+pub mod multires;
+pub use multires::{
+    MAX_MULTIRES_LEVELS, MultiresBakedMaps, MultiresBrushKind, MultiresBrushOp, MultiresMesh,
+    MultiresSculptStats, catmull_clark_step,
+};
 pub mod remix;
 pub use remix::{
     LodEntry, PrebakedRemixTextures, PreparedRemixMesh, RemixOptions, RemixReport,

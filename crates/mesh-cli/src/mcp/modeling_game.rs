@@ -355,13 +355,39 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "deform_mesh",
-            "Apply atomic 3D deformations (bend, twist, taper around x/y/z, spherize, shrink_fatten, lattice FFD) or curved hard-surface detail stamping (mode='stamp_surface_details' placing rivets, hex_bolts, rune_plates, bevel_trims, buckles, straps, panel_seams, or moldings aligned to local tangent frames) in one transaction.",
+            "Apply atomic 3D deformations (bend, twist, taper around x/y/z, spherize, shrink_fatten, lattice FFD), curved hard-surface detail stamping (mode='stamp_surface_details'), or Catmull-Clark multiresolution sculpting + displacement-to-normal baking (mode='multires_sculpt') in one transaction.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["bend", "twist", "taper", "spherize", "shrink_fatten", "lattice", "stamp_surface_details"]
+                        "enum": ["bend", "twist", "taper", "spherize", "shrink_fatten", "lattice", "stamp_surface_details", "multires_sculpt"]
+                    },
+                    "multires_levels": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3,
+                        "default": 2,
+                        "description": "Catmull-Clark subdivision depth (1..=3, default 2) for mode='multires_sculpt'."
+                    },
+                    "multires_brushes": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "description": "Ordered list of MultiresBrushOp strokes ({kind, center, radius, strength, grab_delta?, noise_frequency?, noise_seed?, symmetry_x?}) for mode='multires_sculpt'.",
+                        "items": { "type": "object" }
+                    },
+                    "bake_resolution": {
+                        "type": "integer",
+                        "minimum": 64,
+                        "maximum": 4096,
+                        "default": 256,
+                        "description": "Optional tangent-space normal/height/AO bake resolution (64..=4096, default 256) for mode='multires_sculpt'."
+                    },
+                    "apply_high_res": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "When true for mode='multires_sculpt', replace the session mesh with the evaluated high-res mesh; when false (default), keep level-0 mesh and embed baked normal/height/AO PNG maps onto session materials."
                     },
                     "stamp_kind": {
                         "type": "string",
@@ -788,7 +814,13 @@ pub(super) fn call_game_tool(
         "unwrap_and_pack_uvs" => call_unwrap_and_pack_uvs(session, args),
         "generate_lods" => call_generate_lods(session, args),
         "build_collision_hull" => call_build_collision_hull(session, args),
-        "deform_mesh" => execute_compiled_verb(session, name, args),
+        "deform_mesh" => {
+            if optional_str(args, "mode")? == Some("multires_sculpt") {
+                call_multires_sculpt_in_session(session, args)
+            } else {
+                execute_compiled_verb(session, name, args)
+            }
+        }
         "set_auto_smooth" => call_set_auto_smooth(session, args),
         "bake_pbr_maps" => call_bake_pbr_maps(session, args),
         "build_foliage" => super::world::call_build_foliage(session, args),
@@ -2282,6 +2314,134 @@ fn call_build_collision_hull(
         "bounds": aggregate_bounds,
         "source_revision": source_revision,
         "parts": part_rows,
+    })))
+}
+
+fn call_multires_sculpt_in_session(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    use mesh_model::game::{MultiresBrushOp, MultiresMesh};
+
+    require_ordinary_mode(session, "deform_mesh")?;
+    if let Some(expected_revision) = optional_u64(args, "expected_revision")? {
+        session.guard(expected_revision)?;
+    }
+
+    let mesh = session.document.mesh();
+    if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+        return Err("deform_mesh(mode='multires_sculpt') requires a non-empty mesh".into());
+    }
+
+    let levels = optional_u32(args, "multires_levels")?.unwrap_or(2) as usize;
+    let brushes_val = args
+        .get("multires_brushes")
+        .ok_or("deform_mesh(mode='multires_sculpt') requires 'multires_brushes'")?;
+    let brushes: Vec<MultiresBrushOp> = serde_json::from_value(brushes_val.clone())
+        .map_err(|e| format!("multires_sculpt invalid 'multires_brushes': {e}"))?;
+    if brushes.is_empty() || brushes.len() > 32 {
+        return Err("deform_mesh(mode='multires_sculpt') requires 1..=32 brushes".into());
+    }
+    let bake_res = optional_u32(args, "bake_resolution")?.unwrap_or(256);
+    let apply_high_res = optional_bool(args, "apply_high_res", false)?;
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    let mut multires = MultiresMesh::from_base(mesh.clone(), levels)?;
+    let mut stroke_stats = Vec::with_capacity(brushes.len());
+    for brush in brushes {
+        stroke_stats.push(multires.apply_sculpt_brush(levels, brush)?);
+    }
+
+    if apply_high_res {
+        let high_mesh = multires.evaluate_level(levels)?;
+        let vert_count = high_mesh.vertices.len();
+        let face_count = high_mesh.faces.len();
+        let req_id = session.next_mcp_request_id("multires_sculpt");
+        let rev = session.document.revision();
+        session.execute(Request::Apply {
+            detail: ResponseDetail::Compact,
+            request_id: req_id,
+            expected_revision: rev,
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(high_mesh),
+                    replace: true,
+                    allow_self_intersections: false,
+                }),
+                output_prefix,
+            }],
+        })?;
+        return Ok(ToolSuccess::Json(json!({
+            "status": "ok",
+            "mode": "multires_sculpt",
+            "applied_high_res": true,
+            "multires_levels": levels,
+            "vertices": vert_count,
+            "faces": face_count,
+            "stroke_stats": stroke_stats,
+            "revision": session.document.revision(),
+            "document_id": session.document.id(),
+        })));
+    }
+
+    let baked = multires.bake_multires_maps(bake_res)?;
+    let normal_bytes = baked.normal_png.len();
+    let height_bytes = baked.height_png.len();
+    let ao_bytes = baked.ao_png.len();
+    let coverage = baked.coverage;
+    let hit_rate = baked.hit_rate;
+
+    session.commit_game_assets_update(|assets, _rev| {
+        assets
+            .embedded_textures
+            .insert("multires_normal.png".into(), baked.normal_png);
+        assets
+            .embedded_textures
+            .insert("multires_height.png".into(), baked.height_png);
+        assets
+            .embedded_textures
+            .insert("multires_ao.png".into(), baked.ao_png);
+        if assets.materials.is_empty() {
+            assets.materials.insert(
+                0,
+                Material {
+                    name: Some("multires_pbr".into()),
+                    ..Material::default()
+                },
+            );
+            assets.material_names.insert("multires_pbr".into(), 0);
+        }
+        for mat in assets.materials.values_mut() {
+            mat.normal_texture = Some(TextureReference {
+                uri: "multires_normal.png".into(),
+                tex_coord: 0,
+            });
+            mat.normal_scale = Some(1.0);
+            mat.occlusion_texture = Some(TextureReference {
+                uri: "multires_ao.png".into(),
+                tex_coord: 0,
+            });
+            mat.occlusion_strength = Some(1.0);
+        }
+        Ok(())
+    })?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "mode": "multires_sculpt",
+        "applied_high_res": false,
+        "multires_levels": levels,
+        "bake_resolution": baked.resolution,
+        "coverage": coverage,
+        "hit_rate": hit_rate,
+        "stroke_stats": stroke_stats,
+        "textures": {
+            "normal": { "uri": "multires_normal.png", "byte_length": normal_bytes },
+            "height": { "uri": "multires_height.png", "byte_length": height_bytes },
+            "ao": { "uri": "multires_ao.png", "byte_length": ao_bytes },
+        },
+        "revision": session.document.revision(),
+        "document_id": session.document.id(),
     })))
 }
 
@@ -3786,5 +3946,93 @@ mod gpu_bake_mcp_tests {
         } else {
             assert!(result.is_err());
         }
+    }
+
+    #[test]
+    fn mcp_boolean_op_seam_fillet_and_deform_mesh_multires_sculpt_preserve_53_tools() {
+        let defs = crate::mcp::tools::definitions();
+        assert_eq!(
+            defs.as_array().expect("tool array").len(),
+            53,
+            "MCP tool count must stay strictly 53"
+        );
+
+        // 1. Live MCP `boolean_op` with `seam_fillet_width`
+        let mut session = session_with_uv_box();
+        let mut bool_args = Map::new();
+        bool_args.insert("operation".into(), json!("difference"));
+        bool_args.insert(
+            "tool".into(),
+            json!({
+                "kind": "cylinder",
+                "radius": 0.25,
+                "height": 1.6,
+                "segments": 16
+            }),
+        );
+        bool_args.insert("seam_fillet_width".into(), json!(0.03));
+        bool_args.insert("seam_fillet_segments".into(), json!(2));
+        bool_args.insert("seam_fillet_profile".into(), json!(0.5));
+        let ToolSuccess::Json(bool_val) =
+            crate::mcp::modeling::call(&mut session, "boolean_op", &bool_args)
+                .expect("MCP boolean_op with seam_fillet_width")
+        else {
+            panic!("expected JSON from boolean_op");
+        };
+        assert!(
+            bool_val["seam_fillet"]["filleted_edge_count"]
+                .as_u64()
+                .unwrap_or(0)
+                > 0,
+            "expected filleted seam edges via MCP boolean_op: {bool_val}"
+        );
+        mesh_model::validate(session.document.mesh()).expect("validated filleted session mesh");
+
+        // 2. Live MCP `deform_mesh(mode="multires_sculpt")` with baked displacement maps
+        let mut sculpt_session = session_with_uv_box();
+        let mut sculpt_args = Map::new();
+        sculpt_args.insert("mode".into(), json!("multires_sculpt"));
+        sculpt_args.insert("multires_levels".into(), json!(2));
+        sculpt_args.insert("bake_resolution".into(), json!(64));
+        sculpt_args.insert(
+            "multires_brushes".into(),
+            json!([
+                {
+                    "kind": "inflate",
+                    "center": [0.0, 0.0, 0.5],
+                    "radius": 0.45,
+                    "strength": 0.08
+                }
+            ]),
+        );
+        let ToolSuccess::Json(sculpt_val) =
+            crate::mcp::modeling::call(&mut sculpt_session, "deform_mesh", &sculpt_args)
+                .expect("MCP deform_mesh(mode=multires_sculpt)")
+        else {
+            panic!("expected JSON from deform_mesh");
+        };
+        assert_eq!(sculpt_val["mode"], json!("multires_sculpt"));
+        assert!(
+            sculpt_val["total_affected_vertices"].as_u64().unwrap_or(0) > 0,
+            "expected sculpted vertices: {sculpt_val}"
+        );
+        assert!(
+            sculpt_session
+                .embedded_textures
+                .contains_key("multires_normal.png"),
+            "expected embedded multires_normal.png"
+        );
+        assert!(
+            sculpt_session
+                .embedded_textures
+                .contains_key("multires_height.png"),
+            "expected embedded multires_height.png"
+        );
+        assert!(
+            sculpt_session
+                .embedded_textures
+                .contains_key("multires_ao.png"),
+            "expected embedded multires_ao.png"
+        );
     }
 }
