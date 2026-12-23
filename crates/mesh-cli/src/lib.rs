@@ -30,6 +30,7 @@ pub mod preview_cmd;
 mod protocol;
 mod quality_export;
 mod quality_verify;
+pub mod refine_cmd;
 pub mod remix_cmd;
 mod section_inspection;
 mod stream_json;
@@ -1778,7 +1779,7 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
     Ok(report)
 }
 fn usage() -> &'static str {
-    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]\n       mesh-cli lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]\n       mesh-cli demo --out DIRECTORY [--reference]"
+    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli compile-zone <MANIFEST.json> --out <ZONE.moldpack> [--report <REPORT.json>]\n       mesh-cli remix <INPUT.glb|obj|stl|3mf> --out <OUT.moldpack|glb> [OPTIONS]\n       mesh-cli lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]\n       mesh-cli refine <INPUT_GLB> --reference <REF.png> --out <OUT_GLB> [--max-iters N] [--target-score F] [--gpu]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
 Mold — exact 3D modeling kernel (mold / mesh-cli)
@@ -1796,6 +1797,8 @@ Run an ordinary JSONL session, MCP server, Studio 3.0 previewer, or Zone Compile
                                       One-command ingest & game-ready remix pipeline (repair/UV/bake/rig/LOD/VHACD/BC7)
   mold lookdev <RENDER_OR_GLB> --reference <REF.png> [--palette-k 5] [--out-report <JSON>]
                                       Score a render or 3D asset against 2D concept art & extract ColorRamp palettes
+  mold refine <INPUT_GLB> --reference <REF.png> --out <OUT_GLB> [--max-iters N] [--target-score F] [--gpu]
+                                      Closed-loop lookdev & readability refinement against a reference PNG
   mold demo --out DIR [--reference]
   GPU is the default. --reference selects the CPU reference executor.
   (mesh-cli is also installed as a backwards-compatible binary alias.)
@@ -1847,6 +1850,9 @@ fn entry() -> Result<()> {
     }
     if command == "lookdev" {
         return lookdev_cmd::run_cli(args);
+    }
+    if command == "refine" {
+        return refine_cmd::run_cli(args);
     }
     if command == "verify-export" && args.len() == 0 {
         return export_checks::standalone();
