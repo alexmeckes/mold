@@ -23,7 +23,7 @@ use mesh_model::game::synth::{
 use mesh_model::game::world_kit::{ModularKitOptions, ModularPieceKind, build_modular_kit};
 use mesh_model::moldpack::{
     MoldPack, MoldPackBuilder, PackAsset, PackCompressedTexture, PackMesh, PackScene,
-    PackSceneInstance, PackSubMesh, WorldPhysicsNav, pack_asset_from_mesh,
+    PackSceneInstance, PackSubMesh, PackTexture, WorldPhysicsNav, pack_asset_from_mesh,
 };
 use mesh_model::world_compiler::{
     HlodOptions, ImpostorOptions, NavMeshBakeOptions, bake_chunk_hlod, bake_navmesh,
@@ -1497,6 +1497,174 @@ fn pack_proxy_mesh_as_asset(
     })
 }
 
+fn pack_open_cards_mesh_lod(
+    lod_name: String,
+    lod_level: u32,
+    mesh: &PolyMesh,
+    slot_to_index: &BTreeMap<u32, u32>,
+    max_distance_error: f32,
+    max_normal_error_deg: f32,
+) -> Result<PackMesh, ModelError> {
+    let has_colors = !mesh.game_attributes.colors.is_empty();
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut uvs = Vec::new();
+    let mut tangents = Vec::new();
+    let mut colors = Vec::new();
+    let mut slot_indices: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+
+    for (fid, face) in &mesh.faces {
+        let n = face.vertices.len();
+        if n < 3 {
+            continue;
+        }
+        let face_colors = mesh.game_attributes.colors.get(fid);
+        let p0 = mesh.vertices[&face.vertices[0]];
+        let uv0 = face.corner_uvs.first().copied().unwrap_or([0.0, 0.0]);
+        let c0 = face_colors
+            .and_then(|c| c.first().copied())
+            .unwrap_or([0.0, 0.0, 0.0, 1.0]);
+        let bucket = slot_indices.entry(face.material).or_default();
+
+        for i in 1..n - 1 {
+            let p1 = mesh.vertices[&face.vertices[i]];
+            let p2 = mesh.vertices[&face.vertices[i + 1]];
+            let uv1 = face.corner_uvs.get(i).copied().unwrap_or([0.0, 0.0]);
+            let uv2 = face.corner_uvs.get(i + 1).copied().unwrap_or([0.0, 0.0]);
+            let c1 = face_colors
+                .and_then(|c| c.get(i).copied())
+                .unwrap_or([0.0, 0.0, 0.0, 1.0]);
+            let c2 = face_colors
+                .and_then(|c| c.get(i + 1).copied())
+                .unwrap_or([0.0, 0.0, 0.0, 1.0]);
+            let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+            let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+            let cr = [
+                e1[1] * e2[2] - e1[2] * e2[1],
+                e1[2] * e2[0] - e1[0] * e2[2],
+                e1[0] * e2[1] - e1[1] * e2[0],
+            ];
+            let len = (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]).sqrt();
+            let norm = if len > 1e-10 {
+                [cr[0] / len, cr[1] / len, cr[2] / len]
+            } else {
+                [0.0, 0.0, 1.0]
+            };
+            let base = positions.len() as u32;
+            positions.extend_from_slice(&[p0, p1, p2]);
+            normals.extend_from_slice(&[norm, norm, norm]);
+            uvs.extend_from_slice(&[uv0, uv1, uv2]);
+            tangents.extend_from_slice(&[[1.0, 0.0, 0.0, 1.0]; 3]);
+            if has_colors {
+                colors.extend_from_slice(&[c0, c1, c2]);
+            }
+            bucket.extend_from_slice(&[base, base + 1, base + 2]);
+        }
+    }
+
+    let mut indices = Vec::new();
+    let mut submeshes = Vec::new();
+    for (slot, bucket) in slot_indices {
+        if bucket.is_empty() {
+            continue;
+        }
+        let material_index = *slot_to_index.get(&slot).unwrap_or(&0);
+        let index_offset = indices.len() as u32;
+        let index_count = bucket.len() as u32;
+        indices.extend_from_slice(&bucket);
+        submeshes.push(PackSubMesh {
+            material_index,
+            material_slot: slot,
+            index_offset,
+            index_count,
+        });
+    }
+    if indices.is_empty() {
+        return Err(invalid(format!(
+            "foliage mesh '{lod_name}' produced zero triangles"
+        )));
+    }
+    let bounds = compute_mesh_bounds(mesh);
+    Ok(PackMesh {
+        name: lod_name,
+        lod_level,
+        positions,
+        normals,
+        uvs,
+        tangents,
+        colors,
+        indices,
+        submeshes,
+        bounds,
+        max_distance_error,
+        max_normal_error_deg,
+    })
+}
+
+fn pack_botanical_foliage_asset(
+    name: &str,
+    lod0: &PolyMesh,
+    extra_lods: &[(usize, PolyMesh, f32, f32)],
+    materials: &BTreeMap<u32, Material>,
+    embedded_textures: &EmbeddedTextures,
+) -> Result<PackAsset, ModelError> {
+    let mut used_slots = BTreeSet::<u32>::new();
+    for face in lod0.faces.values() {
+        used_slots.insert(face.material);
+    }
+    for (_, lod_mesh, _, _) in extra_lods {
+        for face in lod_mesh.faces.values() {
+            used_slots.insert(face.material);
+        }
+    }
+    let mut out_materials = Vec::with_capacity(used_slots.len());
+    let mut slot_to_index = BTreeMap::<u32, u32>::new();
+    for slot in used_slots {
+        let mat = materials.get(&slot).cloned().unwrap_or_else(|| Material {
+            name: Some(format!("material_{slot}")),
+            ..Default::default()
+        });
+        let index = out_materials.len() as u32;
+        out_materials.push(mat);
+        slot_to_index.insert(slot, index);
+    }
+    let textures = embedded_textures
+        .iter()
+        .map(|(uri, png_bytes)| PackTexture {
+            uri: uri.clone(),
+            png_bytes: png_bytes.clone(),
+        })
+        .collect();
+
+    let mut lods = Vec::with_capacity(1 + extra_lods.len());
+    lods.push(pack_open_cards_mesh_lod(
+        format!("{name}_LOD0"),
+        0,
+        lod0,
+        &slot_to_index,
+        0.0,
+        0.0,
+    )?);
+    for (level, lod_mesh, max_dist_err, max_norm_err) in extra_lods {
+        lods.push(pack_open_cards_mesh_lod(
+            format!("{name}_LOD{level}"),
+            *level as u32,
+            lod_mesh,
+            &slot_to_index,
+            *max_dist_err,
+            *max_norm_err,
+        )?);
+    }
+    Ok(PackAsset {
+        name: name.to_owned(),
+        materials: out_materials,
+        textures,
+        lods,
+        colliders: Vec::new(),
+        skin: None,
+    })
+}
+
 fn compute_mesh_bounds(mesh: &PolyMesh) -> ([f32; 3], [f32; 3]) {
     let mut lo = [f32::INFINITY; 3];
     let mut hi = [f32::NEG_INFINITY; 3];
@@ -1880,22 +2048,24 @@ pub fn compile_zone(manifest: &ZoneManifest) -> Result<CompiledZone, ModelError>
                     manifest.seed ^ layer.seed,
                 );
                 let foliage = mesh_model::game::foliage::generate_foliage(&params)?;
-                let extra_lods = vec![
-                    (1usize, foliage.lod1_mesh, 0.25f32, 0.05f32),
-                    (2usize, foliage.impostor_mesh, 0.08f32, 0.20f32),
-                ];
+                let mut lod1_mesh = foliage.lod1_mesh;
+                let mut impostor_mesh = foliage.impostor_mesh;
                 let mut prop_mesh = foliage.mesh;
                 if !layer.wind_vertex_colors {
                     prop_mesh.game_attributes.colors.clear();
+                    lod1_mesh.game_attributes.colors.clear();
+                    impostor_mesh.game_attributes.colors.clear();
                 }
-                let asset = pack_asset_from_mesh(
+                let extra_lods = vec![
+                    (1usize, lod1_mesh, 0.25f32, 0.05f32),
+                    (2usize, impostor_mesh, 0.08f32, 0.20f32),
+                ];
+                let asset = pack_botanical_foliage_asset(
                     &proto_name,
                     &prop_mesh,
                     &extra_lods,
-                    &[],
                     &foliage.materials,
                     &foliage.embedded_textures,
-                    None,
                 )?;
                 (prop_mesh, asset)
             } else {

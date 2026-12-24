@@ -4634,30 +4634,68 @@ fn apply_impl(
         work: 0,
         fragments: 0,
     };
-    let mut a = SolidBsp::build(
-        input_clusters(
-            source,
-            true,
-            convex_source,
-            !convex_source,
-            unit_shift_p,
-            unit_shift_uv,
-        )?,
+    let source_clusters = input_clusters(
+        source,
+        true,
+        convex_source,
+        !convex_source,
         unit_shift_p,
-        &mut budget,
+        unit_shift_uv,
     )?;
-    let mut b = SolidBsp::build(
-        input_clusters(
-            operand,
-            false,
-            convex_source,
-            !convex_source,
-            unit_shift_p,
-            unit_shift_uv,
-        )?,
+    let operand_clusters = input_clusters(
+        operand,
+        false,
+        convex_source,
+        !convex_source,
         unit_shift_p,
-        &mut budget,
+        unit_shift_uv,
     )?;
+    // For Union and Difference, any source face whose exact vertex AABB is strictly disjoint
+    // from the operand's vertex AABB is guaranteed strictly exterior to the operand. Keep its
+    // original unsplit input polygons verbatim so SolidBsp::build(source) cannot shatter
+    // distant regions (e.g. an earlier symmetric boss or countersink) into sub-ULP slivers.
+    let mut untouched_source_faces: BTreeSet<FaceId> = BTreeSet::new();
+    let mut untouched_source_polys: Vec<FastPolygon> = Vec::new();
+    if matches!(kind, BooleanKind::Union | BooleanKind::Difference) && !operand.vertices.is_empty()
+    {
+        let mut op_lo = [f64::INFINITY; 3];
+        let mut op_hi = [f64::NEG_INFINITY; 3];
+        for &p in operand.vertices.values() {
+            for k in 0..3 {
+                let v = f64::from(p[k]);
+                op_lo[k] = op_lo[k].min(v);
+                op_hi[k] = op_hi[k].max(v);
+            }
+        }
+        for (&fid, f) in &source.faces {
+            let mut f_lo = [f64::INFINITY; 3];
+            let mut f_hi = [f64::NEG_INFINITY; 3];
+            for vid in &f.vertices {
+                let p = source.vertices[vid];
+                for k in 0..3 {
+                    let v = f64::from(p[k]);
+                    f_lo[k] = f_lo[k].min(v);
+                    f_hi[k] = f_hi[k].max(v);
+                }
+            }
+            if (0..3).any(|k| f_hi[k] < op_lo[k] || f_lo[k] > op_hi[k]) {
+                untouched_source_faces.insert(fid);
+            }
+        }
+        if !untouched_source_faces.is_empty() {
+            for cluster in &source_clusters {
+                for poly in &cluster.polygons {
+                    if let Origin::Source(fid) = poly.origin
+                        && untouched_source_faces.contains(&fid)
+                    {
+                        untouched_source_polys.push(poly.clone());
+                    }
+                }
+            }
+        }
+    }
+    let mut a = SolidBsp::build(source_clusters, unit_shift_p, &mut budget)?;
+    let mut b = SolidBsp::build(operand_clusters, unit_shift_p, &mut budget)?;
     let mut charts = with_attributes.then(|| attributed::Charts::new(source, operand));
     match kind {
         BooleanKind::Union => {
@@ -4687,6 +4725,12 @@ fn apply_impl(
     }
     let mut polygons = Vec::new();
     a.into_all(&mut polygons);
+    if !untouched_source_faces.is_empty() {
+        polygons.retain(
+            |p| !matches!(p.origin, Origin::Source(fid) if untouched_source_faces.contains(&fid)),
+        );
+        polygons.extend(untouched_source_polys);
+    }
     b.into_all(&mut polygons);
     if polygons.len() > MAX_OUTPUT_POLYGONS {
         return Err(unsupported("Boolean exceeds 8192 output polygons"));
