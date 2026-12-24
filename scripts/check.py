@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def commands(mode):
     checks = [
         ("format", ["cargo", "fmt", "--all", "--check"]),
+        ("hygiene", [sys.executable, str(ROOT / "scripts" / "check_agent_hygiene.py")]),
         ("runner", [sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"]),
         ("clippy", ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]),
         ("build", ["cargo", "build", "--release", "-p", "mesh-cli"]),

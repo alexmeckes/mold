@@ -1,6 +1,6 @@
 //! Cached source certificates with conservative validation of actual output changes.
 use crate::{KernelError, Mesh, ValidationMode, invalid, validate_mesh_with};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Instant;
 fn edge(a: u32, b: u32) -> [u32; 2] {
     [a.min(b), a.max(b)]
@@ -21,6 +21,7 @@ pub struct ChangedRegionStats {
 /// Owns an immutable, independently exact-validated source and its certificates.
 pub struct PreparedValidation {
     base: Mesh,
+    // Lookup-only caches keyed by canonical sorted vertex indices; never iterated for output order.
     faces: HashMap<[u32; 3], usize>,
     edges: HashMap<[u32; 2], Vec<usize>>,
     vertices: Vec<Vec<usize>>,
@@ -101,7 +102,7 @@ impl PreparedValidation {
             stats.scan_ms = start.elapsed().as_secs_f64() * 1000.;
             return Self::fallback(out, stats);
         }
-        let mut affected = HashSet::new();
+        let mut affected = BTreeSet::new();
         for &f in &dirty {
             affected.extend(out.triangles[f]);
             if f < self.base.triangles.len() {
@@ -133,11 +134,11 @@ impl PreparedValidation {
         &self,
         out: &Mesh,
         dirty: &[usize],
-        affected: &HashSet<u32>,
+        affected: &BTreeSet<u32>,
     ) -> Result<(), KernelError> {
-        let dirty_set = dirty.iter().copied().collect::<HashSet<_>>();
-        let mut keys = HashSet::new();
-        let mut affected_edges = HashSet::new();
+        let dirty_set = dirty.iter().copied().collect::<BTreeSet<_>>();
+        let mut keys = BTreeSet::new();
+        let mut affected_edges = BTreeSet::new();
         for &f in dirty {
             let t = out.triangles[f];
             if t.iter().any(|&v| v as usize >= out.positions.len()) {
@@ -222,7 +223,7 @@ impl PreparedValidation {
             if fs.is_empty() {
                 return Err(invalid("isolated changed vertex"));
             }
-            let mut neighbors: HashMap<u32, Vec<usize>> = HashMap::new();
+            let mut neighbors: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
             for (i, &f) in fs.iter().enumerate() {
                 for &w in &out.triangles[f] {
                     if w != v {

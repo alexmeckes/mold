@@ -489,22 +489,17 @@ mod tests {
         let p = rational(1.);
         let q = &p + R::from_integer(BigInt::from(1) << 124);
         assert_eq!(rounded(&p).unwrap(), rounded(&q).unwrap());
-        let polygon = Polygon::new(
-            vec![
+        let polygon = Polygon {
+            v: vec![
                 V {
                     p: [p, rational(0.), rational(0.)],
-                    uv: [real(0.), real(0.)],
                 },
                 V {
                     p: [q, rational(0.), rational(0.)],
-                    uv: [real(0.), real(0.)],
                 },
             ],
-            Plane::new([0.into(), 0.into(), 1.into()], 0.into()),
-            Origin::Source(f),
-            0,
-            FaceShading::Flat,
-        );
+            origin: Origin::Source(f),
+        };
         let empty = PolyMesh::default();
         assert!(
             Charts::new(&m, &empty)

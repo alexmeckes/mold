@@ -49,26 +49,12 @@ enum Origin {
 #[derive(Clone)]
 struct V {
     p: [R; 3],
-    #[allow(dead_code)]
-    uv: [R; 2],
 }
 /// Legacy rational polygon used exclusively at the `attributed::Charts` boundary.
 #[derive(Clone)]
 struct Polygon {
     v: Vec<V>,
     origin: Origin,
-}
-impl Polygon {
-    #[allow(dead_code)]
-    fn new(
-        v: Vec<V>,
-        _plane: Plane,
-        origin: Origin,
-        _material: u32,
-        _shading: FaceShading,
-    ) -> Self {
-        Self { v, origin }
-    }
 }
 /// Canonical reduced exact 3D position in `unit_shift_p` dyadic units.
 /// Invariants:
@@ -1135,37 +1121,30 @@ impl FastV {
             ]),
         }
     }
-    fn to_legacy_v(&self, unit_shift_p: u32, unit_shift_uv: u32) -> V {
+    fn to_legacy_v(&self, unit_shift_p: u32) -> V {
         let sp = unit_shift_p as usize;
-        let su = unit_shift_uv as usize;
         match &self.coord {
-            ExactCoord::I128 { p, uv, d } => {
+            ExactCoord::I128 { p, d, .. } => {
                 let d_big = BigInt::from(*d);
                 V {
                     p: std::array::from_fn(|k| R::new(BigInt::from(p[k]) << sp, d_big.clone())),
-                    uv: std::array::from_fn(|k| R::new(BigInt::from(uv[k]) << su, d_big.clone())),
                 }
             }
-            ExactCoord::Big { p, uv, d } => V {
+            ExactCoord::Big { p, d, .. } => V {
                 p: std::array::from_fn(|k| R::new(&p[k] << sp, d.clone())),
-                uv: std::array::from_fn(|k| R::new(&uv[k] << su, d.clone())),
             },
         }
     }
 }
-fn to_legacy_polygon(fp: &FastPolygon, unit_shift_p: u32, unit_shift_uv: u32) -> Polygon {
+fn to_legacy_polygon(fp: &FastPolygon, unit_shift_p: u32) -> Polygon {
     Polygon {
-        v: fp
-            .v
-            .iter()
-            .map(|v| v.to_legacy_v(unit_shift_p, unit_shift_uv))
-            .collect(),
+        v: fp.v.iter().map(|v| v.to_legacy_v(unit_shift_p)).collect(),
         origin: fp.origin,
     }
 }
-fn to_legacy_polygons(fps: &[FastPolygon], unit_shift_p: u32, unit_shift_uv: u32) -> Vec<Polygon> {
+fn to_legacy_polygons(fps: &[FastPolygon], unit_shift_p: u32) -> Vec<Polygon> {
     fps.iter()
-        .map(|fp| to_legacy_polygon(fp, unit_shift_p, unit_shift_uv))
+        .map(|fp| to_legacy_polygon(fp, unit_shift_p))
         .collect()
 }
 impl Bounds64 {
@@ -2899,7 +2878,7 @@ fn input_clusters(
             ));
         }
     }
-    let mut cached_triangles: Option<HashMap<FaceId, Vec<[usize; 3]>>> = None;
+    let mut cached_triangles: Option<crate::fast_hash::FastHashMap<FaceId, Vec<[usize; 3]>>> = None;
     let mut used_coords: Vec<ExactCoord> = Vec::new();
     if require_convex {
         let mut incidence = HashMap::<[VertexId; 2], usize>::with_capacity(m.faces.len() * 2);
@@ -4844,7 +4823,7 @@ fn finalize_solid_polygons(
     let mut candidate_provenance = BTreeMap::new();
     let first = (|| {
         if let Some(charts) = &charts {
-            let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
+            let legacy = to_legacy_polygons(&polygons, unit_shift_p);
             charts.reject_coalescing(&legacy, budget)?;
         }
         let coalesced: Option<Vec<FastPolygon>>;
@@ -4915,7 +4894,7 @@ fn finalize_solid_polygons(
         conform(&mut polygons, budget)?;
         split_non_simple_convex_polygons(&mut polygons, unit_shift_p, budget)?;
         if let Some(charts) = &charts {
-            let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
+            let legacy = to_legacy_polygons(&polygons, unit_shift_p);
             charts.reject_coalescing(&legacy, budget)?;
         }
         coalesce_rounding(&mut polygons, unit_shift_p)?;
@@ -4981,7 +4960,7 @@ fn finalize_solid_polygons(
     let mut candidate3_provenance = BTreeMap::new();
     let third = (|| {
         if let Some(charts) = &charts {
-            let legacy = to_legacy_polygons(&tri_polygons, unit_shift_p, unit_shift_uv);
+            let legacy = to_legacy_polygons(&tri_polygons, unit_shift_p);
             charts.reject_coalescing(&legacy, budget)?;
         }
         coalesce_rounding(&mut tri_polygons, unit_shift_p)?;
@@ -5093,7 +5072,7 @@ fn materialize(
         roles.get_mut("faces").unwrap().push(face);
         face_origin.insert(face, matches!(polygon.origin, Origin::Source(_)));
         if let Some(charts) = &mut charts {
-            let legacy = to_legacy_polygon(polygon, unit_shift_p, unit_shift_uv);
+            let legacy = to_legacy_polygon(polygon, unit_shift_p);
             charts.transfer(&legacy, out, face, budget)?;
         }
         match polygon.origin {
@@ -5441,10 +5420,11 @@ mod rounding_tests {
         FastV::from_coord(ExactCoord::from_big(p_num, uv_num, d))
     }
     fn point_r(v: &FastV) -> [R; 3] {
-        v.to_legacy_v(0, 0).p
+        v.to_legacy_v(0).p
     }
     fn uv_r(v: &FastV) -> [R; 2] {
-        v.to_legacy_v(0, 0).uv
+        let (_, uv, d) = v.coord.to_big_parts();
+        std::array::from_fn(|k| R::new(uv[k].clone(), d.clone()))
     }
     #[test]
     fn rounding_quotient_removes_only_a_collapsed_edge_subdivision() {

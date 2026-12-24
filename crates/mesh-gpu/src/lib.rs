@@ -358,7 +358,7 @@ impl GpuContext {
             self.bytes(cap, 12)?,
             self.bytes(cap, 24)?,
         ];
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = std::collections::BTreeSet::new();
         let mut words = vec![m.vertices as u32, m.faces as u32, requests.len() as u32, 0];
         for r in requests {
             if !r.t.is_finite()

@@ -1,10 +1,10 @@
 //! Exact shell orientation/nesting certification for already validated closed surfaces.
 use super::*;
+use crate::fast_hash::{self, FastHashMap};
 use num_bigint::BigInt as I;
 #[cfg(test)]
 use num_traits::ToPrimitive;
 use num_traits::{Signed, Zero};
-use std::collections::HashMap;
 type P = [I; 3];
 type T = [P; 3];
 type BoundsF64 = Option<([f64; 3], [f64; 3])>;
@@ -265,9 +265,9 @@ pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
 }
 pub(crate) fn certify_and_triangles(
     m: &PolyMesh,
-) -> Result<HashMap<FaceId, Vec<[usize; 3]>>, ModelError> {
+) -> Result<FastHashMap<FaceId, Vec<[usize; 3]>>, ModelError> {
     let mut shift: Option<u32> = None;
-    let mut cached = HashMap::with_capacity(m.faces.len());
+    let mut cached = fast_hash::map_with_capacity(m.faces.len());
     certify_faces_f64(
         &m.faces,
         |fid, f| {
@@ -340,7 +340,8 @@ pub(crate) fn certify_polygon_targets(
     )
 }
 fn partition_shells(faces: &BTreeMap<FaceId, PolyFace>) -> Result<Vec<Vec<FaceId>>, ModelError> {
-    let mut incidence = HashMap::<[VertexId; 2], usize>::with_capacity(faces.len() * 2);
+    let mut incidence: FastHashMap<[VertexId; 2], usize> =
+        fast_hash::map_with_capacity(faces.len() * 2);
     for f in faces.values() {
         f.for_each_boundary_edge(|e| {
             *incidence.entry(key(e)).or_insert(0usize) += 1;
@@ -349,7 +350,8 @@ fn partition_shells(faces: &BTreeMap<FaceId, PolyFace>) -> Result<Vec<Vec<FaceId
     if incidence.values().any(|n| *n != 2) {
         return Err(unsupported("solid requires closed two-face edge incidence"));
     }
-    let mut by_vertex = HashMap::<VertexId, Vec<usize>>::with_capacity(faces.len());
+    let mut by_vertex: FastHashMap<VertexId, Vec<usize>> =
+        fast_hash::map_with_capacity(faces.len());
     let mut face_ids = Vec::with_capacity(faces.len());
     let mut face_refs = Vec::with_capacity(faces.len());
     for (idx, (&fid, face)) in faces.iter().enumerate() {

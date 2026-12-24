@@ -3,7 +3,9 @@ use mesh_model::{
     EdgeId, FaceId, FaceShading, PolyEdge, PolyFace, PolyMesh, QuadDiagonal, Triangulation,
     VertexId, game, precise::PreciseMeshV1,
 };
-use std::{cmp::Ordering, collections::BTreeMap, io};
+#[cfg(test)]
+use std::cmp::Ordering;
+use std::{collections::BTreeMap, io};
 
 const POW10: [u64; 20] = [
     1,
@@ -37,7 +39,7 @@ const DIGITS2: &[u8; 200] = b"\
 
 /// Compare two `u64` values in canonical unsigned decimal lexicographic order without allocation.
 #[inline]
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn cmp_u64_decimal_lex(a: u64, b: u64) -> Ordering {
     if a == b {
         return Ordering::Equal;
@@ -123,13 +125,7 @@ fn push_u32(buf: &mut Vec<u8>, v: u32) {
 }
 
 #[inline]
-#[allow(dead_code)]
-fn push_usize(buf: &mut Vec<u8>, v: usize) {
-    push_u64(buf, v as u64);
-}
-
-#[inline]
-#[allow(dead_code)]
+#[cfg(test)]
 fn push_i64(buf: &mut Vec<u8>, v: i64) {
     if v < 0 {
         buf.push(b'-');

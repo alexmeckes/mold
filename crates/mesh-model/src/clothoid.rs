@@ -26,7 +26,14 @@ fn cross(a: V, b: V) -> V {
     ]
 }
 fn norm(a: V) -> f64 {
-    a[0].hypot(a[1]).hypot(a[2])
+    let scale = a[0].abs().max(a[1].abs()).max(a[2].abs());
+    if scale == 0. || !scale.is_finite() {
+        return scale;
+    }
+    let x = a[0] / scale;
+    let y = a[1] / scale;
+    let z = a[2] / scale;
+    scale * (x * x + y * y + z * z).sqrt()
 }
 fn unit(a: V) -> Result<V, ModelError> {
     if a.iter().any(|x| !x.is_finite()) {
@@ -128,8 +135,70 @@ fn domain(length: f64, k0: f64, k1: f64, segments: u32) -> Result<Domain, ModelE
     }
     Ok(Domain { a, b, subdivisions })
 }
+/// Pure IEEE-754 `sin(x + y)` kernel on `|x| <= pi/4` (FDLIBM minimax polynomial).
+/// Uses only `+`, `-`, `*` (no platform libm calls, no FMA) for bit-exact cross-platform results.
+fn kernel_sin(x: f64, y: f64) -> f64 {
+    const S1: f64 = f64::from_bits(0xbfc5_5555_5555_5549);
+    const S2: f64 = f64::from_bits(0x3f81_1111_1110_f8a6);
+    const S3: f64 = f64::from_bits(0xbf2a_01a0_19c1_61d5);
+    const S4: f64 = f64::from_bits(0x3ec7_1de3_57b1_fe7d);
+    const S5: f64 = f64::from_bits(0xbe5a_e5e6_8a2b_9ceb);
+    const S6: f64 = f64::from_bits(0x3de5_d93a_5acf_d57c);
+    let z = x * x;
+    let v = z * x;
+    let r = S2 + z * (S3 + z * (S4 + z * (S5 + z * S6)));
+    x - ((z * (0.5 * y - v * r) - y) - v * S1)
+}
+/// Pure IEEE-754 `cos(x + y)` kernel on `|x| <= pi/4` (FDLIBM minimax polynomial).
+fn kernel_cos(x: f64, y: f64) -> f64 {
+    const C1: f64 = f64::from_bits(0x3fa5_5555_5555_554c);
+    const C2: f64 = f64::from_bits(0xbf56_c16c_16c1_5177);
+    const C3: f64 = f64::from_bits(0x3efa_01a0_19cb_1590);
+    const C4: f64 = f64::from_bits(0xbe92_7e4f_809c_52ad);
+    const C5: f64 = f64::from_bits(0x3e21_ee9e_bdb4_b1c4);
+    const C6: f64 = f64::from_bits(0xbda8_fae9_be88_38d4);
+    let z = x * x;
+    let r = z * (C1 + z * (C2 + z * (C3 + z * (C4 + z * (C5 + z * C6)))));
+    let hz = 0.5 * z;
+    let w = 1.0 - hz;
+    w + (((1.0 - w) - hz) + (z * r - x * y))
+}
+/// Cross-platform bit-exact `(sin(angle), cos(angle))` for bounded angles `|angle| <= 2*pi`.
+/// Uses 3-part Cody-Waite `pi/2` reduction + FDLIBM kernels with pure IEEE-754 arithmetic so
+/// macOS arm64, Linux x86_64, Windows x86_64, and wasm32 agree bit-for-bit.
+fn sin_cos_bounded(angle: f64) -> (f64, f64) {
+    const PIO2_1: f64 = f64::from_bits(0x3ff9_21fb_5440_0000);
+    const PIO2_2: f64 = f64::from_bits(0x3dd0_b461_1a60_0000);
+    const PIO2_3: f64 = f64::from_bits(0x3ba3_198a_2e00_0000);
+    const PIO2_3T: f64 = f64::from_bits(0x397b_839a_2520_49c1);
+    if angle.abs() <= std::f64::consts::FRAC_PI_4 {
+        return (kernel_sin(angle, 0.0), kernel_cos(angle, 0.0));
+    }
+    let q = (angle * std::f64::consts::FRAC_2_PI + 0.5).floor() as i64;
+    let fq = q as f64;
+    let t = angle - fq * PIO2_1;
+    let w = fq * PIO2_2;
+    let r = t - w;
+    let c = (t - r) - w;
+    let w2 = fq * PIO2_3;
+    let t2 = r;
+    let r = t2 - w2;
+    let c = c + ((t2 - r) - w2) - fq * PIO2_3T;
+    let s = kernel_sin(r, c);
+    let co = kernel_cos(r, c);
+    match q.rem_euclid(4) {
+        0 => (s, co),
+        1 => (co, -s),
+        2 => (-s, -co),
+        _ => (-co, s),
+    }
+}
 fn sinc(x: f64) -> f64 {
-    if x == 0. { 1. } else { x.sin() / x }
+    if x == 0. {
+        1.
+    } else {
+        sin_cos_bounded(x).0 / x
+    }
 }
 fn compensated_add(sum: &mut f64, correction: &mut f64, value: f64) {
     let next = value - *correction;
@@ -154,7 +223,7 @@ fn station_distance(length: f64, i: u32, segments: u32) -> f64 {
 }
 fn direction(d: &Domain, t: f64) -> [f64; 2] {
     let angle = t * (d.a + 0.5 * (d.b - d.a) * t);
-    let (s, c) = angle.sin_cos();
+    let (s, c) = sin_cos_bounded(angle);
     [c, s]
 }
 fn analytic_axis(frame: &Frame, d: &Domain, t: f64) -> Result<V, ModelError> {

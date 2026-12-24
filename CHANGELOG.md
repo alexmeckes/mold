@@ -1,10 +1,57 @@
 # Changelog
 
-All notable capability milestones for **Mold** are preserved here (moved out of `README.md` to keep the repository front door concise).
+All notable capability milestones and releases for **Mold** are recorded here.
 
 ---
 
-## Refactoring & Audit Cleanup (Current)
+## `v0.4.1` — Smooth Stylized Characters, Studio 4.1 Lookdev Viewport & Oblique Boolean Hardening (PR `#45`)
+
+- **Smooth Surface-Projected Anatomical Characters & Sleek Armor Fairing (`mesh-model`):**
+  - Replaced unconstrained 3D edge relaxation in `sdf_blend.rs` / `character_base.rs` with SDF-tangent-projected relaxation and locally-guarded surface-projected Taubin smoothing (`guarded_taubin_smooth`, `fair_character_base_mesh`), cutting Heroic `res=30` mean adjacent dihedral roughness from **`33.77°` → `17.15°`** while preserving `X=0` symmetry, grounded soles (`min_z == 0`), `$role` tags, and strict `validate()`.
+  - Added interior-wall Taubin fairing + smooth wall shading (with crisp flat rim borders) in `extract_garment_shell` while maintaining strict zero-poke-through clearance across swept poses.
+  - Added aligned upright+forward `weapon_hand_r` / `hand_r_grip` sockets (`UPRIGHT_WEAPON_SOCKET_QUAT`, world-to-bone-local conversion in `modeling_rig.rs`) so polearms and weapons mount cleanly upright in `hand_r`.
+  - Regenerated [docs/showcase/hero_character_turnaround.png](docs/showcase/hero_character_turnaround.png) showing smooth character anatomy and continuous metallic cuirass highlights.
+- **Mold • Studio 4.1 Lookdev Viewport (`mesh-cli`):**
+  - Extended `PreviewPayload` (`preview_cmd.rs`, `preview_studio4.rs`, `mcp/live_server.rs`) to export per-vertex `COLOR_0` wind weights (`colors` + `studio4.wind_sway`), multi-LOD/impostor summaries and meshes (`LOD0`/`LOD1`/`LOD2`), `PackSocket` 3D `world_position` coordinates, and detected terrain splatmap metadata (`*_terrain_splatmap*` dimensions and `Grass (R)`/`Dirt (G)`/`Cliff (B)`/`Road (A)` coverage).
+  - Upgraded the WebGL 2 viewport (`assets/viewer.html`) with a **Wind Sway** toggle & strength slider (`COLOR_0` GPU displacement + canopy AO in main & shadow shaders), **Splatmap Channel Inspector** (`Shaded` / `Grass (R)` / `Dirt (G)` / `Cliff (B)` / `Road (A)`), quick `LOD0`/`LOD1`/`LOD2` switcher pills with textured/wind-animated LODs, and projected floating 3D bone-socket gizmo labels (`hand_r`, `weapon_grip`, `head`).
+- **Boolean Arrangement Fallback Fix (`mesh-model`):** Preserved fallback-eligible `f32` collision errors across BSP retries in `boolean.rs` and gated strictly-disjoint source-face preservation so both oblique countersink (`angled_modeling`) and enclosure (`mechanical_modeling`) suites pass simultaneously.
+
+---
+
+## `v0.4.0` — Living-World Terrain, Procedural Foliage Engine, WGSL PBR Preview, `mold refine` & `mold watch` (PRs `#43`, `#44`)
+
+- **Chunked Heightfield Terrain, Grade-Clamped Spline Roads & Splatmaps (`mesh-world`):** Added FBM+ridged chunked heightfield terrain compiler, grade-clamped Catmull-Rom spline road carving, triplanar cliff-rock tagging, and normalized 4-channel RGBA8 terrain splatmap PNG baking (`R=grass, G=dirt, B=cliff_rock, A=road_cobble`) wired into `compile_zone`.
+- **Procedural Botanical Foliage Engine & Biome Scatter (`mesh-model`, `mesh-world`):** Added pure-Rust procedural vegetation (`PineTree`, `GnarledOak`, `Deadwood`, `Shrub`, `GrassClump`) with Bishop-frame branching, procedural alpha-cutout leaf-card atlases + tangent normal maps, per-vertex `COLOR_0` wind weights (`trunk_sway`, `branch_flutter`, `leaf_phase`, `canopy_ao`), LOD1 + 3-plane billboard impostors, deterministic road-excluding scatter, and `docs/showcase/foliage_grove.png` (PR `#44` packed foliage LODs/impostors cleanly in `zone_compiler.rs` alongside the `mechanical_modeling` disjoint-face BSP fix).
+- **WGSL PBR Preview Renderer & Closed-Loop `mold refine` (`mesh-gpu`, `mesh-render`, `mesh-cli`):** Added `pbr_preview.wgsl` GPU PBR preview rendering and automated closed-loop `mold refine` iteration over visual & readability diagnostics.
+- **Hot-Reload Daemon & CI/Release Hardening (`mesh-cli`, `.github/workflows/`):** Added `mold watch` hot-reload daemon emitting atomic `.moldpack` + `.reload.json` manifests and hardened cross-platform release workflows.
+
+---
+
+## `v0.3.0` — Concept-Art Lookdev, Boolean Seam Auto-Fillet, Multires Sculpting & Mobile ETC2/EAC (PR `#42`)
+
+- **Concept-Art Lookdev Alignment & Visual Showcase (`mesh-render`, `mesh-cli`, `docs/showcase/`):** Added `mold lookdev` CLI and `render_preview(reference_png_path=..., extract_palette_colors=...)` scoring bounding-box-normalized silhouette IoU, proportion, value histogram, and color palette alignment with direct `MaterialGraph` `ColorRamp` stop extraction; fixed `MaterialGraph` V-axis flip and committed deterministic `docs/showcase/` renders.
+- **Boolean-Seam Auto-Filleting & Subdivision Multires Sculpting (`mesh-model`, `mesh-cli`):** Added `seam_fillet_width` / `seam_fillet_segments` / `seam_fillet_profile` automatic seam beveling on exact Boolean intersection edges (`boolean_op`) and `deform_mesh(mode="multires_sculpt")` with Catmull-Clark brush strokes and tangent-space normal/height/AO baking onto level-0 meshes.
+- **Pure-Rust Mobile ETC2/EAC KTX2 Compression (`mesh-textures`, `mold-runtime`):** Added pure-safe-Rust ETC2 RGB8/RGBA8 and EAC R11/RG11 encoders/decoders in `mesh-textures` with KTX2 container support for mobile/WebGL targets.
+
+---
+
+## `v0.2.0` — 20/20 Blind Novel-Brief Trial, Foot-IK & `ClipEvent`s, `mold remix` & Studio 4.0 (PR `#41`)
+
+- **20/20 Blind Novel-Brief Authoring Trial:** Fixed `character_base.rs` chirality and `assembly_export` embedded texture preservation, achieving **20/20 (100%) PASS** in **`24.72 s`** across 295 MCP calls against the independent binary `.glb` grader (`benchmarks/blind_novel_briefs/`).
+- **Foot-IK Locking, `ClipEvent`s & Cloth/Secondary Motion (`mesh-model`, `mold-runtime`, `mesh-cli`):** Added `animate_character(action="lock_feet_ik")` eliminating foot sliding with automatic footstep event emission, `MOLDPAK_FLAG_CLIP_EVENTS` (`1 << 5`) storing `Footstep` / `HitFrame` / `VfxTrigger` / `SoundCue` / `Custom` events (`add_clip_events`), and deterministic cloth/secondary motion support.
+- **`mold remix` Pipeline & Studio 4.0 Inspector (`mesh-cli`):** Added non-destructive `mold remix` CLI and upgraded Studio 4.0 (`preview_studio4.rs` + `assets/viewer.html`) with NavMesh & off-mesh link overlays, pose-swept clipping heatmaps, trim-sheet UV band/V-bleed inspector, and 12m gameplay readability HUD.
+
+---
+
+## `v0.1.0` — Modular Crate Architecture, Zone Compiler, Modular Wardrobe, Perceptual Quality Gate & BC7 KTX2 (PRs `#39`, `#40`)
+
+- **Modular 12-Crate Architecture:** Extracted `crates/mesh-world` (declarative zone compiler, trim-sheet architecture), `crates/mesh-textures` (pure-Rust BC1/BC4/BC5/BC7 & KTX2), `crates/mesh-render`, `crates/mold-runtime`, and `crates/mold-presets`, achieving `wasm32-unknown-unknown` compatibility across 7 crates.
+- **Modular Wardrobe & Pose-Swept Clipping Resolution (`mesh-model`, `mesh-cli`):** Added `mask_body_regions`, `fit_equipment`, `audit_pose_clipping`, and `resolve_pose_clipping` for zero-clipping multi-slot armor & garments.
+- **Perceptual Readability Gate, Surface Detail Stamping & `mesh-gpu` v2 (`mesh-render`, `mesh-model`, `mesh-gpu`):** Added 12m third-person gameplay readability auditing (`audit_gameplay_readability`), tangent-frame `stamp_surface_details` (rivets, moldings, rune plates), and `high_to_low_bake.wgsl` GPU baking.
+
+---
+
+## Refactoring & Audit Cleanup (Pre-`v0.1.0`, PR `#39`)
 
 - **Deep Frontier Upgrades (Wave A & Wave B):**
   - **MMO World Compiler & Streaming Runtime (`mold-runtime` + `mesh-model::world_compiler`):** Added flat SAH-BVH2 static physics collider (`TrimeshBvh` with zero-alloc `raycast`, `sphere_cast`, and 1-Lipschitz `sweep_capsule` at `~1.5 µs/ray`), Recast-style Z-up `NavMesh` baker + zero-alloc A*/Funnel pathfinder (`bake_navmesh`, `stitch_navmesh_chunks`, `NavPathScratch`), `MOLDPAK_FLAG_WORLD_PHYSICS_NAV` (`1 << 3`) lazy footer streaming, Gribb–Hartmann `Frustum` culling & dirty-tracked GPU `InstanceBatch` builder, Garland–Heckbert QEM `bake_chunk_hlod`, and deterministic multi-view `bake_octahedral_impostor`.
