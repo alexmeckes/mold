@@ -557,17 +557,6 @@ fn build_base_snapshot(
     Ok((snapshot, bounds, tri.vertex_ids))
 }
 
-#[allow(dead_code)]
-pub(crate) fn build_snapshot_json(
-    mesh: &PolyMesh,
-    document: &str,
-    revision: u64,
-    backend: &str,
-) -> Result<String> {
-    let (snapshot, _, _) = build_base_snapshot(mesh, document, revision, backend)?;
-    Ok(serde_json::to_string(&snapshot)?)
-}
-
 fn build_viewer_materials(session: &crate::Session) -> Value {
     let mut material_properties = Map::new();
     for (&slot, mat) in &session.materials {

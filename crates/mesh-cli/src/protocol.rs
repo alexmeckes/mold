@@ -775,7 +775,7 @@ pub(crate) fn read_request_into(
 }
 /// Drain a complete line while retaining at most MAX_LINE bytes, including EOF
 /// without a newline. An oversized line cannot desynchronize the next request.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn read_request(reader: &mut impl BufRead) -> io::Result<Option<(Vec<u8>, bool)>> {
     let mut line = Vec::new();
     Ok(read_request_into(reader, &mut line)?.map(|oversized| (line, oversized)))

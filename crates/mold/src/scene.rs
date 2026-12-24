@@ -11,7 +11,7 @@ use mesh_model::scene::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet},
     path::Path,
 };
 
@@ -276,7 +276,7 @@ impl Scene {
             .extend(self.exclusion_zones.iter().cloned());
         let scattered = scatter_on_surface(&terrain.mesh, &asset_name, &layer_name, &options)?;
 
-        let mut used_names: HashSet<String> = self
+        let mut used_names: BTreeSet<String> = self
             .instances
             .iter()
             .map(|inst| inst.name.clone())

@@ -1022,6 +1022,7 @@ struct MeshPool<'a> {
     ranges: Vec<(usize, usize)>,
     meshes: Vec<&'a PolyMesh>,
     last_idx: Option<u32>,
+    // Lookup-only deduplication indices; interned mesh IDs are assigned in deterministic call order.
     by_shape: HashMap<MeshShape, Vec<u32>>,
     buckets: HashMap<u64, Vec<u32>>,
 }
@@ -2336,8 +2337,7 @@ impl Document {
             let mut pool = MeshPool::new();
             let mut blobs = BlobPool::new();
             let mut history = Vec::with_capacity(self.state.history.len());
-            let mut history_by_request_id: HashMap<&str, usize> =
-                HashMap::with_capacity(self.state.history.len());
+            let mut history_by_request_id: BTreeMap<&str, usize> = BTreeMap::new();
 
             for (idx, entry) in self.state.history.iter().enumerate() {
                 history_by_request_id.insert(entry.receipt.request_id.as_str(), idx);

@@ -297,8 +297,6 @@ fn clamp_safe_sag(start: [f64; 3], end: [f64; 3], sag: f64, segments: usize, bou
 }
 
 struct StationFrame {
-    #[allow(dead_code)]
-    tangent: [f64; 3],
     normal: [f64; 3],
     binormal: [f64; 3],
 }
@@ -337,7 +335,6 @@ fn compute_bishop_frames(pts: &[[f64; 3]]) -> Result<Vec<StationFrame>, ModelErr
     let mut normal = normalize3(sub3(ref_up, scale3(t0, dot(ref_up, t0))))?;
     let mut frames = Vec::with_capacity(n);
     frames.push(StationFrame {
-        tangent: t0,
         normal,
         binormal: normalize3(cross(t0, normal))?,
     });
@@ -359,11 +356,7 @@ fn compute_bishop_frames(pts: &[[f64; 3]]) -> Result<Vec<StationFrame>, ModelErr
         }
         normal = normalize3(sub3(normal, scale3(t, dot(normal, t))))?;
         let binormal = normalize3(cross(t, normal))?;
-        frames.push(StationFrame {
-            tangent: t,
-            normal,
-            binormal,
-        });
+        frames.push(StationFrame { normal, binormal });
     }
     Ok(frames)
 }

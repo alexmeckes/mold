@@ -12,13 +12,19 @@
 
 use mesh_model::{
     FaceId, FaceShading, PolyFace, PolyMesh, VertexId,
-    character_skin::Definition as CharacterSkin,
-    game::{PoseClippingOptions, audit_pose_clipping, export::Material},
+    game::export::Material,
     moldpack::{PackAsset, PackMesh, PackSkin, WorldPhysicsNav},
+};
+#[cfg(test)]
+use mesh_model::{
+    character_skin::Definition as CharacterSkin,
+    game::{PoseClippingOptions, audit_pose_clipping},
 };
 use mesh_render::{GameplayAuditOptions, audit_gameplay_readability};
 use mesh_world::TrimSheetSpec;
-use mold_runtime::{Clip, NO_NEIGHBOR, NavMesh, TrimeshBvh};
+#[cfg(test)]
+use mold_runtime::Clip;
+use mold_runtime::{NO_NEIGHBOR, NavMesh, TrimeshBvh};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -776,6 +782,7 @@ impl SurfaceField {
     }
 }
 
+#[cfg(test)]
 fn polymesh_positions_and_tris(mesh: &PolyMesh) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
     let mut vid_to_idx: BTreeMap<VertexId, usize> = BTreeMap::new();
     let mut positions = Vec::with_capacity(mesh.vertices.len());
@@ -810,7 +817,7 @@ fn polymesh_positions_and_tris(mesh: &PolyMesh) -> (Vec<[f64; 3]>, Vec<[usize; 3
 
 /// Build a Studio 4.0 `clipping_heatmap` payload directly from an explicit rigged body & garment
 /// pair using `mesh_model::game::audit_pose_clipping` plus per-vertex penetration heat values.
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn build_clipping_heatmap_from_meshes(
     body: &PolyMesh,
     body_skin: &CharacterSkin,
