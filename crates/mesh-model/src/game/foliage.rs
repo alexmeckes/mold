@@ -302,6 +302,7 @@ struct LeafCardPlacement {
     width: f64,
     length: f64,
     arch: f64,
+    tip_taper: f64,
     order: u32,
     phase: f32,
 }
@@ -411,7 +412,7 @@ fn build_pine_skeleton(
         }
         prev = pos;
         let flare = if i == 0 { 1.38 } else { 1.0 };
-        let radius = (base_r * (1.0 - 0.88 * t) * flare).max(0.014);
+        let radius = (base_r * (1.0 - 0.90 * t) * flare).max(0.010);
         trunk_nodes.push(BranchNode {
             pos,
             radius,
@@ -488,8 +489,8 @@ fn build_pine_skeleton(
                     } else {
                         v_add(p1, v_scale(v_sub(p2, p1), (ct - 0.5) * 2.0))
                     };
-                    let card_w = (b_len * 0.52).clamp(0.32, 1.35);
-                    let card_l = (b_len * 0.58).clamp(0.36, 1.45);
+                    let card_w = (b_len * 0.50).clamp(0.16, 1.35);
+                    let card_l = (b_len * 0.56).clamp(0.22, 1.45);
                     let s_sign = if c % 2 == 0 { 1.0 } else { -1.0 };
                     let card_dir = v_norm(v_add(
                         v_scale(dir_xy, 0.85),
@@ -503,6 +504,7 @@ fn build_pine_skeleton(
                         width: card_w,
                         length: card_l,
                         arch: card_l * 0.14,
+                        tip_taper: if wt > 0.72 { 0.45 } else { 0.25 },
                         order: 2,
                         phase: rng.next_f64() as f32,
                     });
@@ -511,20 +513,52 @@ fn build_pine_skeleton(
         }
     }
 
-    // Crown spire needle cluster at apex.
+    // Layered narrow conical upper whorls + fine tapered pointed leader spire so pine crowns
+    // taper cleanly into a sharp evergreen apex rather than a blocky vertical brush.
     if params.leaf_density > 0.01 {
-        let apex = [lean_x, lean_y, h * 0.86];
-        for i in 0..4 {
-            let ang = TAU * (i as f64) / 4.0 + 0.4;
-            let dir = v_norm([ang.cos() * 0.35, ang.sin() * 0.35, 0.94]);
+        let spire_tiers: [(f64, usize, f64, f64, f64); 3] = [
+            // (z_frac, card_count, radial_tilt, width_frac, len_frac)
+            (0.84, 5, 0.62, 0.21, 0.125),
+            (0.895, 4, 0.46, 0.145, 0.105),
+            (0.94, 4, 0.30, 0.095, 0.085),
+        ];
+        for (tier_idx, &(zt, count, tilt_xy, w_frac, l_frac)) in spire_tiers.iter().enumerate() {
+            let cx = lean_x * zt * zt;
+            let cy = lean_y * zt * zt;
+            let cz = h * zt;
+            let base_ang = (tier_idx as f64) * 0.78 + 0.25;
+            for i in 0..count {
+                let ang = base_ang + TAU * (i as f64) / (count as f64) + rng.range(-0.14, 0.14);
+                let dir = v_norm([ang.cos() * tilt_xy, ang.sin() * tilt_xy, 0.58]);
+                let side = [-ang.sin(), ang.cos(), 0.0];
+                cards.push(LeafCardPlacement {
+                    origin: [cx, cy, cz],
+                    dir,
+                    side,
+                    width: (r_canopy * w_frac).clamp(0.09, 0.42),
+                    length: (h * l_frac).clamp(0.18, 0.72),
+                    arch: 0.03,
+                    tip_taper: 0.78,
+                    order: 2,
+                    phase: rng.next_f64() as f32,
+                });
+            }
+        }
+
+        // Fine pointed leader spire at the very tip (z = 0.945..1.03 * h).
+        let leader_base = [lean_x * 0.90, lean_y * 0.90, h * 0.945];
+        for i in 0..3 {
+            let ang = PI * (i as f64) / 3.0 + 0.18;
+            let dir = v_norm([ang.cos() * 0.08, ang.sin() * 0.08, 0.996]);
             let side = [-ang.sin(), ang.cos(), 0.0];
             cards.push(LeafCardPlacement {
-                origin: apex,
+                origin: leader_base,
                 dir,
                 side,
-                width: (r_canopy * 0.36).max(0.28),
-                length: (h * 0.18).max(0.35),
-                arch: 0.04,
+                width: (r_canopy * 0.075).clamp(0.065, 0.14),
+                length: (h * 0.09).clamp(0.18, 0.52),
+                arch: 0.008,
+                tip_taper: 0.88,
                 order: 2,
                 phase: rng.next_f64() as f32,
             });
@@ -655,6 +689,7 @@ fn grow_recursive_branch(
                 width: card_size * rng.range(0.85, 1.15),
                 length: card_size * rng.range(0.90, 1.20),
                 arch: card_size * 0.16,
+                tip_taper: 0.0,
                 order: order + 1,
                 phase: rng.next_f64() as f32,
             });
@@ -803,6 +838,7 @@ fn build_grass_skeleton(
             width: r * rng.range(0.62, 0.88),
             length: h * rng.range(0.82, 1.12),
             arch: r * rng.range(0.18, 0.34),
+            tip_taper: 0.0,
             order: 1,
             phase: rng.next_f64() as f32,
         });
@@ -960,14 +996,17 @@ fn emit_leaf_card(
 
     for i in 0..=segs {
         let t = (i as f64) / (segs as f64);
-        // Gentle downward parabolic arch along the card normal.
+        // Gentle downward parabolic arch along the card normal, plus optional tip taper for
+        // narrow pointed conifer spires (clamped so triangles remain strictly non-degenerate).
         let arch_off = -card.arch * t * t;
+        let taper = (1.0 - card.tip_taper.clamp(0.0, 0.94) * t * t).max(0.06);
+        let hw = (half_w * taper).max(0.012);
         let center = v_add(
             card.origin,
             v_add(v_scale(dir, card.length * t), v_scale(normal, arch_off)),
         );
-        let left = v_sub(center, v_scale(side, half_w));
-        let right = v_add(center, v_scale(side, half_w));
+        let left = v_sub(center, v_scale(side, hw));
+        let right = v_add(center, v_scale(side, hw));
 
         let v_l = add_vertex(mesh, to_f32_3(left))?;
         let v_r = add_vertex(mesh, to_f32_3(right))?;

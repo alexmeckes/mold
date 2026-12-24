@@ -1935,6 +1935,7 @@ pub fn transfer_weights(
 mod auto_rig;
 pub use auto_rig::*;
 pub mod cloth_sim;
+mod combat_stances;
 pub use cloth_sim::*;
 mod export;
 pub use export::{glb, glb_with_textures};

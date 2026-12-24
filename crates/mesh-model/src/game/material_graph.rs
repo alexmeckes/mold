@@ -75,6 +75,8 @@ pub enum MatNode {
     WorldPosition,
     WorldNormal,
     UvCoord,
+    /// Normalized vertical height `(z - z_min) / (z_max - z_min)` in `[0.0, 1.0]`.
+    GradientZ,
     #[serde(alias = "noise_3d")]
     Noise3D {
         scale: f32,
@@ -327,6 +329,7 @@ impl MatNode {
             | Self::Voronoi3D { .. }
             | Self::CurvatureMask { .. }
             | Self::AoMask { .. }
+            | Self::GradientZ
             | Self::HeightSlopeMask { .. }
             | Self::EdgeWear { .. }
             | Self::FabricWeave { .. }
@@ -764,6 +767,7 @@ enum CompiledNode {
     WorldPosition,
     WorldNormal,
     UvCoord,
+    GradientZ,
     Noise3D {
         scale: f64,
         seed: u32,
@@ -886,6 +890,7 @@ impl CompiledGraph {
                 MatNode::WorldPosition => CompiledNode::WorldPosition,
                 MatNode::WorldNormal => CompiledNode::WorldNormal,
                 MatNode::UvCoord => CompiledNode::UvCoord,
+                MatNode::GradientZ => CompiledNode::GradientZ,
                 MatNode::Noise3D { scale, seed } => CompiledNode::Noise3D {
                     scale: f64::from(*scale),
                     seed: *seed,
@@ -1059,6 +1064,7 @@ impl CompiledGraph {
             CompiledNode::WorldPosition => EvalVal::Vec3(ctx.pos),
             CompiledNode::WorldNormal => EvalVal::Vec3(ctx.normal),
             CompiledNode::UvCoord => EvalVal::Vec3([ctx.uv[0], ctx.uv[1], 0.0]),
+            CompiledNode::GradientZ => EvalVal::Scalar(ctx.z_norm.clamp(0.0, 1.0)),
             CompiledNode::Noise3D { scale, seed } => {
                 let p = [ctx.pos[0] * scale, ctx.pos[1] * scale, ctx.pos[2] * scale];
                 EvalVal::Scalar(value_noise_3d(p, *seed))
@@ -2002,79 +2008,10 @@ pub fn mossy_carved_stone_graph() -> MaterialGraph {
     }
 }
 
-/// Rich grained leather with subtle woven backing texture and darkened AO creases.
-pub fn stitched_leather_graph() -> MaterialGraph {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "grain".into(),
-        MatNode::LeatherGrain {
-            scale: 14.0,
-            pore_depth: 0.45,
-            seed: 19,
-        },
-    );
-    nodes.insert(
-        "weave".into(),
-        MatNode::FabricWeave {
-            scale: 24.0,
-            thread_width: 0.72,
-            contrast: 0.35,
-        },
-    );
-    nodes.insert("blend_w".into(), MatNode::ConstantScalar { value: 0.2 });
-    nodes.insert(
-        "combined_h".into(),
-        MatNode::Math {
-            op: MathOp::Lerp,
-            a: "grain".into(),
-            b: "weave".into(),
-            factor: Some("blend_w".into()),
-        },
-    );
-    nodes.insert(
-        "leather_albedo".into(),
-        MatNode::ColorRamp {
-            input: "combined_h".into(),
-            stops: vec![
-                ColorStop {
-                    position: 0.0,
-                    color: [0.16, 0.08, 0.04],
-                },
-                ColorStop {
-                    position: 0.6,
-                    color: [0.38, 0.20, 0.10],
-                },
-                ColorStop {
-                    position: 1.0,
-                    color: [0.52, 0.30, 0.16],
-                },
-            ],
-        },
-    );
-    nodes.insert("metallic".into(), MatNode::ConstantScalar { value: 0.02 });
-    nodes.insert(
-        "roughness".into(),
-        MatNode::Remap {
-            input: "combined_h".into(),
-            in_min: 0.0,
-            in_max: 1.0,
-            out_min: 0.72,
-            out_max: 0.38,
-            clamp: true,
-        },
-    );
-    nodes.insert("ao".into(), MatNode::AoMask { power: 1.2 });
+#[path = "material_graph_presets.rs"]
+mod presets;
+pub use presets::{stitched_leather_graph, stylized_character_gradient_graph};
 
-    MaterialGraph {
-        nodes,
-        output: OutputPbrPins {
-            base_color: "leather_albedo".into(),
-            metallic: "metallic".into(),
-            roughness: "roughness".into(),
-            height: Some("combined_h".into()),
-            normal: None,
-            ao: Some("ao".into()),
-            emissive: None,
-        },
-    }
-}
+#[cfg(test)]
+#[path = "material_graph_tests.rs"]
+mod gradient_z_tests;

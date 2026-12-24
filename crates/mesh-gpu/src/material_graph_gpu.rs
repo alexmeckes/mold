@@ -41,6 +41,7 @@ const OP_REMAP: u32 = 18;
 const OP_COLOR_RAMP: u32 = 19;
 const OP_BLEND_COLOR: u32 = 20;
 const OP_NORMAL_FROM_HEIGHT: u32 = 21;
+const OP_GRADIENT_Z: u32 = 22;
 
 /// Uniform parameters matching `GraphParams` in `shaders/material_graph.wgsl` (64 bytes).
 #[repr(C)]
@@ -119,6 +120,11 @@ impl CompiledGpuMaterialGraph {
                 },
                 MatNode::UvCoord => GpuGraphOp {
                     meta: [OP_UV_COORD, 0, 0, 0],
+                    p0: [0.0; 4],
+                    p1: [0.0; 4],
+                },
+                MatNode::GradientZ => GpuGraphOp {
+                    meta: [OP_GRADIENT_Z, 0, 0, 0],
                     p0: [0.0; 4],
                     p1: [0.0; 4],
                 },
