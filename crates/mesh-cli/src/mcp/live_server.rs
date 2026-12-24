@@ -1137,7 +1137,9 @@ fn build_skeleton(
 
 pub(crate) fn infer_texture_kind(uri: &str) -> &'static str {
     let lower = uri.to_ascii_lowercase();
-    if lower.ends_with("_albedo.png") {
+    if lower.contains("_terrain_splatmap") || lower.contains("splatmap") {
+        "splatmap"
+    } else if lower.ends_with("_albedo.png") {
         "albedo"
     } else if lower.ends_with("_mr.png") {
         "metallic_roughness"
