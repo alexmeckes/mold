@@ -178,8 +178,9 @@ fn main() -> Result<()> {
             }
         })
         .collect();
-    assert_eq!(hero_sockets.len(), 6);
+    assert_eq!(hero_sockets.len(), 7);
     assert!(hero_sockets.iter().any(|s| s.name == "hand_r_grip"));
+    assert!(hero_sockets.iter().any(|s| s.name == "weapon_hand_r"));
     assert!(hero_sockets.iter().any(|s| s.name == "head_crown"));
     let hero_ms = hero_start.elapsed().as_secs_f64() * 1_000.0;
 

@@ -26,6 +26,23 @@ const DEFAULT_BIND_ADDR: &str = "127.0.0.1";
 const DEFAULT_PREVIEW_PORT: u16 = 8765;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PreviewLodSummary {
+    pub level: u32,
+    pub name: String,
+    pub vertices: usize,
+    pub triangles: usize,
+    pub is_impostor: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PreviewSocketSummary {
+    pub name: String,
+    pub bone_index: u32,
+    pub bone_name: String,
+    pub world_position: [f32; 3],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PreviewAssetSummary {
     pub index: usize,
     pub name: String,
@@ -36,6 +53,8 @@ pub struct PreviewAssetSummary {
     pub textures: usize,
     pub has_skin: bool,
     pub has_colors: bool,
+    #[serde(default)]
+    pub has_wind_weights: bool,
     pub ragdoll_capsules: usize,
     pub sockets: usize,
     #[serde(default)]
@@ -48,6 +67,12 @@ pub struct PreviewAssetSummary {
     pub trim_sheet_bleed_triangles: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub readability_score_pct: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub splatmap_uri: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lod_summaries: Vec<PreviewLodSummary>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub socket_summaries: Vec<PreviewSocketSummary>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -311,7 +336,20 @@ fn pack_collider_to_json(col: &PackCollider) -> Value {
     })
 }
 
-fn pack_skin_to_skeleton_json(skin: &PackSkin, vertex_count: usize) -> Option<Value> {
+fn is_impostor_lod(lod: &PackMesh, level: u32) -> bool {
+    level >= 2 || lod.name.to_ascii_lowercase().contains("impostor")
+}
+
+fn identity_mat4() -> [f32; 16] {
+    [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ]
+}
+
+fn pack_skin_to_skeleton_json(
+    skin: &PackSkin,
+    vertex_count: usize,
+) -> Option<(Value, Vec<PreviewSocketSummary>)> {
     if skin.bones.is_empty() {
         return None;
     }
@@ -441,25 +479,46 @@ fn pack_skin_to_skeleton_json(skin: &PackSkin, vertex_count: usize) -> Option<Va
         .iter()
         .map(live_server::ragdoll_capsule_to_json)
         .collect();
+    let mut socket_summaries = Vec::with_capacity(skin.sockets.len());
     let sockets_json: Vec<Value> = skin
         .sockets
         .iter()
-        .map(live_server::socket_to_json)
+        .map(|sock| {
+            let bone_mat = rest_world_mats
+                .get(sock.bone_index as usize)
+                .copied()
+                .unwrap_or_else(identity_mat4);
+            let world_position = transform_point_col_major(&bone_mat, sock.local_translation);
+            socket_summaries.push(PreviewSocketSummary {
+                name: sock.name.clone(),
+                bone_index: sock.bone_index,
+                bone_name: sock.bone_name.clone(),
+                world_position,
+            });
+            let mut val = live_server::socket_to_json(sock);
+            if let Some(obj) = val.as_object_mut() {
+                obj.insert("world_position".to_owned(), json!(world_position));
+            }
+            val
+        })
         .collect();
 
-    Some(json!({
-        "bone_count": bones.len(),
-        "clip_count": skin.clips.len(),
-        "morph_target_count": skin.morph_targets.len(),
-        "bones": bones_json,
-        "clips": clips,
-        "clip_tracks": clip_tracks,
-        "skin_joints": skin.joints,
-        "skin_weights": skin.weights,
-        "morph_targets": morph_targets_json,
-        "ragdoll_capsules": ragdoll_capsules_json,
-        "sockets": sockets_json,
-    }))
+    Some((
+        json!({
+            "bone_count": bones.len(),
+            "clip_count": skin.clips.len(),
+            "morph_target_count": skin.morph_targets.len(),
+            "bones": bones_json,
+            "clips": clips,
+            "clip_tracks": clip_tracks,
+            "skin_joints": skin.joints,
+            "skin_weights": skin.weights,
+            "morph_targets": morph_targets_json,
+            "ragdoll_capsules": ragdoll_capsules_json,
+            "sockets": sockets_json,
+        }),
+        socket_summaries,
+    ))
 }
 
 fn select_lod0(asset: &PackAsset) -> Option<(usize, &PackMesh)> {
@@ -490,6 +549,7 @@ fn pack_asset_to_snapshot(
             textures: asset.textures.len(),
             has_skin: asset.skin.as_ref().is_some_and(|s| !s.bones.is_empty()),
             has_colors: false,
+            has_wind_weights: false,
             ragdoll_capsules: asset.skin.as_ref().map_or(0, |s| s.ragdoll_capsules.len()),
             sockets: asset.skin.as_ref().map_or(0, |s| s.sockets.len()),
             navmesh_polys: 0,
@@ -497,6 +557,9 @@ fn pack_asset_to_snapshot(
             clipping_penetrating_vertices: 0,
             trim_sheet_bleed_triangles: 0,
             readability_score_pct: None,
+            splatmap_uri: None,
+            lod_summaries: Vec::new(),
+            socket_summaries: Vec::new(),
         };
         return Ok((summary, empty));
     };
@@ -584,6 +647,15 @@ fn pack_asset_to_snapshot(
         })
         .collect();
 
+    let mut lod_summaries = Vec::with_capacity(asset.lods.len());
+    lod_summaries.push(PreviewLodSummary {
+        level: lod0.lod_level,
+        name: lod0.name.clone(),
+        vertices: lod0.positions.len(),
+        triangles: triangles.len(),
+        is_impostor: is_impostor_lod(lod0, lod0.lod_level),
+    });
+
     let mut lods_json = Vec::new();
     for (i, lod) in asset.lods.iter().enumerate() {
         if i == lod0_idx {
@@ -595,8 +667,49 @@ fn pack_asset_to_snapshot(
         } else {
             u32::try_from(i).unwrap_or(1)
         };
-        lods_json.push(json!({
+        let impostor = is_impostor_lod(lod, level);
+        let lod_has_uvs = !lod.uvs.is_empty() && lod.uvs.len() == lod.positions.len();
+        let lod_corner_uvs: Vec<[[f32; 2]; 3]> = if lod_has_uvs {
+            lod_tris
+                .iter()
+                .map(|&[a, b, c]| {
+                    [
+                        lod.uvs[a as usize],
+                        lod.uvs[b as usize],
+                        lod.uvs[c as usize],
+                    ]
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let lod_has_colors = !lod.colors.is_empty() && lod.colors.len() == lod.positions.len();
+        let lod_corner_colors: Vec<[[f32; 4]; 3]> = if lod_has_colors {
+            lod_tris
+                .iter()
+                .map(|&[a, b, c]| {
+                    [
+                        lod.colors[a as usize],
+                        lod.colors[b as usize],
+                        lod.colors[c as usize],
+                    ]
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        lod_summaries.push(PreviewLodSummary {
+            level,
+            name: lod.name.clone(),
+            vertices: lod.positions.len(),
+            triangles: lod_tris.len(),
+            is_impostor: impostor,
+        });
+        let mut lod_obj = json!({
             "level": level,
+            "name": lod.name,
+            "is_impostor": impostor,
+            "vertices": lod.positions.len(),
             "target_triangles": lod_tris.len(),
             "actual_triangles": lod_tris.len(),
             "max_distance_error": lod.max_distance_error,
@@ -605,14 +718,29 @@ fn pack_asset_to_snapshot(
             "triangles": lod_tris,
             "corner_normals": lod_norms,
             "triangle_materials": lod_tri_mats,
-        }));
+            "has_vertex_colors": lod_has_colors,
+        });
+        if let Some(map) = lod_obj.as_object_mut() {
+            if lod_has_uvs {
+                map.insert("corner_uvs".to_owned(), json!(lod_corner_uvs));
+            }
+            if lod_has_colors {
+                map.insert("colors".to_owned(), json!(lod.colors));
+                map.insert("corner_colors".to_owned(), json!(lod_corner_colors));
+            }
+        }
+        lods_json.push(lod_obj);
     }
 
     let colliders_json: Vec<Value> = asset.colliders.iter().map(pack_collider_to_json).collect();
-    let skeleton = asset
+    let (skeleton, socket_summaries) = match asset
         .skin
         .as_ref()
-        .and_then(|s| pack_skin_to_skeleton_json(s, lod0.positions.len()));
+        .and_then(|s| pack_skin_to_skeleton_json(s, lod0.positions.len()))
+    {
+        Some((skel, socks)) => (Some(skel), socks),
+        None => (None, Vec::new()),
+    };
     let bounds = live_server::compute_bounds(&lod0.positions);
 
     let mut root = Map::new();
@@ -628,6 +756,9 @@ fn pack_asset_to_snapshot(
     root.insert("edge_count".to_owned(), json!(edges.len()));
     root.insert("corner_normals".to_owned(), json!(corner_normals));
     root.insert("has_vertex_colors".to_owned(), json!(has_colors));
+    if has_colors {
+        root.insert("colors".to_owned(), json!(lod0.colors));
+    }
     root.insert("corner_colors".to_owned(), json!(corner_colors));
     root.insert("bounds".to_owned(), bounds);
     root.insert(
@@ -637,6 +768,10 @@ fn pack_asset_to_snapshot(
     root.insert("face_roles".to_owned(), json!({}));
     root.insert("roles".to_owned(), json!([]));
     root.insert("lods".to_owned(), Value::Array(lods_json));
+    root.insert("lod_summaries".to_owned(), json!(lod_summaries));
+    if !socket_summaries.is_empty() {
+        root.insert("sockets".to_owned(), json!(socket_summaries));
+    }
     root.insert("colliders".to_owned(), Value::Array(colliders_json));
     let owned_materials: BTreeMap<u32, Material> = slot_to_mat
         .iter()
@@ -647,12 +782,14 @@ fn pack_asset_to_snapshot(
         .iter()
         .map(|t| (t.uri.clone(), t.png_bytes.clone()))
         .collect();
+    let wind_colors_slice: &[[f32; 4]] = if has_colors { &lod0.colors } else { &[] };
     let (studio4_json, studio4_summary) = studio4::build_asset_studio4_payload(
         asset,
         &lod0.positions,
         &triangles,
         &corner_uvs,
         &triangle_materials,
+        wind_colors_slice,
         &owned_materials,
         &owned_textures,
         world,
@@ -688,6 +825,7 @@ fn pack_asset_to_snapshot(
         textures: asset.textures.len(),
         has_skin: asset.skin.as_ref().is_some_and(|s| !s.bones.is_empty()),
         has_colors,
+        has_wind_weights: studio4_summary.has_wind_weights,
         ragdoll_capsules: asset.skin.as_ref().map_or(0, |s| s.ragdoll_capsules.len()),
         sockets: asset.skin.as_ref().map_or(0, |s| s.sockets.len()),
         navmesh_polys: studio4_summary.navmesh_polys,
@@ -697,6 +835,9 @@ fn pack_asset_to_snapshot(
         readability_score_pct: studio4_summary
             .readability_score
             .map(|s| s.round().clamp(0.0, 100.0) as u8),
+        splatmap_uri: studio4_summary.splatmap_uri,
+        lod_summaries,
+        socket_summaries,
     };
     Ok((summary, snapshot_json))
 }
@@ -856,6 +997,7 @@ fn synthesize_scene_snapshot(
     let mut next_mat_slot = 0u32;
 
     let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut vertex_colors: Vec<[f32; 4]> = Vec::new();
     let mut triangles: Vec<[u32; 3]> = Vec::new();
     let mut corner_normals: Vec<[[f32; 3]; 3]> = Vec::new();
     let mut corner_uvs: Vec<[[f32; 2]; 3]> = Vec::new();
@@ -950,13 +1092,21 @@ fn synthesize_scene_snapshot(
                 scene.name
             ));
         };
-        for &p in &lod0.positions {
+        let has_local_colors = !lod0.colors.is_empty() && lod0.colors.len() == lod0.positions.len();
+        for (vi, &p) in lod0.positions.iter().enumerate() {
             positions.push(transform_point_col_major(&mat4, p));
+            if any_colors {
+                if has_local_colors {
+                    vertex_colors.push(lod0.colors[vi]);
+                } else {
+                    // Static uncolored scene meshes stay pinned (R=0, G=0, B=0, A=1 canopy AO).
+                    vertex_colors.push([0.0, 0.0, 0.0, 1.0]);
+                }
+            }
         }
 
         let (local_tris, local_norms, local_tri_mats) = extract_triangles_and_normals(lod0);
         let has_local_uvs = !lod0.uvs.is_empty() && lod0.uvs.len() == lod0.positions.len();
-        let has_local_colors = !lod0.colors.is_empty() && lod0.colors.len() == lod0.positions.len();
         let mut emitted_face_slots: BTreeMap<u32, String> = BTreeMap::new();
 
         for ((&[a, b, c], norms), local_slot) in local_tris
@@ -1099,6 +1249,9 @@ fn synthesize_scene_snapshot(
     root.insert("edge_count".to_owned(), json!(edges.len()));
     root.insert("corner_normals".to_owned(), json!(corner_normals));
     root.insert("has_vertex_colors".to_owned(), json!(any_colors));
+    if any_colors {
+        root.insert("colors".to_owned(), json!(vertex_colors));
+    }
     root.insert("corner_colors".to_owned(), json!(corner_colors));
     root.insert("bounds".to_owned(), bounds);
     root.insert(
@@ -1113,11 +1266,17 @@ fn synthesize_scene_snapshot(
     root.insert("lods".to_owned(), json!([]));
     let collider_count = colliders_json.len();
     root.insert("colliders".to_owned(), Value::Array(colliders_json));
+    let scene_textures_raw: BTreeMap<String, Vec<u8>> = combined_textures
+        .iter()
+        .map(|(uri, (bytes, _))| (uri.clone(), bytes.clone()))
+        .collect();
     let (studio4_json, studio4_summary) = studio4::build_scene_studio4_payload(
         &scene.name,
         &positions,
         &triangles,
         &corner_uvs,
+        &vertex_colors,
+        &scene_textures_raw,
         world,
     );
     if !embedded_textures.is_empty() {
@@ -1146,6 +1305,7 @@ fn synthesize_scene_snapshot(
         textures: combined_textures.len(),
         has_skin: false,
         has_colors: any_colors,
+        has_wind_weights: studio4_summary.has_wind_weights,
         ragdoll_capsules: 0,
         sockets: 0,
         navmesh_polys: studio4_summary.navmesh_polys,
@@ -1153,6 +1313,9 @@ fn synthesize_scene_snapshot(
         clipping_penetrating_vertices: 0,
         trim_sheet_bleed_triangles: studio4_summary.trim_sheet_bleed_triangles,
         readability_score_pct: None,
+        splatmap_uri: studio4_summary.splatmap_uri,
+        lod_summaries: Vec::new(),
+        socket_summaries: Vec::new(),
     };
     Ok((summary, snapshot_json))
 }
@@ -1379,7 +1542,7 @@ pub(crate) fn run_cli(args: impl IntoIterator<Item = String>) -> crate::Result<(
     let url = server.url();
     {
         let mut out = io::stdout().lock();
-        let _ = writeln!(out, "Mold • Studio 4.0 Live Inspector");
+        let _ = writeln!(out, "Mold • Studio 4.1 Live Inspector");
         let _ = writeln!(out, "  File:     {} ({})", payload.path, payload.format);
         let _ = writeln!(
             out,
@@ -2206,6 +2369,23 @@ mod tests {
             "setClipHeatVisible",
             "setTrimUvVisible",
             "setReadabilityVisible",
+            // Studio 4.1 Lookdev Viewport tokens:
+            r#"id="wind-toggle""#,
+            r#"id="wind-strength""#,
+            r#"id="splatmap-mode""#,
+            "Splat: Grass (R)",
+            "Splat: Dirt (G)",
+            "Splat: Cliff (B)",
+            "Splat: Road (A)",
+            r#"id="splatmap-hud""#,
+            r#"id="lod-pills""#,
+            r#"id="socket-labels-layer""#,
+            "setWindSway",
+            "setSplatmapMode",
+            "updateSocketLabels",
+            "uniform sampler2D uSplatmapTex;",
+            "layout(location = 9) in vec4 aWind;",
+            "uWindStrength",
             // Studio 3.0 invariants preserved:
             "uniform sampler2D uBoneTex;",
             "gl.RGBA32F",
@@ -2296,5 +2476,271 @@ mod tests {
         assert_eq!(braces, 0, "unbalanced curly braces in viewer.html JS");
         assert_eq!(parens, 0, "unbalanced parentheses in viewer.html JS");
         assert_eq!(brackets, 0, "unbalanced square brackets in viewer.html JS");
+    }
+
+    #[test]
+    fn preview_studio41_exports_wind_colors_multi_lod_impostor_sockets_and_splatmap() {
+        use mesh_model::moldpack::PackSocket;
+
+        // 1. Multi-LOD (LOD0 + LOD1 + LOD2 Impostor) wind-weighted foliage asset.
+        let mut foliage_lod0 = make_box([1.0, 1.0, 2.0]);
+        for (&fid, face) in &foliage_lod0.faces {
+            foliage_lod0
+                .game_attributes
+                .colors
+                .insert(fid, vec![[0.65, 0.45, 0.30, 0.85]; face.vertices.len()]);
+        }
+        let mut foliage_lod1 = make_box([0.9, 0.9, 1.9]);
+        for (&fid, face) in &foliage_lod1.faces {
+            foliage_lod1
+                .game_attributes
+                .colors
+                .insert(fid, vec![[0.55, 0.35, 0.25, 0.90]; face.vertices.len()]);
+        }
+        let mut foliage_lod2_impostor = make_box([0.8, 0.05, 1.8]);
+        for (&fid, face) in &foliage_lod2_impostor.faces {
+            foliage_lod2_impostor
+                .game_attributes
+                .colors
+                .insert(fid, vec![[0.40, 0.20, 0.15, 0.95]; face.vertices.len()]);
+        }
+        let mut foliage_asset = pack_asset_from_mesh(
+            "botanical_pine",
+            &foliage_lod0,
+            &[
+                (1, foliage_lod1, 0.04, 4.0),
+                (2, foliage_lod2_impostor, 0.12, 12.0),
+            ],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            None,
+        )
+        .expect("pack multi-LOD foliage");
+        foliage_asset.lods[2].name = "botanical_pine_impostor".to_owned();
+
+        // 2. Terrain chunk asset with a 2x2 4-channel RGBA8 splatmap (`R=grass, G=dirt, B=cliff, A=road`).
+        let terrain_mesh = make_box([10.0, 10.0, 0.5]);
+        let mut splat_png = Vec::new();
+        {
+            let mut enc = png::Encoder::new(&mut splat_png, 2, 2);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut writer = enc.write_header().expect("splat png header");
+            // 1 pixel dominant Grass (R), 1 Dirt (G), 1 Cliff (B), 1 Road (A)
+            writer
+                .write_image_data(&[255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255])
+                .expect("splat png pixels");
+        }
+        let mut terrain_textures = EmbeddedTextures::new();
+        terrain_textures.insert("ribstone_terrain_splatmap.png".to_owned(), splat_png);
+        let terrain_asset = pack_asset_from_mesh(
+            "ribstone_terrain_chunk_0",
+            &terrain_mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &terrain_textures,
+            None,
+        )
+        .expect("pack splatmap terrain");
+
+        // 3. Skinned asset with named PackSockets (`hand_r`, `weapon_grip`, `head`).
+        let hero_mesh = make_subdivided_box([0.5, 0.5, 1.8], 2);
+        let bones = preset_bones(&hero_mesh, RigPreset::SpineChain, Some(3)).expect("bones");
+        let skin = auto_bind(&hero_mesh, 1, bones, &AutoSkinOptions::default())
+            .expect("bind")
+            .definition;
+        let mut hero_asset = pack_asset_from_mesh(
+            "hero_sockets",
+            &hero_mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            Some(&skin),
+        )
+        .expect("pack hero sockets");
+        hero_asset.skin.as_mut().expect("skin").sockets = vec![
+            PackSocket {
+                name: "hand_r".to_owned(),
+                bone_index: 1,
+                bone_name: skin.bones[1].name.clone(),
+                local_translation: [0.35, 0.0, 0.10],
+                local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            },
+            PackSocket {
+                name: "weapon_grip".to_owned(),
+                bone_index: 1,
+                bone_name: skin.bones[1].name.clone(),
+                local_translation: [0.40, 0.05, 0.12],
+                local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            },
+            PackSocket {
+                name: "head".to_owned(),
+                bone_index: 2,
+                bone_name: skin.bones[2].name.clone(),
+                local_translation: [0.0, 0.0, 0.25],
+                local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            },
+        ];
+
+        // 4. Combined zone scene instancing both static terrain and wind-weighted foliage.
+        let pack = MoldPack {
+            assets: vec![foliage_asset, terrain_asset, hero_asset],
+            scenes: vec![PackScene {
+                name: "living_grove".to_owned(),
+                bounds: ([-6.0, -6.0, -1.0], [6.0, 6.0, 4.0]),
+                instances: vec![
+                    PackSceneInstance {
+                        name: "terrain_0".to_owned(),
+                        prototype: "ribstone_terrain_chunk_0".to_owned(),
+                        layer: "terrain".to_owned(),
+                        translation: [0.0, 0.0, 0.0],
+                        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                        scale: [1.0, 1.0, 1.0],
+                        matrix: quat_trs_matrix_col_major(
+                            [0.0, 0.0, 0.0],
+                            [0.0, 0.0, 0.0, 1.0],
+                            [1.0, 1.0, 1.0],
+                        ),
+                    },
+                    PackSceneInstance {
+                        name: "pine_0".to_owned(),
+                        prototype: "botanical_pine".to_owned(),
+                        layer: "foliage".to_owned(),
+                        translation: [2.0, 1.0, 0.25],
+                        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                        scale: [1.0, 1.0, 1.0],
+                        matrix: quat_trs_matrix_col_major(
+                            [2.0, 1.0, 0.25],
+                            [0.0, 0.0, 0.0, 1.0],
+                            [1.0, 1.0, 1.0],
+                        ),
+                    },
+                ],
+            }],
+        };
+
+        let bytes = pack.to_bytes().expect("encode Studio 4.1 pack");
+        let tmp = std::env::temp_dir().join(format!(
+            "mold-preview-studio41-test-{}.moldpack",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, &bytes).expect("write test moldpack");
+        let payload = build_preview_payload_from_file(&tmp).expect("build Studio 4.1 payload");
+        let _ = std::fs::remove_file(&tmp);
+
+        // View 0: Synthesized scene (has BOTH splatmap and wind weights, with static terrain pinned).
+        let scene_summary = &payload.assets[0];
+        assert_eq!(scene_summary.name, "[Scene] living_grove");
+        assert!(scene_summary.has_wind_weights);
+        assert_eq!(
+            scene_summary.splatmap_uri.as_deref(),
+            Some("ribstone_terrain_splatmap.png")
+        );
+        let scene_snap: Value =
+            serde_json::from_str(&payload.asset_snapshots[0]).expect("scene snap");
+        let scene_colors = scene_snap["colors"]
+            .as_array()
+            .expect("scene per-vertex colors");
+        assert_eq!(
+            scene_colors.len(),
+            scene_snap["positions"].as_array().unwrap().len()
+        );
+        // Terrain vertices are emitted first and must stay pinned (R=0, G=0, A=1).
+        assert_eq!(scene_colors[0][0].as_f64().unwrap(), 0.0);
+        assert_eq!(scene_colors[0][3].as_f64().unwrap(), 1.0);
+        // Foliage vertices retain non-zero wind sway.
+        assert!(
+            scene_colors
+                .iter()
+                .any(|c| c[0].as_f64().unwrap_or(0.0) > 0.5)
+        );
+        let scene_splat = &scene_snap["studio4"]["splatmap"];
+        assert_eq!(scene_splat["uri"], json!("ribstone_terrain_splatmap.png"));
+        assert_eq!(scene_splat["width"], json!(2));
+        assert_eq!(scene_splat["height"], json!(2));
+        assert_eq!(scene_splat["channels"].as_array().unwrap().len(), 4);
+        assert!(
+            scene_snap["embedded_textures"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t["uri"] == json!("ribstone_terrain_splatmap.png")
+                    && t["kind"] == json!("splatmap"))
+        );
+
+        // View 1: Multi-LOD foliage asset (LOD0 + LOD1 + LOD2 Impostor + per-vertex wind colors).
+        let foliage_summary = &payload.assets[1];
+        assert_eq!(foliage_summary.name, "botanical_pine");
+        assert!(foliage_summary.has_colors);
+        assert!(foliage_summary.has_wind_weights);
+        assert_eq!(foliage_summary.lods, 3);
+        assert_eq!(foliage_summary.lod_summaries.len(), 3);
+        assert_eq!(foliage_summary.lod_summaries[0].level, 0);
+        assert!(!foliage_summary.lod_summaries[0].is_impostor);
+        assert_eq!(foliage_summary.lod_summaries[1].level, 1);
+        assert_eq!(foliage_summary.lod_summaries[2].level, 2);
+        assert!(foliage_summary.lod_summaries[2].is_impostor);
+        let foliage_snap: Value =
+            serde_json::from_str(&payload.asset_snapshots[1]).expect("foliage snap");
+        assert_eq!(
+            foliage_snap["colors"].as_array().unwrap().len(),
+            foliage_snap["positions"].as_array().unwrap().len()
+        );
+        let lods_arr = foliage_snap["lods"].as_array().expect("lods array");
+        assert_eq!(lods_arr.len(), 2);
+        assert_eq!(lods_arr[0]["level"], json!(1));
+        assert_eq!(lods_arr[0]["has_vertex_colors"], json!(true));
+        assert!(lods_arr[0]["colors"].is_array());
+        assert_eq!(lods_arr[1]["level"], json!(2));
+        assert_eq!(lods_arr[1]["is_impostor"], json!(true));
+        assert!(
+            foliage_snap["studio4"]["wind_sway"]["max_trunk_sway"]
+                .as_f64()
+                .unwrap()
+                > 0.6
+        );
+
+        // View 2: Terrain chunk asset detects splatmap channels cleanly (25% each on 2x2 test PNG).
+        let terrain_summary = &payload.assets[2];
+        assert_eq!(
+            terrain_summary.splatmap_uri.as_deref(),
+            Some("ribstone_terrain_splatmap.png")
+        );
+        let terrain_snap: Value =
+            serde_json::from_str(&payload.asset_snapshots[2]).expect("terrain snap");
+        let chs = terrain_snap["studio4"]["splatmap"]["channels"]
+            .as_array()
+            .expect("splatmap channels");
+        assert_eq!(chs[0]["id"], json!("grass"));
+        assert_eq!(chs[1]["id"], json!("dirt"));
+        assert_eq!(chs[2]["id"], json!("cliff"));
+        assert_eq!(chs[3]["id"], json!("road"));
+        for ch in chs {
+            assert!((ch["dominant_pct"].as_f64().unwrap() - 25.0).abs() < 1e-3);
+        }
+
+        // View 3: Skinned asset exports socket summaries & 3D world_position coordinates.
+        let hero_summary = &payload.assets[3];
+        assert_eq!(hero_summary.sockets, 3);
+        assert_eq!(hero_summary.socket_summaries.len(), 3);
+        let names: Vec<&str> = hero_summary
+            .socket_summaries
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["hand_r", "weapon_grip", "head"]);
+        let hero_snap: Value =
+            serde_json::from_str(&payload.asset_snapshots[3]).expect("hero snap");
+        for sock in hero_snap["skeleton"]["sockets"].as_array().unwrap() {
+            let wp = sock["world_position"]
+                .as_array()
+                .expect("socket world_position");
+            assert_eq!(wp.len(), 3);
+            assert!(wp.iter().all(|v| v.as_f64().is_some_and(f64::is_finite)));
+        }
+        assert_eq!(hero_snap["sockets"].as_array().unwrap().len(), 3);
     }
 }

@@ -3382,7 +3382,8 @@ fn phase32_character_pbr_paint_22bone_hero_rig_and_zero_alloc_runtime_animator()
             }
         })
         .collect();
-    assert_eq!(pack_sockets.len(), 6);
+    assert_eq!(pack_sockets.len(), 7);
+    assert!(pack_sockets.iter().any(|s| s.name == "weapon_hand_r"));
 
     let mut builder = MoldPackBuilder::new();
     builder.add_skinned_asset_extended(&skinned, Some(&ragdoll), &pack_sockets);

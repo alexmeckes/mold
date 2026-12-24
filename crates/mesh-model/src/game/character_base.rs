@@ -268,6 +268,325 @@ fn validate_character_options(options: &CharacterBaseOptions) -> Result<(), Mode
     Ok(())
 }
 
+/// Upright weapon-holding socket orientation (`+90°` yaw around `+Z`): keeps local `+Z`
+/// (polearm shaft / blade length) strictly vertical (`+Z`) while orienting local `+X`
+/// (e.g. halberd cutting edge) forward along the character's `+Y` facing direction.
+const UPRIGHT_WEAPON_SOCKET_QUAT: [f32; 4] = [
+    0.0,
+    0.0,
+    std::f32::consts::FRAC_1_SQRT_2,
+    std::f32::consts::FRAC_1_SQRT_2,
+];
+
+/// Minimum safe edge length needed so `character_skin::deform` stays strictly within its
+/// `2e-6` relative rest-pose rounding bound for `f32` vertex coordinates.
+fn skin_safe_min_edge_f64(positions: &[[f64; 3]]) -> f64 {
+    let mut max_abs = 0.0_f64;
+    for p in positions {
+        max_abs = max_abs.max(p[0].abs()).max(p[1].abs()).max(p[2].abs());
+    }
+    let hi = (max_abs as f32).abs();
+    let half_ulp = if hi.is_finite() && hi > 0.0 {
+        0.5 * f64::from(hi.next_up() - hi)
+    } else {
+        0.0
+    };
+    (half_ulp / 2e-6) * 1.04
+}
+
+/// Applies symmetry-, ground-, height-, and `animation_ready`-preserving volume-preserving
+/// Taubin fairing (`lambda = 0.50, mu = -0.53`) plus `FaceShading::Smooth` to a character base
+/// mesh so limbs, torso, and head render as smooth stylized geometry rather than voxel steps.
+///
+/// Returns the final grounded height (`max_z` after re-normalization) and incremental scale ratio.
+fn fair_character_base_mesh(mesh: &mut PolyMesh, target_height: f64) -> (f64, f64) {
+    for face in mesh.faces.values_mut() {
+        face.shading = FaceShading::Smooth;
+    }
+
+    let vids: Vec<VertexId> = mesh.vertices.keys().copied().collect();
+    if vids.is_empty() {
+        return (target_height, 1.0);
+    }
+    let vert_lookup = crate::fast_hash::VertexLookup::from_vertices(&mesh.vertices);
+    let base_pos: Vec<[f64; 3]> = vids
+        .iter()
+        .map(|vid| mesh.vertices[vid].map(f64::from))
+        .collect();
+    let mut base_min_z = f64::INFINITY;
+    let mut base_max_z = f64::NEG_INFINITY;
+    for &p in &base_pos {
+        base_min_z = base_min_z.min(p[2]);
+        base_max_z = base_max_z.max(p[2]);
+    }
+    let orig_height = (base_max_z - base_min_z).max(1e-6);
+
+    let mut tris: Vec<[usize; 3]> = Vec::with_capacity(mesh.faces.len());
+    let mut neighbors: Vec<Vec<usize>> = (0..vids.len()).map(|_| Vec::with_capacity(8)).collect();
+    for face in mesh.faces.values() {
+        let idx = |v: VertexId| -> usize {
+            vert_lookup
+                .get(v)
+                .map_or_else(|| vids.binary_search(&v).unwrap(), |i| i as usize)
+        };
+        if face.vertices.len() == 3 {
+            let a = idx(face.vertices[0]);
+            let b = idx(face.vertices[1]);
+            let c = idx(face.vertices[2]);
+            tris.push([a, b, c]);
+        }
+        let n = face.vertices.len();
+        for k in 0..n {
+            let u = idx(face.vertices[k]);
+            let v = idx(face.vertices[(k + 1) % n]);
+            neighbors[u].push(v);
+            neighbors[v].push(u);
+        }
+    }
+    for nb in &mut neighbors {
+        nb.sort_unstable();
+        nb.dedup();
+    }
+
+    let mut vert_tris: Vec<Vec<usize>> = vec![Vec::new(); vids.len()];
+    let mut base_ref_normals: Vec<[f64; 3]> = Vec::with_capacity(tris.len());
+    let mut base_ref_lens: Vec<f64> = Vec::with_capacity(tris.len());
+    for (ti, &[a, b, c]) in tris.iter().enumerate() {
+        vert_tris[a].push(ti);
+        vert_tris[b].push(ti);
+        vert_tris[c].push(ti);
+        let n = cross3(
+            sub3(base_pos[b], base_pos[a]),
+            sub3(base_pos[c], base_pos[a]),
+        );
+        base_ref_lens.push(norm3(n));
+        base_ref_normals.push(n);
+    }
+
+    let is_sym: Vec<bool> = base_pos.iter().map(|p| p[0].abs() <= 1e-5).collect();
+    let sole_band = (target_height * 0.002).clamp(1.5e-3, 4.0e-3);
+    let is_sole: Vec<bool> = base_pos
+        .iter()
+        .map(|p| (p[2] - base_min_z) <= sole_band)
+        .collect();
+    let mut base_min_edge_sq = f64::INFINITY;
+    for &[a, b, c] in &tris {
+        let dab = sub3(base_pos[b], base_pos[a]);
+        let dbc = sub3(base_pos[c], base_pos[b]);
+        let dca = sub3(base_pos[a], base_pos[c]);
+        base_min_edge_sq = base_min_edge_sq
+            .min(dot3(dab, dab))
+            .min(dot3(dbc, dbc))
+            .min(dot3(dca, dca));
+    }
+    let base_min_edge = base_min_edge_sq.sqrt();
+    let safe_edge = skin_safe_min_edge_f64(&base_pos).min(base_min_edge * 0.99);
+    let safe_edge_sq = safe_edge * safe_edge;
+    let min_cn_len = (target_height * target_height * 1e-9).max(1e-12);
+
+    const LAMBDA: f64 = 0.42;
+    const MU: f64 = -0.43;
+
+    for passes in [3usize, 2, 1] {
+        let mut pos = base_pos.clone();
+        let mut scratch = pos.clone();
+        let mut ref_normals = base_ref_normals.clone();
+        let mut ref_lens = base_ref_lens.clone();
+        let mut lambda_alpha = vec![0.0_f64; pos.len()];
+        for _ in 0..passes {
+            for &factor in &[LAMBDA, MU] {
+                for i in 0..pos.len() {
+                    let nb = &neighbors[i];
+                    if nb.is_empty() {
+                        scratch[i] = pos[i];
+                        if factor > 0.0 {
+                            lambda_alpha[i] = 0.0;
+                        }
+                        continue;
+                    }
+                    if factor < 0.0 && lambda_alpha[i] <= 0.0 {
+                        scratch[i] = pos[i];
+                        continue;
+                    }
+                    let mut avg = [0.0_f64; 3];
+                    for &j in nb {
+                        avg = add3(avg, pos[j]);
+                    }
+                    let inv = 1.0 / nb.len() as f64;
+                    let p = pos[i];
+                    let eff_factor = if factor < 0.0 {
+                        factor * lambda_alpha[i]
+                    } else {
+                        factor
+                    };
+                    let mut delta = [
+                        eff_factor * (avg[0] * inv - p[0]),
+                        eff_factor * (avg[1] * inv - p[1]),
+                        eff_factor * (avg[2] * inv - p[2]),
+                    ];
+                    if is_sym[i] {
+                        delta[0] = 0.0;
+                    }
+                    if is_sole[i] {
+                        delta[2] = 0.0;
+                    }
+                    let mut chosen = p;
+                    let mut accepted_alpha = 0.0_f64;
+                    for alpha in [1.0_f64, 0.5, 0.25, 0.125] {
+                        let mut cand = add3(p, scale3(delta, alpha));
+                        if is_sym[i] {
+                            cand[0] = 0.0;
+                        }
+                        if is_sole[i] {
+                            cand[2] = p[2];
+                        }
+                        let mut ok = true;
+                        for &j in nb {
+                            let new_sq = dot3(sub3(cand, pos[j]), sub3(cand, pos[j]));
+                            if new_sq < safe_edge_sq {
+                                let old_sq = dot3(sub3(p, pos[j]), sub3(p, pos[j]));
+                                if new_sq < old_sq * (1.0 - 1e-9) {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if !ok {
+                            continue;
+                        }
+                        for &ti in &vert_tris[i] {
+                            let [a, b, c] = tris[ti];
+                            let pa = if a == i { cand } else { pos[a] };
+                            let pb = if b == i { cand } else { pos[b] };
+                            let pc = if c == i { cand } else { pos[c] };
+                            let cn = cross3(sub3(pb, pa), sub3(pc, pa));
+                            let cn_len = norm3(cn);
+                            if !cn_len.is_finite()
+                                || cn_len < min_cn_len
+                                || (ref_lens[ti] > min_cn_len
+                                    && dot3(cn, ref_normals[ti]) <= 0.05 * cn_len * ref_lens[ti])
+                            {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if ok {
+                            chosen = cand;
+                            accepted_alpha = alpha;
+                            break;
+                        }
+                    }
+                    if factor > 0.0 {
+                        lambda_alpha[i] = accepted_alpha;
+                    }
+                    scratch[i] = chosen;
+                }
+                // Roll back any triangle inverted by simultaneous adjacent vertex motion.
+                for _ in 0..4 {
+                    let mut reverted = false;
+                    for (ti, &[a, b, c]) in tris.iter().enumerate() {
+                        let cn = cross3(sub3(scratch[b], scratch[a]), sub3(scratch[c], scratch[a]));
+                        let cn_len = norm3(cn);
+                        if !cn_len.is_finite()
+                            || cn_len < min_cn_len
+                            || (ref_lens[ti] > min_cn_len
+                                && dot3(cn, ref_normals[ti]) <= 0.05 * cn_len * ref_lens[ti])
+                        {
+                            scratch[a] = pos[a];
+                            scratch[b] = pos[b];
+                            scratch[c] = pos[c];
+                            reverted = true;
+                        }
+                    }
+                    if !reverted {
+                        break;
+                    }
+                }
+                for &[a, b, c] in &tris {
+                    for (u, v) in [(a, b), (b, c), (c, a)] {
+                        let new_sq =
+                            dot3(sub3(scratch[u], scratch[v]), sub3(scratch[u], scratch[v]));
+                        if new_sq < safe_edge_sq {
+                            let old_sq = dot3(sub3(pos[u], pos[v]), sub3(pos[u], pos[v]));
+                            if new_sq < old_sq * (1.0 - 1e-9) {
+                                scratch[u] = pos[u];
+                                scratch[v] = pos[v];
+                            }
+                        }
+                    }
+                }
+                pos.copy_from_slice(&scratch);
+            }
+            for (ti, &[a, b, c]) in tris.iter().enumerate() {
+                let n = cross3(sub3(pos[b], pos[a]), sub3(pos[c], pos[a]));
+                let nl = norm3(n);
+                if nl.is_finite() && nl >= min_cn_len {
+                    ref_normals[ti] = n;
+                    ref_lens[ti] = nl;
+                }
+            }
+        }
+
+        // Re-ground `min_z == 0.0` and uniformly rescale to exact `target_height` while keeping
+        // `X = 0` symmetry exact.
+        let mut lo_z = f64::INFINITY;
+        let mut hi_z = f64::NEG_INFINITY;
+        for &p in &pos {
+            lo_z = lo_z.min(p[2]);
+            hi_z = hi_z.max(p[2]);
+        }
+        let span_z = hi_z - lo_z;
+        if !span_z.is_finite() || span_z <= 1e-6 {
+            continue;
+        }
+        let s = target_height / span_z;
+        for (i, p) in pos.iter_mut().enumerate() {
+            p[0] = if is_sym[i] { 0.0 } else { p[0] * s };
+            p[1] *= s;
+            p[2] = (p[2] - lo_z) * s;
+        }
+
+        // Guard against shrinking any edge below `character_skin`'s rest-pose rounding margin
+        // or flipping volume.
+        let mut min_edge_sq = f64::INFINITY;
+        let mut vol6 = 0.0_f64;
+        for &[a, b, c] in &tris {
+            let pa = pos[a];
+            let pb = pos[b];
+            let pc = pos[c];
+            let dab = sub3(pb, pa);
+            let dbc = sub3(pc, pb);
+            let dca = sub3(pa, pc);
+            min_edge_sq = min_edge_sq
+                .min(dot3(dab, dab))
+                .min(dot3(dbc, dbc))
+                .min(dot3(dca, dca));
+            vol6 += dot3(pa, cross3(pb, pc));
+        }
+        if vol6 <= 0.0 || min_edge_sq.sqrt() < safe_edge {
+            continue;
+        }
+
+        let mut cand = mesh.clone();
+        for (&vid, &p) in vids.iter().zip(&pos) {
+            if let Some(dst) = cand.vertices.get_mut(&vid) {
+                *dst = [p[0] as f32, p[1] as f32, p[2] as f32];
+            }
+        }
+        if validate(&cand).is_ok() {
+            let final_max_z = cand
+                .vertices
+                .values()
+                .map(|p| f64::from(p[2]))
+                .fold(f64::NEG_INFINITY, f64::max);
+            *mesh = cand;
+            return (final_max_z, final_max_z / orig_height);
+        }
+    }
+
+    (base_max_z, 1.0)
+}
+
 /// Builds a watertight, symmetric, grounded (`min_z == 0.0`, facing `+Y`, `+Z` up)
 /// parametric character base mesh with semantic anatomical face roles and attachment sockets.
 pub fn build_character_base(
@@ -279,7 +598,7 @@ pub fn build_character_base(
     let sdf_opts = SdfBlendOptions {
         resolution,
         padding: (0.025 * options.height).max(0.02),
-        smooth_iterations: 2,
+        smooth_iterations: 6,
         project_to_surface: true,
         ground_z: true,
     };
@@ -288,8 +607,10 @@ pub fn build_character_base(
 
     if options.archetype == CharacterArchetype::Quadruped {
         let (nodes, lm) = build_quadruped_nodes(options, resolution);
-        let (sdf_res, scale, final_max_z) =
+        let (mut sdf_res, base_scale, _) =
             build_sdf_blend_mesh_with_target_height(&nodes, &sdf_opts, Some(options.height))?;
+        let (final_max_z, fair_scale) = fair_character_base_mesh(&mut sdf_res.mesh, options.height);
+        let scale = base_scale * fair_scale;
 
         let head_cy = lm.head_center[1] * scale;
         let vert_lookup = crate::fast_hash::VertexLookup::from_vertices(&sdf_res.mesh.vertices);
@@ -433,8 +754,10 @@ pub fn build_character_base(
 
     // Biped archetypes (Heroic, Stylized, Athletic, Stout).
     let (nodes, lm) = build_biped_nodes(options, resolution);
-    let (sdf_res, scale, final_max_z) =
+    let (mut sdf_res, base_scale, _) =
         build_sdf_blend_mesh_with_target_height(&nodes, &sdf_opts, Some(options.height))?;
+    let (final_max_z, fair_scale) = fair_character_base_mesh(&mut sdf_res.mesh, options.height);
+    let scale = base_scale * fair_scale;
 
     let head_cy = lm.head_center[1] * scale;
     let vert_lookup = crate::fast_hash::VertexLookup::from_vertices(&sdf_res.mesh.vertices);
@@ -588,13 +911,19 @@ pub fn build_character_base(
             name: "hand_l_grip".into(),
             bone_name: "hand_l".into(),
             position: hand_l,
-            rotation_quat: identity_q,
+            rotation_quat: UPRIGHT_WEAPON_SOCKET_QUAT,
         },
         CharacterSocket {
             name: "hand_r_grip".into(),
             bone_name: "hand_r".into(),
             position: hand_r,
-            rotation_quat: identity_q,
+            rotation_quat: UPRIGHT_WEAPON_SOCKET_QUAT,
+        },
+        CharacterSocket {
+            name: "weapon_hand_r".into(),
+            bone_name: "hand_r".into(),
+            position: hand_r,
+            rotation_quat: UPRIGHT_WEAPON_SOCKET_QUAT,
         },
         CharacterSocket {
             name: "back_mount".into(),
@@ -826,29 +1155,36 @@ fn assemble_garment_polymesh(
             .collect()
     };
 
-    // 1. Outer shell (original outward winding).
+    // 1. Outer shell (original outward winding, smooth shaded for sleek plate/fabric highlights).
     for &[a, b, c] in local_tris {
         let uvs = project_uv(outer_pos[a], outer_pos[b], outer_pos[c]);
-        add_face(
+        let fid = add_face(
             &mut mesh,
             vec![outer_vids[a], outer_vids[b], outer_vids[c]],
             uvs,
             0,
         )?;
+        if let Some(f) = mesh.faces.get_mut(&fid) {
+            f.shading = FaceShading::Smooth;
+        }
     }
 
     // 2. Inner shell (reversed winding so normals point inward toward body / away from shell solid).
     for &[a, b, c] in local_tris {
         let uvs = project_uv(inner_pos[a], inner_pos[c], inner_pos[b]);
-        add_face(
+        let fid = add_face(
             &mut mesh,
             vec![inner_vids[a], inner_vids[c], inner_vids[b]],
             uvs,
             0,
         )?;
+        if let Some(f) = mesh.faces.get_mut(&fid) {
+            f.shading = FaceShading::Smooth;
+        }
     }
 
-    // 3. Outward-wound boundary rim quads along every boundary half-edge (u -> v).
+    // 3. Outward-wound boundary rim quads along every boundary half-edge (u -> v), kept Flat
+    //    so armor plate borders preserve a crisp forged rim.
     for &(u, v) in boundary_edges {
         let uv1 = project_uv(outer_pos[v], outer_pos[u], inner_pos[u]);
         add_face(
@@ -1274,18 +1610,74 @@ pub fn extract_garment_shell(
         cur
     };
 
-    // Helper to build inner/outer positions for a given normal smoothing count & thickness scale.
+    // Track boundary vertices and rim-loop neighbors for volume-preserving interior fairing
+    // plus gentle curve fairing along armor plate rims.
+    let mut is_boundary = vec![false; v_count];
+    let mut boundary_neighbors: Vec<Vec<usize>> = vec![Vec::new(); v_count];
+    for &(u, v) in &boundary_edges {
+        is_boundary[u] = true;
+        is_boundary[v] = true;
+        boundary_neighbors[u].push(v);
+        boundary_neighbors[v].push(u);
+    }
+    for bn in &mut boundary_neighbors {
+        bn.sort_unstable();
+        bn.dedup();
+    }
+
+    let compute_sheet_normals =
+        |pts: &[[f64; 3]], ref_normals: &[[f64; 3]], iters: usize| -> Vec<[f64; 3]> {
+            let mut acc = vec![[0.0_f64; 3]; v_count];
+            for &[a, b, c] in &local_tris {
+                let fn_vec = cross3(sub3(pts[b], pts[a]), sub3(pts[c], pts[a]));
+                acc[a] = add3(acc[a], fn_vec);
+                acc[b] = add3(acc[b], fn_vec);
+                acc[c] = add3(acc[c], fn_vec);
+            }
+            let mut raw: Vec<[f64; 3]> = acc
+                .into_iter()
+                .zip(ref_normals)
+                .map(|(n, &rn)| {
+                    let u = unit3(n, rn);
+                    if dot3(u, rn) < 0.15 {
+                        unit3(add3(u, scale3(rn, 2.0)), rn)
+                    } else {
+                        u
+                    }
+                })
+                .collect();
+            let mut next = vec![[0.0_f64; 3]; v_count];
+            for _ in 0..iters {
+                for i in 0..v_count {
+                    let nb = &neighbors[i];
+                    if nb.is_empty() {
+                        next[i] = raw[i];
+                        continue;
+                    }
+                    let mut sum = scale3(raw[i], 2.0);
+                    for &j in nb {
+                        sum = add3(sum, raw[j]);
+                    }
+                    next[i] = unit3(sum, raw[i]);
+                }
+                std::mem::swap(&mut raw, &mut next);
+            }
+            raw
+        };
+
+    // Helper to build inner/outer positions for a given normal smoothing count, Taubin fairing
+    // pass count, and thickness scale.
     let build_candidate = |normal_iters: usize,
-                           pos_smooth_iters: usize,
+                           taubin_iters: usize,
                            thick_scale: f64|
      -> Result<PolyMesh, ModelError> {
-        let normals = smooth_normals(&base_normals, normal_iters);
+        let init_normals = smooth_normals(&base_normals, normal_iters);
         let eff_thick = options.thickness * thick_scale;
         let mut inner_pos = Vec::with_capacity(v_count);
 
         for i in 0..v_count {
             let p = base_pos[i];
-            let n = normals[i];
+            let n = init_normals[i];
             let mut flare_vec = [0.0_f64; 3];
             if options.hem_flare > 0.0 {
                 let z_frac = ((p[2] - patch_min_z) / (0.35 * patch_z_span)).clamp(0.0, 1.0);
@@ -1296,26 +1688,52 @@ pub fn extract_garment_shell(
             inner_pos.push(add3(add3(p, scale3(n, options.ease)), flare_vec));
         }
 
-        // Optional gentle tangential smoothing of inner sheet to prevent concave crease folds.
-        if pos_smooth_iters > 0 {
+        // Volume-preserving Taubin fairing on interior vertices (`lambda = 0.45, mu = -0.48`)
+        // plus gentle 1D curve fairing along rim loops so armor shells read as sleek contoured
+        // plates rather than copying marching-tetrahedra ripples from the body mesh.
+        if taubin_iters > 0 {
             let mut scratch_in = inner_pos.clone();
-            for _ in 0..pos_smooth_iters {
-                for i in 0..v_count {
-                    let nb = &neighbors[i];
-                    if nb.is_empty() {
-                        continue;
+            const INT_LAMBDA: f64 = 0.45;
+            const INT_MU: f64 = -0.48;
+            const RIM_LAMBDA: f64 = 0.32;
+            const RIM_MU: f64 = -0.34;
+            for _ in 0..taubin_iters {
+                for &(int_f, rim_f) in &[(INT_LAMBDA, RIM_LAMBDA), (INT_MU, RIM_MU)] {
+                    for i in 0..v_count {
+                        if !is_boundary[i] {
+                            let nb = &neighbors[i];
+                            if nb.is_empty() {
+                                scratch_in[i] = inner_pos[i];
+                                continue;
+                            }
+                            let inv = 1.0 / nb.len() as f64;
+                            let mut avg = [0.0_f64; 3];
+                            for &j in nb {
+                                avg = add3(avg, inner_pos[j]);
+                            }
+                            avg = scale3(avg, inv);
+                            let p = inner_pos[i];
+                            scratch_in[i] = add3(p, scale3(sub3(avg, p), int_f));
+                        } else if boundary_neighbors[i].len() == 2 {
+                            let u = boundary_neighbors[i][0];
+                            let v = boundary_neighbors[i][1];
+                            let avg = scale3(add3(inner_pos[u], inner_pos[v]), 0.5);
+                            let p = inner_pos[i];
+                            scratch_in[i] = add3(p, scale3(sub3(avg, p), rim_f));
+                        } else {
+                            scratch_in[i] = inner_pos[i];
+                        }
                     }
-                    let inv = 1.0 / nb.len() as f64;
-                    let mut avg_in = [0.0_f64; 3];
-                    for &j in nb {
-                        avg_in = add3(avg_in, inner_pos[j]);
-                    }
-                    avg_in = scale3(avg_in, inv);
-                    scratch_in[i] = add3(scale3(inner_pos[i], 0.7), scale3(avg_in, 0.3));
+                    std::mem::swap(&mut inner_pos, &mut scratch_in);
                 }
-                std::mem::swap(&mut inner_pos, &mut scratch_in);
             }
         }
+
+        let normals = if taubin_iters > 0 {
+            compute_sheet_normals(&inner_pos, &init_normals, normal_iters.max(1))
+        } else {
+            init_normals
+        };
 
         let mut outer_pos: Vec<[f64; 3]> = inner_pos
             .iter()
@@ -1350,14 +1768,15 @@ pub fn extract_garment_shell(
         Ok(mesh)
     };
 
-    // Primary attempt uses requested smooth_iterations; escalate smoothing gracefully if concave
-    // creases cause an offset self-intersection.
+    // Primary attempt applies sleek volume-preserving Taubin fairing; escalate smoothing or
+    // gently taper thickness if concave creases cause an offset self-intersection.
+    let base_taubin = (options.smooth_iterations + 2).clamp(3, 6);
     let attempts = [
-        (options.smooth_iterations, 0usize, 1.0_f64),
-        (options.smooth_iterations.max(2), 1, 1.0),
-        (4, 2, 1.0),
-        (6, 3, 1.0),
-        (8, 4, 1.0),
+        (options.smooth_iterations.max(2), base_taubin, 1.0_f64),
+        (options.smooth_iterations.max(2), 2, 1.0),
+        (4, 4, 1.0),
+        (6, 5, 1.0),
+        (options.smooth_iterations, 0usize, 1.0),
         (6, 3, 0.85),
         (6, 4, 0.65),
         (8, 5, 0.45),
@@ -1685,5 +2104,183 @@ mod tests {
             "expected 0 skirt poke-through vertices, got {:?}",
             skirt_audit.garment_poke_through_vertices
         );
+    }
+
+    fn quat_rotate_vec3(q: [f32; 4], v: [f64; 3]) -> [f64; 3] {
+        let qv = [f64::from(q[0]), f64::from(q[1]), f64::from(q[2])];
+        let qw = f64::from(q[3]);
+        let t = scale3(cross3(qv, v), 2.0);
+        add3(add3(v, scale3(t, qw)), cross3(qv, t))
+    }
+
+    fn mean_adjacent_dihedral_deg(mesh: &PolyMesh) -> f64 {
+        let mut edge_normals: BTreeMap<(VertexId, VertexId), Vec<[f64; 3]>> = BTreeMap::new();
+        for f in mesh.faces.values() {
+            if f.vertices.len() < 3 {
+                continue;
+            }
+            let pa = mesh.vertices[&f.vertices[0]].map(f64::from);
+            let pb = mesh.vertices[&f.vertices[1]].map(f64::from);
+            let pc = mesh.vertices[&f.vertices[2]].map(f64::from);
+            let n = unit3(cross3(sub3(pb, pa), sub3(pc, pa)), [0.0, 0.0, 1.0]);
+            for k in 0..f.vertices.len() {
+                let u = f.vertices[k];
+                let v = f.vertices[(k + 1) % f.vertices.len()];
+                let key = if u < v { (u, v) } else { (v, u) };
+                edge_normals.entry(key).or_default().push(n);
+            }
+        }
+        let mut sum_deg = 0.0_f64;
+        let mut count = 0usize;
+        for ns in edge_normals.values() {
+            if ns.len() == 2 {
+                let c = dot3(ns[0], ns[1]).clamp(-1.0, 1.0);
+                sum_deg += c.acos().to_degrees();
+                count += 1;
+            }
+        }
+        if count == 0 {
+            0.0
+        } else {
+            sum_deg / count as f64
+        }
+    }
+
+    #[test]
+    fn smooth_character_base_garment_fairing_and_upright_weapon_sockets() {
+        let res = build_character_base(&CharacterBaseOptions {
+            archetype: CharacterArchetype::Heroic,
+            pose: CharacterPose::APose,
+            height: 1.82,
+            resolution: 30,
+            ..CharacterBaseOptions::default()
+        })
+        .expect("heroic base build should succeed");
+
+        validate(&res.mesh).expect("smoothed hero base must validate");
+        assert!(
+            res.mesh
+                .faces
+                .values()
+                .all(|f| f.shading == FaceShading::Smooth),
+            "every character base face must be smooth-shaded"
+        );
+        let mean_dihedral = mean_adjacent_dihedral_deg(&res.mesh);
+        // Compare against raw unsmoothed marching-tetrahedra extraction on the exact same SDF.
+        let (raw_nodes, _) = build_biped_nodes(
+            &CharacterBaseOptions {
+                archetype: CharacterArchetype::Heroic,
+                pose: CharacterPose::APose,
+                height: 1.82,
+                resolution: 30,
+                ..CharacterBaseOptions::default()
+            },
+            30,
+        );
+        let (raw_sdf, _, _) = build_sdf_blend_mesh_with_target_height(
+            &raw_nodes,
+            &SdfBlendOptions {
+                resolution: 30,
+                padding: (0.025 * 1.82_f64).max(0.02),
+                smooth_iterations: 0,
+                project_to_surface: false,
+                ground_z: true,
+            },
+            Some(1.82),
+        )
+        .expect("raw SDF build should succeed");
+        let raw_dihedral = mean_adjacent_dihedral_deg(&raw_sdf.mesh);
+        eprintln!(
+            "[smooth_char_diag] raw_dihedral={raw_dihedral:.2} deg -> smooth_dihedral={mean_dihedral:.2} deg (min_edge={:.5})",
+            min_mesh_edge_len(&res.mesh)
+        );
+        assert!(
+            mean_dihedral < raw_dihedral && mean_dihedral < 20.0,
+            "smoothed character base must be smoother than raw MT and < 20 deg ({raw_dihedral:.2} deg -> {mean_dihedral:.2} deg)"
+        );
+
+        // Verify both `hand_r_grip` and `weapon_hand_r` sockets exist, bind to `hand_r`, and
+        // orient a vertical polearm (`+Z` shaft, `+X` blade edge) strictly upright & facing `+Y`.
+        for sock_name in ["hand_r_grip", "weapon_hand_r"] {
+            let sock = res
+                .sockets
+                .iter()
+                .find(|s| s.name == sock_name)
+                .unwrap_or_else(|| panic!("missing socket '{sock_name}'"));
+            assert_eq!(sock.bone_name, "hand_r");
+            assert!(
+                sock.position[0] < 0.0,
+                "{sock_name} must sit on anatomical right (-X), got {:?}",
+                sock.position
+            );
+            let shaft_up = quat_rotate_vec3(sock.rotation_quat, [0.0, 0.0, 1.0]);
+            let blade_fwd = quat_rotate_vec3(sock.rotation_quat, [1.0, 0.0, 0.0]);
+            assert!(
+                (shaft_up[2] - 1.0).abs() < 1e-5
+                    && shaft_up[0].abs() < 1e-5
+                    && shaft_up[1].abs() < 1e-5,
+                "{sock_name} must keep +Z weapon shaft strictly upright, got {shaft_up:?}"
+            );
+            assert!(
+                (blade_fwd[1] - 1.0).abs() < 1e-5
+                    && blade_fwd[0].abs() < 1e-5
+                    && blade_fwd[2].abs() < 1e-5,
+                "{sock_name} must orient +X weapon blade forward (+Y), got {blade_fwd:?}"
+            );
+        }
+
+        // Extracted armor cuirass must have smooth-shaded shell walls, crisp flat rim quads,
+        // and strictly zero poke-through under `audit_character`.
+        let mut chest_faces = Vec::new();
+        for key in ["torso", "chest", "pelvis"] {
+            if let Some(fids) = res.role_faces.get(key) {
+                chest_faces.extend_from_slice(fids);
+            }
+        }
+        chest_faces.sort();
+        chest_faces.dedup();
+        let cuirass = extract_garment_shell(
+            &res.mesh,
+            &chest_faces,
+            &GarmentShellOptions {
+                ease: 0.018,
+                thickness: 0.012,
+                hem_flare: 0.012,
+                smooth_iterations: 1,
+            },
+        )
+        .expect("cuirass extraction should succeed");
+        validate(&cuirass.mesh).expect("faired cuirass must validate");
+
+        let smooth_faces = cuirass
+            .mesh
+            .faces
+            .values()
+            .filter(|f| f.shading == FaceShading::Smooth)
+            .count();
+        let flat_faces = cuirass
+            .mesh
+            .faces
+            .values()
+            .filter(|f| f.shading == FaceShading::Flat)
+            .count();
+        assert!(
+            smooth_faces > flat_faces * 2,
+            "garment outer/inner walls should be Smooth ({smooth_faces}) with only thin Flat rim ({flat_faces})"
+        );
+        assert!(flat_faces > 0, "garment rim quads should remain crisp Flat");
+
+        let audit = audit_character(
+            &cuirass.mesh,
+            None,
+            Some(&res.mesh),
+            &CharacterAuditOptions {
+                ground_tolerance: 2.0,
+                ..CharacterAuditOptions::default()
+            },
+        )
+        .expect("cuirass audit should succeed");
+        assert!(audit.watertight);
+        assert_eq!(audit.garment_poke_through_vertices, Some(0));
     }
 }

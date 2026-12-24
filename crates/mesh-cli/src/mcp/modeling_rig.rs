@@ -2724,6 +2724,72 @@ fn resolve_socket_bone_index(
     best_idx
 }
 
+fn mat3_to_quat_f64(r: [[f64; 3]; 3]) -> [f64; 4] {
+    let trace = r[0][0] + r[1][1] + r[2][2];
+    let q = if trace > 0.0 {
+        let s = (trace + 1.0).sqrt() * 2.0;
+        [
+            (r[2][1] - r[1][2]) / s,
+            (r[0][2] - r[2][0]) / s,
+            (r[1][0] - r[0][1]) / s,
+            0.25 * s,
+        ]
+    } else if r[0][0] > r[1][1] && r[0][0] > r[2][2] {
+        let s = (1.0 + r[0][0] - r[1][1] - r[2][2]).max(0.0).sqrt() * 2.0;
+        [
+            0.25 * s,
+            (r[0][1] + r[1][0]) / s,
+            (r[0][2] + r[2][0]) / s,
+            (r[2][1] - r[1][2]) / s,
+        ]
+    } else if r[1][1] > r[2][2] {
+        let s = (1.0 + r[1][1] - r[0][0] - r[2][2]).max(0.0).sqrt() * 2.0;
+        [
+            (r[0][1] + r[1][0]) / s,
+            0.25 * s,
+            (r[1][2] + r[2][1]) / s,
+            (r[0][2] - r[2][0]) / s,
+        ]
+    } else {
+        let s = (1.0 + r[2][2] - r[0][0] - r[1][1]).max(0.0).sqrt() * 2.0;
+        [
+            (r[0][2] + r[2][0]) / s,
+            (r[1][2] + r[2][1]) / s,
+            0.25 * s,
+            (r[1][0] - r[0][1]) / s,
+        ]
+    };
+    let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if len > 1e-15 {
+        [q[0] / len, q[1] / len, q[2] / len, q[3] / len]
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    }
+}
+
+fn world_quat_to_bone_local(wf: &Frame, world_quat: [f32; 4]) -> [f32; 4] {
+    let q_bone = mat3_to_quat_f64(wf.rotation.map(|row| row.map(f64::from)));
+    let inv = [-q_bone[0], -q_bone[1], -q_bone[2], q_bone[3]];
+    let qw = world_quat.map(f64::from);
+    let q = [
+        inv[3] * qw[0] + inv[0] * qw[3] + inv[1] * qw[2] - inv[2] * qw[1],
+        inv[3] * qw[1] - inv[0] * qw[2] + inv[1] * qw[3] + inv[2] * qw[0],
+        inv[3] * qw[2] + inv[0] * qw[1] - inv[1] * qw[0] + inv[2] * qw[3],
+        inv[3] * qw[3] - inv[0] * qw[0] - inv[1] * qw[1] - inv[2] * qw[2],
+    ];
+    let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if len > 1e-15 {
+        [
+            (q[0] / len) as f32,
+            (q[1] / len) as f32,
+            (q[2] / len) as f32,
+            (q[3] / len) as f32,
+        ]
+    } else {
+        world_quat
+    }
+}
+
 fn character_sockets_to_pack_sockets(
     sockets: &[CharacterSocket],
     bones: Option<&[character_skin::Bone]>,
@@ -2736,12 +2802,13 @@ fn character_sockets_to_pack_sockets(
         for s in sockets {
             let bi = resolve_socket_bone_index(bones, &world_frames, &s.bone_name, s.position);
             let local_translation = world_point_to_bone_local(&world_frames[bi], s.position)?;
+            let local_rotation_quat = world_quat_to_bone_local(&world_frames[bi], s.rotation_quat);
             out.push(PackSocket {
                 name: s.name.clone(),
                 bone_index: bi as u32,
                 bone_name: bones[bi].name.clone(),
                 local_translation,
-                local_rotation_quat: s.rotation_quat,
+                local_rotation_quat,
             });
         }
     } else {
