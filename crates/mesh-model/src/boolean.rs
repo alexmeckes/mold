@@ -4650,13 +4650,16 @@ fn apply_impl(
         unit_shift_p,
         unit_shift_uv,
     )?;
-    // For Union and Difference, any source face whose exact vertex AABB is strictly disjoint
-    // from the operand's vertex AABB is guaranteed strictly exterior to the operand. Keep its
-    // original unsplit input polygons verbatim so SolidBsp::build(source) cannot shatter
-    // distant regions (e.g. an earlier symmetric boss or countersink) into sub-ULP slivers.
+    // For non-convex Union and Difference, any source face whose exact vertex AABB is strictly
+    // disjoint from the operand's vertex AABB is guaranteed strictly exterior to the operand.
+    // Save its original unsplit input polygons so that if SolidBsp::build(source) shatters a
+    // distant untouched region (e.g. an earlier symmetric boss) into sub-ULP slivers that fail
+    // validation, we can retry the exact same CSG solid with those distant faces unsplit.
     let mut untouched_source_faces: BTreeSet<FaceId> = BTreeSet::new();
     let mut untouched_source_polys: Vec<FastPolygon> = Vec::new();
-    if matches!(kind, BooleanKind::Union | BooleanKind::Difference) && !operand.vertices.is_empty()
+    if !convex_source
+        && matches!(kind, BooleanKind::Union | BooleanKind::Difference)
+        && !operand.vertices.is_empty()
     {
         let mut op_lo = [f64::INFINITY; 3];
         let mut op_hi = [f64::NEG_INFINITY; 3];
@@ -4725,18 +4728,12 @@ fn apply_impl(
     }
     let mut polygons = Vec::new();
     a.into_all(&mut polygons);
-    if !untouched_source_faces.is_empty() {
-        polygons.retain(
-            |p| !matches!(p.origin, Origin::Source(fid) if untouched_source_faces.contains(&fid)),
-        );
-        polygons.extend(untouched_source_polys);
-    }
     b.into_all(&mut polygons);
-    if polygons.len() > MAX_OUTPUT_POLYGONS {
-        return Err(unsupported("Boolean exceeds 8192 output polygons"));
-    }
-    conform(&mut polygons, &mut budget)?;
     if convex_source {
+        if polygons.len() > MAX_OUTPUT_POLYGONS {
+            return Err(unsupported("Boolean exceeds 8192 output polygons"));
+        }
+        conform(&mut polygons, &mut budget)?;
         return materialize(
             source,
             out,
@@ -4752,6 +4749,89 @@ fn apply_impl(
             provenance,
         );
     }
+    let raw_for_disjoint = (!untouched_source_faces.is_empty()).then(|| polygons.clone());
+    match finalize_solid_polygons(
+        source,
+        out,
+        kind,
+        operand,
+        operand_roles,
+        polygons,
+        unit_shift_p,
+        unit_shift_uv,
+        charts.as_mut(),
+        &mut budget,
+        recipes,
+        provenance,
+    ) {
+        Ok(roles) => Ok(roles),
+        Err(primary_err) => {
+            if budget.work > budget.limit
+                || charts
+                    .as_ref()
+                    .is_some_and(attributed::Charts::invalid_chart)
+            {
+                return Err(primary_err);
+            }
+            if let Some(mut disjoint_polygons) = raw_for_disjoint {
+                let before_len = disjoint_polygons.len();
+                disjoint_polygons.retain(|p| {
+                    !matches!(p.origin, Origin::Source(fid) if untouched_source_faces.contains(&fid))
+                });
+                let removed = before_len - disjoint_polygons.len();
+                if removed > untouched_source_polys.len() {
+                    disjoint_polygons.extend(untouched_source_polys);
+                    match finalize_solid_polygons(
+                        source,
+                        out,
+                        kind,
+                        operand,
+                        operand_roles,
+                        disjoint_polygons,
+                        unit_shift_p,
+                        unit_shift_uv,
+                        charts.as_mut(),
+                        &mut budget,
+                        recipes,
+                        provenance,
+                    ) {
+                        Ok(roles) => return Ok(roles),
+                        Err(e)
+                            if budget.work > budget.limit
+                                || charts
+                                    .as_ref()
+                                    .is_some_and(attributed::Charts::invalid_chart) =>
+                        {
+                            return Err(e);
+                        }
+                        Err(_) => {}
+                    }
+                }
+            }
+            Err(primary_err)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finalize_solid_polygons(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    kind: BooleanKind,
+    operand: &PolyMesh,
+    operand_roles: &BTreeMap<String, Vec<FaceId>>,
+    mut polygons: Vec<FastPolygon>,
+    unit_shift_p: u32,
+    unit_shift_uv: u32,
+    mut charts: Option<&mut attributed::Charts<'_>>,
+    budget: &mut Budget,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<BooleanOutput, ModelError> {
+    if polygons.len() > MAX_OUTPUT_POLYGONS {
+        return Err(unsupported("Boolean exceeds 8192 output polygons"));
+    }
+    conform(&mut polygons, budget)?;
     // Preserve the accepted fragment representation whenever it passes all
     // geometry and shell checks. Reconstruction is an explicit second bounded
     // representation of the SAME exact CSG result, never a relaxed validator or
@@ -4765,7 +4845,7 @@ fn apply_impl(
     let first = (|| {
         if let Some(charts) = &charts {
             let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
-            charts.reject_coalescing(&legacy, &mut budget)?;
+            charts.reject_coalescing(&legacy, budget)?;
         }
         let coalesced: Option<Vec<FastPolygon>>;
         let active_polys: &[FastPolygon] = if has_f32_collision(&polygons, unit_shift_p)? {
@@ -4785,8 +4865,8 @@ fn apply_impl(
             active_polys,
             unit_shift_p,
             unit_shift_uv,
-            charts.as_mut(),
-            &mut budget,
+            charts.as_deref_mut(),
+            budget,
             &mut candidate_recipes,
             &mut candidate_provenance,
         )?;
@@ -4795,7 +4875,7 @@ fn apply_impl(
         super::solid_orientation::certify(&candidate)?;
         Ok::<_, ModelError>(roles)
     })();
-    match first {
+    let first_err = match first {
         Ok(roles) => {
             *out = candidate;
             *recipes = candidate_recipes;
@@ -4803,15 +4883,13 @@ fn apply_impl(
             return Ok(roles);
         }
         Err(e)
-            if budget.work > budget.limit
-                || charts
-                    .as_ref()
-                    .is_some_and(attributed::Charts::invalid_chart) =>
+            if budget.work > budget.limit || charts.as_ref().is_some_and(|c| c.invalid_chart()) =>
         {
+            out.next_id = out.next_id.max(candidate.next_id);
             return Err(e);
         }
-        Err(_) => {}
-    }
+        Err(e) => e,
+    };
     // Preserve protected attribute endpoints while removing only exact UV-affine
     // subdivisions. Every retained authored face boundary still keeps its origin.
     let convex_backup = polygons.clone();
@@ -4833,12 +4911,12 @@ fn apply_impl(
     let mut candidate2_recipes = BTreeMap::new();
     let mut candidate2_provenance = BTreeMap::new();
     let second = (|| {
-        reconstruct_planar(&mut polygons, &authored, unit_shift_p, &mut budget)?;
-        conform(&mut polygons, &mut budget)?;
-        split_non_simple_convex_polygons(&mut polygons, unit_shift_p, &mut budget)?;
+        reconstruct_planar(&mut polygons, &authored, unit_shift_p, budget)?;
+        conform(&mut polygons, budget)?;
+        split_non_simple_convex_polygons(&mut polygons, unit_shift_p, budget)?;
         if let Some(charts) = &charts {
             let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
-            charts.reject_coalescing(&legacy, &mut budget)?;
+            charts.reject_coalescing(&legacy, budget)?;
         }
         coalesce_rounding(&mut polygons, unit_shift_p)?;
         let roles = materialize(
@@ -4850,8 +4928,8 @@ fn apply_impl(
             &polygons,
             unit_shift_p,
             unit_shift_uv,
-            charts.as_mut(),
-            &mut budget,
+            charts.as_deref_mut(),
+            budget,
             &mut candidate2_recipes,
             &mut candidate2_provenance,
         )?;
@@ -4868,11 +4946,9 @@ fn apply_impl(
             return Ok(roles);
         }
         Err(e)
-            if budget.work > budget.limit
-                || charts
-                    .as_ref()
-                    .is_some_and(attributed::Charts::invalid_chart) =>
+            if budget.work > budget.limit || charts.as_ref().is_some_and(|c| c.invalid_chart()) =>
         {
+            out.next_id = out.next_id.max(candidate2.next_id);
             return Err(e);
         }
         Err(e) => e,
@@ -4885,44 +4961,68 @@ fn apply_impl(
         .map(|p| p.v.len().saturating_sub(2))
         .sum();
     let changed = if needed_tris <= MAX_OUTPUT_POLYGONS {
-        triangulate_all_convex_polygons(&mut tri_polygons, unit_shift_p, &mut budget)?
+        triangulate_all_convex_polygons(&mut tri_polygons, unit_shift_p, budget)?
     } else {
-        split_non_simple_convex_polygons(&mut tri_polygons, unit_shift_p, &mut budget)?
+        split_non_simple_convex_polygons(&mut tri_polygons, unit_shift_p, budget)?
     };
     if !changed {
-        return Err(second_err);
+        out.next_id = out.next_id.max(candidate2.next_id);
+        return Err(if should_fallback_to_arrangement(&first_err) {
+            first_err
+        } else {
+            second_err
+        });
     }
+    let mut candidate3 = PolyMesh {
+        next_id: out.next_id.max(candidate2.next_id),
+        ..PolyMesh::default()
+    };
+    let mut candidate3_recipes = BTreeMap::new();
+    let mut candidate3_provenance = BTreeMap::new();
     let third = (|| {
         if let Some(charts) = &charts {
             let legacy = to_legacy_polygons(&tri_polygons, unit_shift_p, unit_shift_uv);
-            charts.reject_coalescing(&legacy, &mut budget)?;
+            charts.reject_coalescing(&legacy, budget)?;
         }
         coalesce_rounding(&mut tri_polygons, unit_shift_p)?;
-        // Internal attempts never publish IDs, but keep allocation monotonic anyway.
-        out.next_id = out.next_id.max(candidate2.next_id);
         let roles = materialize(
             source,
-            out,
+            &mut candidate3,
             kind,
             operand,
             operand_roles,
             &tri_polygons,
             unit_shift_p,
             unit_shift_uv,
-            charts.as_mut(),
-            &mut budget,
-            recipes,
-            provenance,
+            charts.as_deref_mut(),
+            budget,
+            &mut candidate3_recipes,
+            &mut candidate3_provenance,
         )?;
-        rebuild_edges(out)?;
-        validate(out)?;
-        super::solid_orientation::certify(out)?;
+        rebuild_edges(&mut candidate3)?;
+        validate(&candidate3)?;
+        super::solid_orientation::certify(&candidate3)?;
         Ok::<_, ModelError>(roles)
     })();
     match third {
-        Ok(roles) => Ok(roles),
-        Err(e) if budget.work > budget.limit => Err(e),
-        Err(_) => Err(second_err),
+        Ok(roles) => {
+            *out = candidate3;
+            *recipes = candidate3_recipes;
+            *provenance = candidate3_provenance;
+            Ok(roles)
+        }
+        Err(e) if budget.work > budget.limit => {
+            out.next_id = out.next_id.max(candidate3.next_id);
+            Err(e)
+        }
+        Err(_) => {
+            out.next_id = out.next_id.max(candidate3.next_id);
+            Err(if should_fallback_to_arrangement(&first_err) {
+                first_err
+            } else {
+                second_err
+            })
+        }
     }
 }
 
