@@ -67,6 +67,17 @@ button:disabled{opacity:.45;cursor:default}
 #clip-heat-toggle[aria-pressed="true"]{border-color:#f43f5e;background:rgba(244,63,94,.20);color:#fecdd3}
 #trim-uv-toggle[aria-pressed="true"]{border-color:#eab308;background:rgba(234,179,8,.20);color:#fef08a}
 #readability-toggle[aria-pressed="true"]{border-color:#818cf8;background:rgba(129,140,248,.20);color:#e0e7ff}
+#wind-toggle[aria-pressed="true"]{border-color:#34d399;background:rgba(52,211,153,.20);color:#a7f3d0}
+#wind-strength{width:76px;accent-color:#34d399;cursor:pointer;margin:0}
+#wind-strength:disabled{opacity:.35;cursor:default}
+.lod-pills{display:inline-flex;gap:3px}
+.lod-pill{font:600 10px/1.1 ui-monospace,SFMono-Regular,monospace;min-height:28px;padding:4px 7px;border-radius:4px}
+.lod-pill[aria-pressed="true"]{border-color:#38bdf8;background:rgba(56,189,248,.20);color:#e0f2fe}
+.socket-labels-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:12}
+.socket-label{position:absolute;transform:translate(8px,-50%);padding:2px 6px;border-radius:4px;border:1px solid rgba(34,211,238,.75);background:rgba(13,18,24,.88);color:#cffafe;font:600 10px/1.25 ui-monospace,SFMono-Regular,monospace;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.socket-list{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.socket-row{display:flex;align-items:center;justify-content:space-between;gap:6px;font:10px/1.3 ui-monospace,SFMono-Regular,monospace;padding:4px 7px;border-radius:4px;background:#161b22;border:1px solid #2b3440;color:#cffafe}
+.socket-coords{color:var(--muted);font-variant-numeric:tabular-nums}
 .studio4-card{display:flex;flex-direction:column;gap:8px;font-size:12px;color:#dce2e8}
 .studio4-score-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:6px;background:#161b22;border:1px solid #2b3440}
 .studio4-score-val{font:700 20px/1 ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}
@@ -104,13 +115,13 @@ button:disabled{opacity:.45;cursor:default}
 @media(max-width:700px){header{padding:0 16px;gap:12px}header>span:not(.badge){display:none}main{grid-template-columns:1fr;height:auto;min-height:0}.workspace{height:70dvh;min-height:400px}.toolbar{gap:8px 12px}.control-label{font-size:10px}.camera-buttons{gap:3px}button,select{min-height:36px}aside{border-left:0;border-top:1px solid var(--border);overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding:0 16px}.panel-section:last-child{grid-column:1/-1}.hint{left:16px;bottom:10px;font-size:10px}.timeline-bar{left:14px;right:14px;bottom:34px}}
 @media(max-width:420px){aside{display:block}.toolbar{gap:8px 10px}.control-label{display:none}.hint{max-width:240px}}
 </style>
-<header><strong>Mold</strong><span>Exact 3D Modeling Studio</span><span class="badge" id="revision"></span></header>
+<header><strong>Mold</strong><span>Studio 4.1 · Exact 3D Lookdev</span><span class="badge" id="revision"></span></header>
 <main>
 <section class="workspace" aria-label="Mesh viewport">
 <div class="toolbar" role="toolbar" aria-label="Viewport controls">
 <div class="control-group"><span class="control-label" id="camera-label">Camera</span><div class="camera-buttons" role="group" aria-labelledby="camera-label"><button type="button" data-view="iso" aria-pressed="true" title="Isometric (1)">Isometric</button><button type="button" data-view="front" aria-pressed="false" title="Front (2)">Front</button><button type="button" data-view="right" aria-pressed="false" title="Right (3)">Right</button><button type="button" data-view="top" aria-pressed="false" title="Top (4)">Top</button><button type="button" id="fit" title="Fit mesh in viewport (F)">Fit</button></div></div>
 <div class="control-group"><label class="control-label" for="surface-mode">Surface</label><select id="surface-mode" aria-label="Surface display"><option value="material">Material</option><option value="clay">Clay</option><option value="normals">Normals</option><option value="uv">UV checker</option></select></div>
-<div class="control-group"><label class="control-label" for="lod-select">LOD</label><select id="lod-select" aria-label="LOD level"><option value="0">LOD0 (Base)</option></select></div>
+<div class="control-group"><label class="control-label" for="lod-select">LOD</label><select id="lod-select" aria-label="LOD level"><option value="0">LOD0 (Base)</option></select><div class="lod-pills" id="lod-pills" role="group" aria-label="Quick LOD switcher"></div></div>
 <div class="control-group"><label class="control-label" for="clip-axis">Section</label><select id="clip-axis" aria-label="Section plane axis"><option value="off">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select><input type="range" id="clip-slider" min="-1" max="1" step="0.01" value="0" aria-label="Section plane position" disabled><button type="button" id="clip-flip" title="Flip section side" aria-pressed="false" disabled>±</button></div>
 <label class="toggle" title="Toggle topology wireframe (W)"><input type="checkbox" id="wire"> Topology</label>
 <label class="toggle is-disabled" title="Toggle collider wireframe (C)"><input type="checkbox" id="colliders-toggle" disabled> Colliders</label>
@@ -122,13 +133,16 @@ button:disabled{opacity:.45;cursor:default}
 <button type="button" id="clip-heat-toggle" aria-pressed="false" title="Toggle pose clipping heatmap (H)" disabled>Clipping Heatmap</button>
 <button type="button" id="trim-uv-toggle" aria-pressed="false" title="Toggle trim-sheet UV band inspector (U)" disabled>Trim-Sheet UV</button>
 <button type="button" id="readability-toggle" aria-pressed="false" title="Toggle Gameplay Readability HUD (G)" disabled>Gameplay Readability</button>
+<div class="control-group"><button type="button" id="wind-toggle" aria-pressed="false" title="Toggle live GPU wind sway (V)" disabled>Wind</button><input type="range" id="wind-strength" min="0" max="2" step="0.05" value="1" aria-label="Wind sway strength" disabled></div>
+<div class="control-group"><label class="control-label" for="splatmap-mode">Splatmap</label><select id="splatmap-mode" aria-label="Terrain splatmap channel" disabled><option value="shaded">Shaded</option><option value="grass">Splat: Grass (R)</option><option value="dirt">Splat: Dirt (G)</option><option value="cliff">Splat: Cliff (B)</option><option value="road">Splat: Road (A)</option></select></div>
 <div class="control-group"><label class="control-label" for="channel-select">Channel</label><select id="channel-select" aria-label="PBR channel inspector"><option value="lit">Lit PBR</option><option value="albedo">Albedo</option><option value="roughness">Roughness</option><option value="metallic">Metallic</option><option value="normal">Normal</option><option value="ao">AO</option><option value="vcolor">Vertex Color</option><option value="uv_checker">UV Checker</option></select></div>
 <div class="control-group"><label class="control-label" for="lighting-preset">Lighting</label><select id="lighting-preset" aria-label="Studio IBL lighting preset"><option value="studio">Studio</option><option value="outdoor">Outdoor Sun</option><option value="dusk">Dusk Rim</option></select></div>
 </div>
-<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, R ragdoll, K sockets, T tex, N navmesh, H clipping, U trim-UV, G readability, X/Y/Z section</div></div>
+<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="socket-labels-layer" id="socket-labels-layer" aria-hidden="true"></div><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, R ragdoll, K sockets, T tex, V wind, L LOD, N navmesh, H clipping, U trim-UV, G readability, X/Y/Z section</div></div>
 </section>
 <aside aria-label="Mesh inspector">
 <div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
+<div class="panel-section" id="splatmap-section" hidden><h2>Terrain Splatmap</h2><div id="splatmap-hud" class="studio4-card"></div></div>
 <div class="panel-section" id="readability-section" hidden><h2>Gameplay Readability</h2><div id="readability-hud" class="studio4-card"></div></div>
 <div class="panel-section" id="clipping-section" hidden><h2>Clipping Heatmap</h2><div id="clipping-hud" class="studio4-card"></div></div>
 <div class="panel-section" id="trim-sheet-section" hidden><h2>Trim-Sheet UV</h2><div id="trim-sheet-hud" class="studio4-card"></div></div>
@@ -252,8 +266,12 @@ in vec2 uv;
 layout(location = 6) in vec4 aJoints;
 layout(location = 7) in vec4 aWeights;
 layout(location = 8) in vec4 aColor;
+layout(location = 9) in vec4 aWind;
 uniform mat4 mvp;
 uniform int uSkinEnabled;
+uniform int uWindEnabled;
+uniform float uWindTime;
+uniform float uWindStrength;
 // WebGL 2 RGBA32F bone-matrix sampler2D (replaces the legacy 64-bone uBoneMats uniform array).
 uniform sampler2D uBoneTex;
 uniform int uBoneCount;
@@ -270,6 +288,7 @@ out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vBaseColor;
 out vec4 vColor;
+out vec4 vWind;
 out vec3 vMaterial;
 out vec3 vEmissive;
 out vec2 vUV;
@@ -287,11 +306,25 @@ void main() {
         float snLen = length(sn);
         nrm = snLen > 1e-6 ? sn / snLen : normal;
     }
+    if (uWindEnabled != 0) {
+        float trunkSway = clamp(aWind.r, 0.0, 1.0);
+        float branchFlutter = clamp(aWind.g, 0.0, 1.0);
+        if (trunkSway > 0.0005 || branchFlutter > 0.0005) {
+            float phase = aWind.b * 6.2831853 + pos.x * 2.1 + pos.y * 1.7;
+            float gust = sin(uWindTime * 1.65 + phase) * 0.65 + sin(uWindTime * 3.1 + phase * 1.7) * 0.35;
+            float flutter = sin(uWindTime * 5.8 + phase * 3.1 + pos.z * 6.0);
+            float amp = uWindStrength * 0.055;
+            pos.x += (trunkSway * gust + branchFlutter * flutter * 0.38) * amp;
+            pos.y += (trunkSway * gust * 0.45 + branchFlutter * cos(uWindTime * 4.9 + phase * 2.7) * 0.32) * amp;
+            pos.z += branchFlutter * flutter * 0.14 * amp;
+        }
+    }
     gl_Position = mvp * vec4(pos, 1.0);
     vPosition = pos;
     vNormal = nrm;
     vBaseColor = color;
     vColor = aColor;
+    vWind = aWind;
     vMaterial = materialResponse;
     vEmissive = emissive;
     vUV = uv;
@@ -303,6 +336,7 @@ in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vBaseColor;
 in vec4 vColor;
+in vec4 vWind;
 in vec3 vMaterial;
 in vec3 vEmissive;
 in vec2 vUV;
@@ -310,10 +344,14 @@ uniform sampler2D baseTexture;
 uniform sampler2D mrTexture;
 uniform sampler2D normalTexture;
 uniform sampler2D aoTexture;
+uniform sampler2D uSplatmapTex;
 uniform bool textured;
 uniform bool hasMrTex;
 uniform bool hasNormalTex;
 uniform bool hasAoTex;
+uniform bool uHasSplatmap;
+uniform int uSplatMode;
+uniform int uWindEnabled;
 uniform int uHasVertexColors;
 uniform int channelMode;
 uniform bool uvMode;
@@ -415,13 +453,29 @@ void main() {
             return;
         }
     }
+    if (uSplatMode > 0 && uHasSplatmap && !cutawayBack) {
+        vec4 sp = texture(uSplatmapTex, vUV);
+        float w = uSplatMode == 1 ? sp.r
+                : (uSplatMode == 2 ? sp.g
+                : (uSplatMode == 3 ? sp.b : sp.a));
+        vec3 chTint = uSplatMode == 1 ? vec3(0.24, 0.88, 0.44)
+                    : (uSplatMode == 2 ? vec3(0.86, 0.54, 0.22)
+                    : (uSplatMode == 3 ? vec3(0.32, 0.62, 0.98)
+                    : vec3(0.98, 0.82, 0.42)));
+        vec3 bgTint = vec3(0.06, 0.08, 0.11);
+        vec3 fn = gl_FrontFacing ? n : -n;
+        float ndl = 0.42 + 0.58 * max(dot(fn, normalize(uKeyDir)), 0.0);
+        vec3 spCol = mix(bgTint, chTint, clamp(w, 0.0, 1.0)) * ndl;
+        outColor = vec4(displayColor(spCol), 1.0);
+        return;
+    }
     // sRGB texture storage decodes to linear before factors and studio lighting.
     vec3 baseColor = cutawayBack ? vec3(0.68, 0.34, 0.28) : vBaseColor;
     if (!cutawayBack && vMaterial.z < 0.5) {
         if (uvMode) baseColor = texture(baseTexture, vUV).rgb;
         else {
             if (textured) baseColor *= texture(baseTexture, vUV).rgb;
-            if (uHasVertexColors != 0) baseColor *= vColor.rgb;
+            if (uHasVertexColors != 0 && uWindEnabled == 0) baseColor *= vColor.rgb;
         }
     }
     // Keep back-facing open sheets legible without flattening directional light.
@@ -454,6 +508,10 @@ void main() {
     environment += uFillColor * pow(max(dot(reflected, fill), 0.0), spread * 0.6) * 0.45;
     environment += uRimColor * pow(max(dot(reflected, rim), 0.0), spread * 0.8) * 0.45;
     vec3 lit = baseColor * (1.0 - metallic) * (1.0 - fresnel) * illumination;
+    if (uWindEnabled != 0 && !cutawayBack) {
+        float canopyAo = mix(1.0, clamp(vWind.a, 0.25, 1.0), 0.72);
+        lit *= canopyAo;
+    }
     lit += environment * fresnel * mix(1.0, 0.65, roughness);
     if (!cutawayBack) {
         if (vMaterial.z < 0.5) lit += vEmissive;
@@ -466,13 +524,15 @@ gl.linkProgram(program);
 if (!gl.getProgramParameter(program, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(program));
 gl.useProgram(program);
 gl.vertexAttrib4f(8, 1, 1, 1, 1);
+gl.vertexAttrib4f(9, 0, 0, 0, 1);
 const uniforms = Object.fromEntries([
     'mvp', 'lines', 'uLineAlpha', 'normalMode', 'eye', 'cameraUp',
     'uKeyDir', 'uFillDir', 'uRimDir', 'uKeyColor', 'uFillColor', 'uRimColor',
     'uSkyColor', 'uGroundColor',
     'shadowMatrix', 'shadowDepth', 'shadowEnabled', 'baseTexture', 'mrTexture',
-    'normalTexture', 'aoTexture', 'textured', 'hasMrTex', 'hasNormalTex',
-    'hasAoTex', 'uHasVertexColors', 'channelMode', 'uvMode',
+    'normalTexture', 'aoTexture', 'uSplatmapTex', 'textured', 'hasMrTex', 'hasNormalTex',
+    'hasAoTex', 'uHasSplatmap', 'uSplatMode', 'uWindEnabled', 'uWindTime', 'uWindStrength',
+    'uHasVertexColors', 'channelMode', 'uvMode',
     'clipEnabled', 'clipNormal', 'clipOffset',
     'uSkinEnabled', 'uBoneTex', 'uBoneCount',
 ].map(name => [name, gl.getUniformLocation(program, name)]));
@@ -521,6 +581,12 @@ let bonesVisible = false, hadBones = false;
 let ragdollVisible = false, socketsVisible = false;
 let navmeshVisible = false, clipHeatVisible = false, trimUvVisible = false, readabilityVisible = false;
 let studio4NavMesh = null, studio4Clipping = null, studio4TrimSheet = null, studio4Readability = null;
+let studio4Splatmap = null, studio4Wind = null;
+let windEnabled = false, windStrength = 1.0, windTime = 0, windRafId = null, windLastTs = null, hasWindWeights = false;
+const SPLATMAP_MODES = { shaded: 0, grass: 1, dirt: 2, cliff: 3, road: 4 };
+let splatmapMode = 'shaded', splatmapTexKey = null;
+let socketMeta = [];
+let lodHasUVs = false, lodHasWind = false, lodTextureKey = null;
 let appearanceStudio4 = null;
 let animPlaying = false, animClipName = null, animTime = 0, animRafId = null, animLastTimestamp = null;
 const MAX_SKIN_BONES = 1024;
@@ -991,8 +1057,12 @@ gl.attachShader(shadowProgram, shader(gl.VERTEX_SHADER, `#version 300 es
 layout(location = 0) in vec3 position;
 layout(location = 6) in vec4 aJoints;
 layout(location = 7) in vec4 aWeights;
+layout(location = 9) in vec4 aWind;
 uniform mat4 lightMatrix;
 uniform int uSkinEnabled;
+uniform int uWindEnabled;
+uniform float uWindTime;
+uniform float uWindStrength;
 // WebGL 2 RGBA32F bone-matrix sampler2D (replaces the legacy 64-bone uBoneMats uniform array).
 uniform sampler2D uBoneTex;
 uniform int uBoneCount;
@@ -1016,6 +1086,19 @@ void main() {
                    + aWeights.w * fetchBoneMat(j.w);
         pos = (skinM * vec4(position, 1.0)).xyz;
     }
+    if (uWindEnabled != 0) {
+        float trunkSway = clamp(aWind.r, 0.0, 1.0);
+        float branchFlutter = clamp(aWind.g, 0.0, 1.0);
+        if (trunkSway > 0.0005 || branchFlutter > 0.0005) {
+            float phase = aWind.b * 6.2831853 + pos.x * 2.1 + pos.y * 1.7;
+            float gust = sin(uWindTime * 1.65 + phase) * 0.65 + sin(uWindTime * 3.1 + phase * 1.7) * 0.35;
+            float flutter = sin(uWindTime * 5.8 + phase * 3.1 + pos.z * 6.0);
+            float amp = uWindStrength * 0.055;
+            pos.x += (trunkSway * gust + branchFlutter * flutter * 0.38) * amp;
+            pos.y += (trunkSway * gust * 0.45 + branchFlutter * cos(uWindTime * 4.9 + phase * 2.7) * 0.32) * amp;
+            pos.z += branchFlutter * flutter * 0.14 * amp;
+        }
+    }
     vPosition = pos;
     gl_Position = lightMatrix * vec4(pos, 1.0);
 }`));
@@ -1030,7 +1113,7 @@ void main() {
 }`));
 gl.linkProgram(shadowProgram);
 const shadowsReady = shadowAvailable && gl.getProgramParameter(shadowProgram, gl.LINK_STATUS);
-const shadowUniforms = Object.fromEntries(['lightMatrix', 'clipEnabled', 'clipNormal', 'clipOffset', 'uSkinEnabled', 'uBoneTex', 'uBoneCount']
+const shadowUniforms = Object.fromEntries(['lightMatrix', 'clipEnabled', 'clipNormal', 'clipOffset', 'uSkinEnabled', 'uBoneTex', 'uBoneCount', 'uWindEnabled', 'uWindTime', 'uWindStrength']
     .map(name => [name, gl.getUniformLocation(shadowProgram, name)]));
 let cachedLight = null, lightMatrix = new Float32Array(16);
 
@@ -1065,6 +1148,10 @@ function updateShadow(eye, right, up) {
     if (useShadowSkin) {
         bindBoneTexture(shadowUniforms.uBoneTex, shadowUniforms.uBoneCount);
     }
+    const useShadowWind = windEnabled && (activeLodLevel === 0 ? hasWindWeights : lodHasWind);
+    gl.uniform1i(shadowUniforms.uWindEnabled, useShadowWind ? 1 : 0);
+    gl.uniform1f(shadowUniforms.uWindTime, windTime);
+    gl.uniform1f(shadowUniforms.uWindStrength, windStrength);
     const drawVAO = activeLodLevel > 0 ? lodVAO : triVAO;
     const drawCount = activeLodLevel > 0 ? lodVertexCount : vertexCount;
     if (drawCount > 0) {
@@ -1116,6 +1203,16 @@ function draw() {
     gl.uniform1i(uniforms.hasMrTex, 0);
     gl.uniform1i(uniforms.hasNormalTex, 0);
     gl.uniform1i(uniforms.hasAoTex, 0);
+    const splatTex = splatmapTexKey ? (loadedTextures.get(splatmapTexKey) || null) : null;
+    const splatModeId = SPLATMAP_MODES[splatmapMode] || 0;
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, splatTex || fallbackLinearTexture);
+    gl.uniform1i(uniforms.uSplatmapTex, 6);
+    gl.uniform1i(uniforms.uHasSplatmap, splatTex ? 1 : 0);
+    gl.uniform1i(uniforms.uSplatMode, splatTex ? splatModeId : 0);
+    gl.uniform1i(uniforms.uWindEnabled, 0);
+    gl.uniform1f(uniforms.uWindTime, windTime);
+    gl.uniform1f(uniforms.uWindStrength, windStrength);
     gl.uniform1i(uniforms.channelMode, channelModeId);
     const activePreset = LIGHTING_PRESETS[lightingPreset] || LIGHTING_PRESETS.studio;
     const lightDirs = computeLightingDirs(r, u, activePreset);
@@ -1154,21 +1251,26 @@ function draw() {
     if (activeLodLevel > 0) {
         if (lodVertexCount > 0) {
             gl.uniform1i(uniforms.uSkinEnabled, 0);
-            gl.uniform1i(uniforms.uHasVertexColors, 0);
+            gl.uniform1i(uniforms.uWindEnabled, windEnabled && lodHasWind ? 1 : 0);
+            gl.uniform1i(uniforms.uHasVertexColors, !windEnabled && lodHasWind ? 1 : 0);
             gl.bindVertexArray(lodVAO);
             gl.enable(gl.POLYGON_OFFSET_FILL);
             gl.polygonOffset(1, 1);
             gl.uniform1i(uniforms.baseTexture, 1);
-            gl.uniform1i(uniforms.uvMode, 0);
-            gl.uniform1i(uniforms.textured, 0);
+            gl.uniform1i(uniforms.uvMode, channelModeId === 0 && mode === 'uv' && lodHasUVs ? 1 : 0);
+            const lodAlbedoTex = lodHasUVs && texEnabled
+                ? (loadedTextures.get(lodTextureKey) || loadedTextures.get(defaultAlbedoKey) || null)
+                : null;
             gl.activeTexture(gl.TEXTURE1);
-            gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
+            gl.bindTexture(gl.TEXTURE_2D, lodAlbedoTex || checkerTexture);
+            gl.uniform1i(uniforms.textured, lodAlbedoTex ? 1 : 0);
             gl.drawArrays(gl.TRIANGLES, 0, lodVertexCount);
             gl.disable(gl.POLYGON_OFFSET_FILL);
         }
     } else if (vertexCount > 0) {
         const diagnosticSurfaceOverride = clipHeatVisible || trimUvVisible;
         gl.uniform1i(uniforms.uSkinEnabled, skinDeformActive ? 1 : 0);
+        gl.uniform1i(uniforms.uWindEnabled, !diagnosticSurfaceOverride && windEnabled && hasWindWeights ? 1 : 0);
         gl.uniform1i(uniforms.uHasVertexColors, !diagnosticSurfaceOverride && hasVertexColors ? 1 : 0);
         gl.bindVertexArray(triVAO);
         gl.enable(gl.POLYGON_OFFSET_FILL);
@@ -1227,6 +1329,7 @@ function draw() {
         gl.disable(gl.POLYGON_OFFSET_FILL);
     }
 
+    gl.uniform1i(uniforms.uWindEnabled, 0);
     if (document.getElementById('wire').checked) {
         const wVAO = activeLodLevel > 0 ? lodWireVAO : wireVAO;
         const wCount = activeLodLevel > 0 ? lodEdgeVertexCount : edgeVertexCount;
@@ -1351,6 +1454,7 @@ function draw() {
         gl.drawArrays(gl.POINTS, 0, pointCount);
         gl.enable(gl.DEPTH_TEST);
     }
+    updateSocketLabels(m, drawnWidth, drawnHeight);
 }
 
 function buildActiveLod(level) {
@@ -1361,6 +1465,9 @@ function buildActiveLod(level) {
     lodVertexCount = 0;
     lodEdgeVertexCount = 0;
     lodAppearanceMode = null;
+    lodHasUVs = false;
+    lodHasWind = false;
+    lodTextureKey = null;
     activeLodData = null;
 
     if (!level || level <= 0) {
@@ -1378,10 +1485,22 @@ function buildActiveLod(level) {
     const lodPositions = lod.positions.map(p => mul(sub(p, origin), 1 / worldRadius));
     const lodTris = lod.triangles;
     lodVertexCount = lodTris.length * 3;
+    const rawLodUVs = Array.isArray(lod.corner_uvs) ? lod.corner_uvs : null;
+    lodHasUVs = Boolean(rawLodUVs && rawLodUVs.length === lodTris.length && lodTris.length > 0);
+    const rawLodColors = Array.isArray(lod.colors) && lod.colors.length === lod.positions.length ? lod.colors : null;
+    const rawLodCornerColors = Array.isArray(lod.corner_colors) && lod.corner_colors.length === lodTris.length
+        ? lod.corner_colors : null;
+    lodHasWind = Boolean(lod.has_vertex_colors && (rawLodColors || rawLodCornerColors));
+    const matPropsObj = snapshot.viewer?.material_properties || {};
+    const firstSlot = Array.isArray(lod.triangle_materials) && lod.triangle_materials.length > 0
+        ? lod.triangle_materials[0] : 0;
+    lodTextureKey = matPropsObj[firstSlot]?.base_color_texture || defaultAlbedoKey || null;
 
     gl.bindVertexArray(lodVAO);
     const coords = new Float32Array(lodVertexCount * 3);
     const norms = new Float32Array(lodVertexCount * 3);
+    const lodUVData = lodHasUVs ? new Float32Array(lodVertexCount * 2) : null;
+    const lodWindData = new Float32Array(lodVertexCount * 4);
     const edgeKeys = new Set();
     const edgeEndpoints = [];
     for (let i = 0; i < lodTris.length; i++) {
@@ -1391,14 +1510,32 @@ function buildActiveLod(level) {
         const pc = lodPositions[t[2]] || [0, 0, 0];
         let fallbackNormal = null;
         for (let k = 0; k < 3; k++) {
+            const vi = t[k];
             const corner = i * 3 + k;
-            coords.set(lodPositions[t[k]] || [0, 0, 0], corner * 3);
+            coords.set(lodPositions[vi] || [0, 0, 0], corner * 3);
             let n = lod.corner_normals?.[i]?.[k];
             if (!Array.isArray(n) || n.length < 3) {
                 if (!fallbackNormal) fallbackNormal = unit(cross(sub(pb, pa), sub(pc, pa)));
                 n = fallbackNormal;
             }
             norms.set(n, corner * 3);
+            if (lodUVData) {
+                const uv = rawLodUVs[i]?.[k];
+                if (Array.isArray(uv) && uv.length >= 2) lodUVData.set([uv[0], uv[1]], corner * 2);
+            }
+            const wc = rawLodColors ? rawLodColors[vi] : (rawLodCornerColors ? rawLodCornerColors[i]?.[k] : null);
+            const wo = corner * 4;
+            if (Array.isArray(wc) && wc.length >= 4 && wc.every(Number.isFinite)) {
+                lodWindData[wo] = wc[0];
+                lodWindData[wo + 1] = wc[1];
+                lodWindData[wo + 2] = wc[2];
+                lodWindData[wo + 3] = wc[3];
+            } else {
+                lodWindData[wo] = 0;
+                lodWindData[wo + 1] = 0;
+                lodWindData[wo + 2] = 0;
+                lodWindData[wo + 3] = 1;
+            }
             const u = t[k], v = t[(k + 1) % 3];
             const ek = u < v ? `${u}:${v}` : `${v}:${u}`;
             if (!edgeKeys.has(ek)) {
@@ -1409,7 +1546,9 @@ function buildActiveLod(level) {
     }
     lodBuffers.push(buffer(coords, 'position'));
     lodBuffers.push(buffer(norms, 'normal'));
-    if (uvLocation >= 0) gl.disableVertexAttribArray(uvLocation);
+    if (lodUVData) lodBuffers.push(buffer(lodUVData, 'uv', 2));
+    else if (uvLocation >= 0) gl.disableVertexAttribArray(uvLocation);
+    lodBuffers.push(buffer(lodWindData, 'aWind', 4));
     lodColorData = new Float32Array(lodVertexCount * 3);
     lodMaterialData = new Float32Array(lodVertexCount * 3);
     lodEmissiveData = new Float32Array(lodVertexCount * 3);
@@ -1744,6 +1883,42 @@ function clearSocketBuffers() {
     socketsPointBuffers = [];
     socketsLineVertexCount = 0;
     socketsPointCount = 0;
+    socketMeta = [];
+    const layer = document.getElementById('socket-labels-layer');
+    if (layer) layer.replaceChildren();
+}
+
+function updateSocketLabels(mvp, cssW, cssH) {
+    const layer = document.getElementById('socket-labels-layer');
+    if (!layer) return;
+    if (!socketsVisible || !socketMeta.length || !cssW || !cssH) {
+        if (layer.childElementCount > 0) layer.replaceChildren();
+        return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const sock of socketMeta) {
+        let p = sock.restNormPos;
+        if (poseBoneMatsActive && sock.boneIndex >= 0 && sock.boneIndex < MAX_SKIN_BONES) {
+            const bm = lerpedSkinMats[sock.boneIndex];
+            if (bm) p = transformPointMat4(bm, p);
+        }
+        const cx = mvp[0] * p[0] + mvp[4] * p[1] + mvp[8] * p[2] + mvp[12];
+        const cy = mvp[1] * p[0] + mvp[5] * p[1] + mvp[9] * p[2] + mvp[13];
+        const cw = mvp[3] * p[0] + mvp[7] * p[1] + mvp[11] * p[2] + mvp[15];
+        if (!Number.isFinite(cw) || cw <= 1e-5) continue;
+        const ndcX = cx / cw;
+        const ndcY = cy / cw;
+        if (ndcX < -1.1 || ndcX > 1.1 || ndcY < -1.1 || ndcY > 1.1) continue;
+        const px = (ndcX * 0.5 + 0.5) * cssW;
+        const py = (0.5 - ndcY * 0.5) * cssH;
+        const el = document.createElement('div');
+        el.className = 'socket-label';
+        el.style.left = `${px.toFixed(1)}px`;
+        el.style.top = `${py.toFixed(1)}px`;
+        el.textContent = sock.name;
+        frag.append(el);
+    }
+    layer.replaceChildren(frag);
 }
 
 function buildSockets() {
@@ -1797,7 +1972,8 @@ function buildSockets() {
         const localMat = mat4FromTranslationQuat(sock.local_translation, sock.local_rotation_quat);
         const restSocketWorld = mulMat4(restBoneWorld, localMat);
 
-        const oPt = normPoint(transformPointMat4(restSocketWorld, [0, 0, 0]));
+        const worldOrigin = transformPointMat4(restSocketWorld, [0, 0, 0]);
+        const oPt = normPoint(worldOrigin);
         const xPos = normPoint(transformPointMat4(restSocketWorld, [axisLen, 0, 0]));
         const yPos = normPoint(transformPointMat4(restSocketWorld, [0, axisLen, 0]));
         const zPos = normPoint(transformPointMat4(restSocketWorld, [0, 0, axisLen]));
@@ -1816,6 +1992,14 @@ function buildSockets() {
         ptPos.push(oPt);
         ptCol.push(anchorColor);
         ptBone.push(boneIdx);
+        socketMeta.push({
+            name: String(sock.name || `socket_${socketMeta.length}`),
+            boneName: String(sock.bone_name || ''),
+            boneIndex: boneIdx,
+            restNormPos: oPt,
+            worldPos: Array.isArray(sock.world_position) && sock.world_position.length === 3
+                ? sock.world_position : worldOrigin,
+        });
     }
 
     socketsLineVertexCount = linePos.length;
@@ -2789,9 +2973,57 @@ function renderStudio4Sidebars() {
             navSec.hidden = true;
         }
     }
+
+    // 5. Studio 4.1 Terrain Splatmap Channel Inspector HUD
+    const splatSec = document.getElementById('splatmap-section');
+    const splatHud = document.getElementById('splatmap-hud');
+    if (splatSec && splatHud) {
+        splatHud.replaceChildren();
+        if (studio4Splatmap) {
+            splatSec.hidden = false;
+            const row = document.createElement('div');
+            row.className = 'studio4-score-row';
+            const val = document.createElement('span');
+            val.className = 'studio4-score-val is-good';
+            val.textContent = `${studio4Splatmap.width || 0}×${studio4Splatmap.height || 0}`;
+            const badge = document.createElement('span');
+            badge.className = 'studio4-badge is-good';
+            badge.textContent = splatmapMode === 'shaded' ? 'SHADED' : `CH: ${splatmapMode.toUpperCase()}`;
+            row.append(val, badge);
+            splatHud.append(row);
+
+            const uriP = document.createElement('p');
+            uriP.textContent = String(studio4Splatmap.uri || '');
+            splatHud.append(uriP);
+
+            const legend = document.createElement('div');
+            legend.className = 'studio4-legend';
+            for (const ch of (studio4Splatmap.channels || [])) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'studio4-legend-row';
+                btn.setAttribute('aria-pressed', String(splatmapMode === ch.id));
+                const left = document.createElement('span');
+                const sw = document.createElement('span');
+                sw.className = 'studio4-swatch';
+                const c = Array.isArray(ch.color) ? ch.color : [0.6, 0.6, 0.6];
+                sw.style.background = `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+                left.append(sw, document.createTextNode(ch.label || ch.id));
+                const right = document.createElement('span');
+                right.textContent = `${Number(ch.dominant_pct || 0).toFixed(1)}%`;
+                btn.append(left, right);
+                btn.onclick = () => setSplatmapMode(splatmapMode === ch.id ? 'shaded' : ch.id);
+                legend.append(btn);
+            }
+            splatHud.append(legend);
+        } else {
+            splatSec.hidden = true;
+        }
+    }
 }
 
 function formatTextureKind(kind) {
+    if (kind === 'splatmap') return 'SPLAT';
     if (kind === 'albedo') return 'ALBEDO';
     if (kind === 'metallic_roughness') return 'MR';
     if (kind === 'normal') return 'NORMAL';
@@ -2860,10 +3092,26 @@ function renderSkeletonSidebar() {
     const sockets = Array.isArray(snapshot.skeleton?.sockets)
         ? snapshot.skeleton.sockets : [];
     if (sockets.length > 0) {
-        const socketNames = sockets.slice(0, 4).map(s => s?.name).filter(Boolean).join(', ');
         const socketsLine = document.createElement('p');
-        socketsLine.textContent = `Sockets: ${sockets.length}${socketNames ? ` (${socketNames}${sockets.length > 4 ? ', …' : ''})` : ''}`;
+        socketsLine.textContent = `Sockets (${sockets.length})`;
         info.append(socketsLine);
+        const list = document.createElement('div');
+        list.className = 'socket-list';
+        for (const s of sockets) {
+            if (!s) continue;
+            const row = document.createElement('div');
+            row.className = 'socket-row';
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = `${s.name || 'socket'}${s.bone_name ? ` @ ${s.bone_name}` : ''}`;
+            const coords = Array.isArray(s.world_position) && s.world_position.length === 3
+                ? s.world_position : (Array.isArray(s.local_translation) ? s.local_translation : [0, 0, 0]);
+            const coordSpan = document.createElement('span');
+            coordSpan.className = 'socket-coords';
+            coordSpan.textContent = `[${coords.map(v => Number(v || 0).toFixed(2)).join(', ')}]`;
+            row.append(nameSpan, coordSpan);
+            list.append(row);
+        }
+        info.append(list);
     }
 
     const clipTracks = getClipTracks();
@@ -3402,6 +3650,76 @@ if (readabilityToggle) {
         if (!readabilityToggle.disabled) setReadabilityVisible(!readabilityVisible);
     };
 }
+const windToggle = document.getElementById('wind-toggle');
+const windStrengthEl = document.getElementById('wind-strength');
+function stopWindLoop() {
+    if (windRafId !== null) {
+        cancelAnimationFrame(windRafId);
+        windRafId = null;
+    }
+    windLastTs = null;
+}
+function windTick(now) {
+    if (!windEnabled || (!hasWindWeights && !lodHasWind)) {
+        stopWindLoop();
+        return;
+    }
+    if (windLastTs !== null) {
+        const dt = Math.min(0.1, Math.max(0, (now - windLastTs) * 0.001));
+        windTime += dt;
+    }
+    windLastTs = now;
+    cachedLight = null;
+    draw();
+    windRafId = requestAnimationFrame(windTick);
+}
+function setWindSway(enabled, strength = windStrength) {
+    const available = hasWindWeights || lodHasWind;
+    windEnabled = available && Boolean(enabled);
+    windStrength = Math.max(0, Math.min(2, Number.isFinite(Number(strength)) ? Number(strength) : 1.0));
+    if (windToggle) {
+        windToggle.disabled = !available;
+        windToggle.setAttribute('aria-pressed', String(windEnabled));
+        windToggle.textContent = windEnabled ? `Wind (${windStrength.toFixed(1)}×)` : 'Wind';
+    }
+    if (windStrengthEl) {
+        windStrengthEl.disabled = !available;
+        windStrengthEl.value = String(windStrength);
+    }
+    if (windEnabled) {
+        windLastTs = null;
+        if (windRafId === null) windRafId = requestAnimationFrame(windTick);
+    } else {
+        stopWindLoop();
+    }
+    cachedLight = null;
+    draw();
+}
+if (windToggle) {
+    windToggle.onclick = () => {
+        if (!windToggle.disabled) setWindSway(!windEnabled, windStrength);
+    };
+}
+if (windStrengthEl) {
+    windStrengthEl.oninput = () => {
+        if (!windStrengthEl.disabled) setWindSway(windEnabled || true, Number(windStrengthEl.value));
+    };
+}
+const splatmapSelect = document.getElementById('splatmap-mode');
+function setSplatmapMode(mode) {
+    const hasSplat = Boolean(splatmapTexKey);
+    const next = hasSplat && Object.prototype.hasOwnProperty.call(SPLATMAP_MODES, mode) ? mode : 'shaded';
+    splatmapMode = next;
+    if (splatmapSelect) {
+        splatmapSelect.disabled = !hasSplat;
+        splatmapSelect.value = splatmapMode;
+    }
+    renderStudio4Sidebars();
+    draw();
+}
+if (splatmapSelect) {
+    splatmapSelect.onchange = () => setSplatmapMode(splatmapSelect.value);
+}
 const channelSelect = document.getElementById('channel-select');
 function setSoloChannel(channel) {
     const next = Object.prototype.hasOwnProperty.call(CHANNEL_MODES, channel) ? channel : 'lit';
@@ -3443,10 +3761,18 @@ if (surfaceMode) surfaceMode.onchange = () => {
 };
 
 const lodSelect = document.getElementById('lod-select');
+const lodPills = document.getElementById('lod-pills');
+function syncLodPills() {
+    if (!lodPills) return;
+    for (const btn of lodPills.querySelectorAll('.lod-pill')) {
+        btn.setAttribute('aria-pressed', String(Number(btn.dataset.level) === activeLodLevel));
+    }
+}
 function setLod(level) {
     const numeric = Number(level) || 0;
     buildActiveLod(numeric);
     if (lodSelect) lodSelect.value = String(activeLodLevel);
+    syncLodPills();
     cachedLight = null;
     renderStats();
     colorize();
@@ -3543,6 +3869,17 @@ document.addEventListener('keydown', event => {
             event.preventDefault();
             setReadabilityVisible(!readabilityVisible);
         }
+    } else if (key === 'v') {
+        if (windToggle && !windToggle.disabled) {
+            event.preventDefault();
+            setWindSway(!windEnabled, windStrength);
+        }
+    } else if (key === 'l') {
+        if (lodSelect && !lodSelect.disabled && lodSelect.options.length > 1) {
+            event.preventDefault();
+            const nextIdx = (lodSelect.selectedIndex + 1) % lodSelect.options.length;
+            setLod(Number(lodSelect.options[nextIdx].value));
+        }
     } else if (key === 'escape') {
         if (mapLightbox && !mapLightbox.hidden) {
             event.preventDefault();
@@ -3634,6 +3971,10 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         const jointsArr = new Float32Array(vertexCount * 4);
         const weightsArr = new Float32Array(vertexCount * 4);
         const triColorData = new Float32Array(vertexCount * 4);
+        const triWindData = new Float32Array(vertexCount * 4);
+        const rawVertexColors = Array.isArray(snapshot.colors) && snapshot.colors.length === worldPositions.length
+            ? snapshot.colors : null;
+        let anyAnimatedWind = false;
         restFaceNormals = new Float32Array(triangles.length * 3);
         for (let i = 0; i < triangles.length; i++) {
             const t = triangles[i];
@@ -3676,8 +4017,24 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
                     triColorData[co + 2] = 1;
                     triColorData[co + 3] = 1;
                 }
+                const w4 = rawVertexColors ? rawVertexColors[vi] : c4;
+                if (Array.isArray(w4) && w4.length >= 4
+                    && Number.isFinite(w4[0]) && Number.isFinite(w4[1])
+                    && Number.isFinite(w4[2]) && Number.isFinite(w4[3])) {
+                    triWindData[co] = w4[0];
+                    triWindData[co + 1] = w4[1];
+                    triWindData[co + 2] = w4[2];
+                    triWindData[co + 3] = w4[3];
+                    if (w4[0] > 1e-4 || w4[1] > 1e-4) anyAnimatedWind = true;
+                } else {
+                    triWindData[co] = 0;
+                    triWindData[co + 1] = 0;
+                    triWindData[co + 2] = 0;
+                    triWindData[co + 3] = 1;
+                }
             }
         }
+        hasWindWeights = anyAnimatedWind;
         basePosTriData = new Float32Array(coordinates);
         triPosData = coordinates;
         baseNormData = new Float32Array(shadingNormals);
@@ -3694,6 +4051,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         triBuffers.push(buffer(weightsArr, 'aWeights', 4));
         triColorBuf = buffer(triColorData, 'aColor', 4);
         triBuffers.push(triColorBuf);
+        triBuffers.push(buffer(triWindData, 'aWind', 4));
     }
     colorData = new Float32Array(vertexCount * 3);
     materialData = new Float32Array(vertexCount * 3);
@@ -3718,13 +4076,17 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     defaultMrKey = null;
     defaultNormalKey = null;
     defaultAoKey = null;
+    splatmapTexKey = null;
     for (const tex of embeddedTextures) {
         const src = (typeof tex?.url === 'string' && tex.url.length > 0)
             ? tex.url
             : (typeof tex?.data_url === 'string' ? tex.data_url : null);
         if (typeof tex?.uri === 'string' && src !== null) {
             textureSources.set(tex.uri, src);
-            if (tex.kind === 'albedo') {
+            if (tex.kind === 'splatmap' || tex.uri.toLowerCase().includes('_terrain_splatmap')) {
+                linearTextureKeys.add(tex.uri);
+                if (splatmapTexKey === null) splatmapTexKey = tex.uri;
+            } else if (tex.kind === 'albedo') {
                 if (defaultAlbedoKey === null) defaultAlbedoKey = tex.uri;
             } else if (tex.kind === 'metallic_roughness') {
                 linearTextureKeys.add(tex.uri);
@@ -3793,6 +4155,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         ...triangleMrKeys.filter(key => typeof key === 'string'),
         ...triangleNormalKeys.filter(key => typeof key === 'string'),
         ...triangleAoKeys.filter(key => typeof key === 'string'),
+        ...(splatmapTexKey ? [splatmapTexKey] : []),
     ]);
     const hasTex = hasUVs && albedoKeys.size > 0;
     if (hasTex && !hadTex) texEnabled = true;
@@ -3896,7 +4259,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     }
     gl.bindVertexArray(null);
 
-    // Populate LOD selector and rebuild active LOD geometry if still available
+    // Populate LOD selector, quick LOD0/LOD1/LOD2 pills, and rebuild active LOD geometry if still available
     const lods = Array.isArray(snapshot.lods) ? snapshot.lods : [];
     const desiredLod = activeLodLevel;
     if (lodSelect) {
@@ -3909,14 +4272,34 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
             const opt = document.createElement('option');
             opt.value = String(lod.level);
             const triCount = lod.actual_triangles ?? (lod.triangles?.length || 0);
-            opt.textContent = `LOD${lod.level} (${triCount} tris)`;
+            const tag = lod.is_impostor ? 'Impostor · ' : '';
+            opt.textContent = `LOD${lod.level} (${tag}${triCount} tris)`;
             lodSelect.append(opt);
         }
         lodSelect.disabled = lods.length === 0;
     }
+    if (lodPills) {
+        lodPills.replaceChildren();
+        if (lods.length > 0) {
+            const pillLevels = [
+                { level: 0, label: 'LOD0' },
+                ...lods.map(l => ({ level: Number(l.level), label: l.is_impostor ? `LOD${l.level} Imp` : `LOD${l.level}` })),
+            ];
+            for (const entry of pillLevels) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'lod-pill';
+                btn.dataset.level = String(entry.level);
+                btn.textContent = entry.label;
+                btn.onclick = () => setLod(entry.level);
+                lodPills.append(btn);
+            }
+        }
+    }
     const stillHasLod = desiredLod > 0 && lods.some(l => Number(l.level) === Number(desiredLod));
     buildActiveLod(stillHasLod ? desiredLod : 0);
     if (lodSelect) lodSelect.value = String(activeLodLevel);
+    syncLodPills();
 
     // Build collider wireframe overlay
     buildColliders();
@@ -4016,12 +4399,38 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         socketsToggle.textContent = hasSockets ? `Sockets (${socketsCount})` : 'Sockets';
     }
 
-    // Reconcile Studio 4.0 Live Inspector overlays & HUD payloads
+    // Reconcile Studio 4.0 / 4.1 Live Inspector overlays & HUD payloads
     const s4 = snapshot.studio4 || null;
     studio4NavMesh = s4?.navmesh_overlay || null;
     studio4Clipping = s4?.clipping_heatmap || null;
     studio4TrimSheet = s4?.trim_sheet_inspector || null;
     studio4Readability = s4?.readability_hud || null;
+    studio4Splatmap = s4?.splatmap || null;
+    studio4Wind = s4?.wind_sway || null;
+    if (studio4Splatmap?.uri && !splatmapTexKey) splatmapTexKey = studio4Splatmap.uri;
+    const hasSplat = Boolean(splatmapTexKey);
+    if (!hasSplat) splatmapMode = 'shaded';
+    if (splatmapSelect) {
+        splatmapSelect.disabled = !hasSplat;
+        splatmapSelect.value = splatmapMode;
+    }
+    const windAvail = hasWindWeights || lodHasWind;
+    if (!windAvail) {
+        windEnabled = false;
+        stopWindLoop();
+    } else if (!preserveCamera) {
+        windEnabled = false;
+        stopWindLoop();
+    }
+    if (windToggle) {
+        windToggle.disabled = !windAvail;
+        windToggle.setAttribute('aria-pressed', String(windEnabled));
+        windToggle.textContent = windEnabled ? `Wind (${windStrength.toFixed(1)}×)` : 'Wind';
+    }
+    if (windStrengthEl) {
+        windStrengthEl.disabled = !windAvail;
+        windStrengthEl.value = String(windStrength);
+    }
 
     buildNavMeshOverlay();
     const hasNav = Boolean(studio4NavMesh) && (navFillVertexCount > 0 || navLineVertexCount > 0 || navPointCount > 0);
@@ -4173,6 +4582,9 @@ window.meshViewer = {
     setClipHeatVisible,
     setTrimUvVisible,
     setReadabilityVisible,
+    setWindSway,
+    setSplatmapMode,
+    getSocketLabels: () => socketMeta.map(s => ({ name: s.name, boneName: s.boneName, worldPos: s.worldPos })),
     setTexEnabled,
     setSoloChannel,
     setChannelMode: setSoloChannel,

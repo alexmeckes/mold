@@ -37,7 +37,7 @@ const TRIM_BAND_COLORS: &[[f32; 3]] = &[
 ];
 const TRIM_BLEED_COLOR: [f32; 3] = [1.0, 0.12, 0.45];
 
-/// Lightweight summary of Studio 4.0 inspection results attached to preview manifests/summaries.
+/// Lightweight summary of Studio 4.0 / 4.1 inspection results attached to preview manifests/summaries.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Studio4Summary {
     pub has_navmesh: bool,
@@ -50,6 +50,9 @@ pub(crate) struct Studio4Summary {
     pub trim_sheet_bleed_triangles: usize,
     pub readability_score: Option<f32>,
     pub readability_warnings: usize,
+    pub has_splatmap: bool,
+    pub splatmap_uri: Option<String>,
+    pub has_wind_weights: bool,
 }
 
 #[inline]
@@ -1197,6 +1200,145 @@ pub(crate) fn build_clipping_heatmap(asset: &PackAsset, force_audit: bool) -> Op
 }
 
 /// Assemble the combined `"studio4"` JSON block and [`Studio4Summary`] for a single asset snapshot.
+/// Detect and summarize a compiled terrain 4-channel RGBA splatmap (`*_terrain_splatmap*`).
+pub(crate) fn build_splatmap_inspector(textures: &BTreeMap<String, Vec<u8>>) -> Option<Value> {
+    let (uri, png_bytes) = textures
+        .iter()
+        .find(|(uri, _)| uri.to_ascii_lowercase().contains("_terrain_splatmap"))
+        .or_else(|| {
+            textures
+                .iter()
+                .find(|(uri, _)| uri.to_ascii_lowercase().contains("splatmap"))
+        })?;
+
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut mean = [0.0f64; 4];
+    let mut dominant = [0usize; 4];
+    let mut pixel_count = 0usize;
+
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes.as_slice()));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    if let Ok(mut reader) = decoder.read_info()
+        && let Some(buf_size) = reader.output_buffer_size()
+    {
+        let mut buf = vec![0u8; buf_size];
+        if let Ok(info) = reader.next_frame(&mut buf) {
+            width = info.width;
+            height = info.height;
+            let bytes = &buf[..info.buffer_size()];
+            match info.color_type {
+                png::ColorType::Rgba => {
+                    for px in bytes.as_chunks::<4>().0 {
+                        pixel_count += 1;
+                        let mut best_ch = 0usize;
+                        for ch in 0..4 {
+                            mean[ch] += f64::from(px[ch]) / 255.0;
+                            if px[ch] > px[best_ch] {
+                                best_ch = ch;
+                            }
+                        }
+                        dominant[best_ch] += 1;
+                    }
+                }
+                png::ColorType::Rgb => {
+                    for px in bytes.as_chunks::<3>().0 {
+                        pixel_count += 1;
+                        let mut best_ch = 0usize;
+                        for ch in 0..3 {
+                            mean[ch] += f64::from(px[ch]) / 255.0;
+                            if px[ch] > px[best_ch] {
+                                best_ch = ch;
+                            }
+                        }
+                        dominant[best_ch] += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let denom = (pixel_count.max(1)) as f64;
+    let channel_defs = [
+        ("grass", "R", "Grass (R)", [0.29, 0.87, 0.50]),
+        ("dirt", "G", "Dirt (G)", [0.85, 0.57, 0.26]),
+        ("cliff", "B", "Cliff (B)", [0.38, 0.65, 0.98]),
+        ("road", "A", "Road (A)", [0.97, 0.83, 0.49]),
+    ];
+    let channels: Vec<Value> = channel_defs
+        .iter()
+        .enumerate()
+        .map(|(i, &(id, swizzle, label, color))| {
+            json!({
+                "id": id,
+                "channel": swizzle,
+                "label": label,
+                "color": color,
+                "mean_weight": (mean[i] / denom) as f32,
+                "dominant_pct": ((dominant[i] as f64 / denom) * 100.0) as f32,
+            })
+        })
+        .collect();
+
+    Some(json!({
+        "uri": uri,
+        "width": width,
+        "height": height,
+        "byte_length": png_bytes.len(),
+        "pixel_count": pixel_count,
+        "channels": channels,
+    }))
+}
+
+/// Summarize per-vertex `COLOR_0` foliage wind weights (`R=trunk_sway, G=branch_flutter, B=leaf_phase, A=canopy_ao`).
+pub(crate) fn build_wind_sway_info(colors: &[[f32; 4]]) -> Option<Value> {
+    if colors.is_empty() {
+        return None;
+    }
+    let mut animated_vertex_count = 0usize;
+    let mut max_trunk_sway = 0.0f32;
+    let mut max_branch_flutter = 0.0f32;
+    let mut min_canopy_ao = 1.0f32;
+    let mut ao_sum = 0.0f64;
+    let mut valid_count = 0usize;
+
+    for c in colors {
+        if !c.iter().all(|v| v.is_finite()) {
+            continue;
+        }
+        valid_count += 1;
+        let r = c[0].clamp(0.0, 1.0);
+        let g = c[1].clamp(0.0, 1.0);
+        let a = c[3].clamp(0.0, 1.0);
+        if r > 1e-4 || g > 1e-4 {
+            animated_vertex_count += 1;
+        }
+        max_trunk_sway = max_trunk_sway.max(r);
+        max_branch_flutter = max_branch_flutter.max(g);
+        min_canopy_ao = min_canopy_ao.min(a);
+        ao_sum += f64::from(a);
+    }
+    if valid_count == 0 {
+        return None;
+    }
+    let mean_canopy_ao = (ao_sum / (valid_count as f64)) as f32;
+    Some(json!({
+        "vertex_count": valid_count,
+        "animated_vertex_count": animated_vertex_count,
+        "max_trunk_sway": max_trunk_sway,
+        "max_branch_flutter": max_branch_flutter,
+        "min_canopy_ao": min_canopy_ao,
+        "mean_canopy_ao": mean_canopy_ao,
+        "channels": {
+            "r": "trunk_sway",
+            "g": "branch_flutter",
+            "b": "leaf_phase",
+            "a": "canopy_ao",
+        }
+    }))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_asset_studio4_payload(
     asset: &PackAsset,
@@ -1204,6 +1346,7 @@ pub(crate) fn build_asset_studio4_payload(
     triangles: &[[u32; 3]],
     corner_uvs: &[[[f32; 2]; 3]],
     triangle_materials: &[u32],
+    colors: &[[f32; 4]],
     materials: &BTreeMap<u32, Material>,
     textures: &BTreeMap<String, Vec<u8>>,
     world: Option<&WorldPhysicsNav>,
@@ -1252,6 +1395,17 @@ pub(crate) fn build_asset_studio4_payload(
         studio4.insert("readability_hud".to_owned(), readability);
     }
 
+    if let Some(splat) = build_splatmap_inspector(textures) {
+        summary.has_splatmap = true;
+        summary.splatmap_uri = splat["uri"].as_str().map(str::to_owned);
+        studio4.insert("splatmap".to_owned(), splat);
+    }
+
+    if let Some(wind) = build_wind_sway_info(colors) {
+        summary.has_wind_weights = wind["animated_vertex_count"].as_u64().unwrap_or(0) > 0;
+        studio4.insert("wind_sway".to_owned(), wind);
+    }
+
     if studio4.is_empty() {
         (None, summary)
     } else {
@@ -1266,6 +1420,8 @@ pub(crate) fn build_scene_studio4_payload(
     positions: &[[f32; 3]],
     triangles: &[[u32; 3]],
     corner_uvs: &[[[f32; 2]; 3]],
+    colors: &[[f32; 4]],
+    textures: &BTreeMap<String, Vec<u8>>,
     world: Option<&WorldPhysicsNav>,
 ) -> (Option<Value>, Studio4Summary) {
     let mut studio4 = Map::new();
@@ -1285,6 +1441,17 @@ pub(crate) fn build_scene_studio4_payload(
         summary.has_trim_sheet = true;
         summary.trim_sheet_bleed_triangles = trim["bleed_triangles"].as_u64().unwrap_or(0) as usize;
         studio4.insert("trim_sheet_inspector".to_owned(), trim);
+    }
+
+    if let Some(splat) = build_splatmap_inspector(textures) {
+        summary.has_splatmap = true;
+        summary.splatmap_uri = splat["uri"].as_str().map(str::to_owned);
+        studio4.insert("splatmap".to_owned(), splat);
+    }
+
+    if let Some(wind) = build_wind_sway_info(colors) {
+        summary.has_wind_weights = wind["animated_vertex_count"].as_u64().unwrap_or(0) > 0;
+        studio4.insert("wind_sway".to_owned(), wind);
     }
 
     if studio4.is_empty() {
