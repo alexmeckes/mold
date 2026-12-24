@@ -381,19 +381,9 @@ fn animate_character_schema() -> Value {
         "anim_preset": {
             "type": "string",
             "enum": [
-                "idle_breathe",
-                "walk_cycle",
-                "wind_sway",
-                "hinge_swing",
-                "attack_swing",
-                "run_cycle",
-                "jump_land",
-                "crouch_idle",
-                "dodge_roll",
-                "sword_slash",
-                "bow_draw",
-                "hit_react",
-                "death_collapse"
+                "idle_breathe", "walk_cycle", "wind_sway", "hinge_swing", "attack_swing",
+                "run_cycle", "jump_land", "crouch_idle", "dodge_roll", "sword_slash",
+                "bow_draw", "hit_react", "death_collapse", "combat_idle", "predator_crouch"
             ]
         },
         "duration": { "type": "number", "exclusiveMinimum": 0.0, "default": DEFAULT_PROCEDURAL_DURATION },
@@ -635,8 +625,10 @@ fn parse_anim_preset(name: &str) -> Result<character_skin::AnimationPreset> {
         "bow_draw" => Ok(character_skin::AnimationPreset::BowDraw),
         "hit_react" => Ok(character_skin::AnimationPreset::HitReact),
         "death_collapse" => Ok(character_skin::AnimationPreset::DeathCollapse),
+        "combat_idle" => Ok(character_skin::AnimationPreset::CombatIdle),
+        "predator_crouch" => Ok(character_skin::AnimationPreset::PredatorCrouch),
         other => Err(format!(
-            "invalid rig_and_skin anim_preset {other:?}; expected \"idle_breathe\", \"walk_cycle\", \"wind_sway\", \"hinge_swing\", \"attack_swing\", \"run_cycle\", \"jump_land\", \"crouch_idle\", \"dodge_roll\", \"sword_slash\", \"bow_draw\", \"hit_react\", or \"death_collapse\""
+            "invalid rig_and_skin anim_preset {other:?}; expected \"idle_breathe\", \"walk_cycle\", \"wind_sway\", \"hinge_swing\", \"attack_swing\", \"run_cycle\", \"jump_land\", \"crouch_idle\", \"dodge_roll\", \"sword_slash\", \"bow_draw\", \"hit_react\", \"death_collapse\", \"combat_idle\", or \"predator_crouch\""
         )
         .into()),
     }

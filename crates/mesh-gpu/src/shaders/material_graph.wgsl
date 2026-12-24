@@ -69,6 +69,7 @@ const OP_REMAP: u32 = 18u;
 const OP_COLOR_RAMP: u32 = 19u;
 const OP_BLEND_COLOR: u32 = 20u;
 const OP_NORMAL_FROM_HEIGHT: u32 = 21u;
+const OP_GRADIENT_Z: u32 = 22u;
 
 fn hash3_f32(ix: i32, iy: i32, iz: i32, seed: u32) -> f32 {
     var h = bitcast<u32>(ix) * 374761393u
@@ -235,6 +236,10 @@ fn eval_single_op(
         }
         case OP_AO_MASK: {
             let v = pow(clamp(ao, 0.0, 1.0), op.p0.x);
+            return vec4<f32>(v, v, v, 0.0);
+        }
+        case OP_GRADIENT_Z: {
+            let v = clamp(z_norm, 0.0, 1.0);
             return vec4<f32>(v, v, v, 0.0);
         }
         case OP_HEIGHT_SLOPE_MASK: {

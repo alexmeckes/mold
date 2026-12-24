@@ -34,6 +34,8 @@ pub enum AnimationPreset {
     BowDraw,
     HitReact,
     DeathCollapse,
+    CombatIdle,
+    PredatorCrouch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1782,69 +1784,17 @@ pub fn procedural_clip(
         return Err(invalid("procedural_clip requires at least one bone"));
     }
 
-    let clip_name = match name {
-        Some(n) => n,
-        None => match preset {
-            AnimationPreset::IdleBreathe => "idle_breathe",
-            AnimationPreset::WalkCycle => "walk_cycle",
-            AnimationPreset::WindSway => "wind_sway",
-            AnimationPreset::HingeSwing => "hinge_swing",
-            AnimationPreset::AttackSwing => "attack_swing",
-            AnimationPreset::RunCycle => "run_cycle",
-            AnimationPreset::JumpLand => "jump_land",
-            AnimationPreset::CrouchIdle => "crouch_idle",
-            AnimationPreset::DodgeRoll => "dodge_roll",
-            AnimationPreset::SwordSlash => "sword_slash",
-            AnimationPreset::BowDraw => "bow_draw",
-            AnimationPreset::HitReact => "hit_react",
-            AnimationPreset::DeathCollapse => "death_collapse",
-        },
-    };
+    let clip_name = name.unwrap_or_else(|| preset.default_clip_name());
     valid_name(clip_name)?;
 
-    const KEY_COUNT: usize = 9;
-    const ATTACK_PROFILE: [f64; KEY_COUNT] = [0.0, -0.45, -0.80, 0.25, 1.00, 0.75, 0.35, 0.10, 0.0];
-    const JUMP_Z_PROFILE: [f64; KEY_COUNT] =
-        [0.0, -0.09, 0.14, 0.26, 0.30, 0.12, -0.10, -0.03, 0.0];
-    const JUMP_CROUCH_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 1.0, -0.25, 0.0, 0.0, 0.15, 1.05, 0.30, 0.0];
-    const JUMP_TUCK_PROFILE: [f64; KEY_COUNT] = [0.0, 0.0, 0.20, 0.90, 1.00, 0.35, 0.0, 0.0, 0.0];
-    const JUMP_ARM_PROFILE: [f64; KEY_COUNT] =
-        [0.0, -0.65, 0.85, 1.00, 0.90, 0.45, -0.35, -0.10, 0.0];
-    const ROLL_PITCH_PROFILE: [f64; KEY_COUNT] = [
-        0.0, -35.0, -105.0, -180.0, -255.0, -320.0, -352.0, -360.0, 0.0,
-    ];
-    const ROLL_CANT_PROFILE: [f64; KEY_COUNT] = [0.0, 10.0, 18.0, 12.0, -6.0, -8.0, -3.0, 0.0, 0.0];
-    const ROLL_Z_PROFILE: [f64; KEY_COUNT] =
-        [0.0, -0.11, -0.22, -0.25, -0.21, -0.14, -0.07, -0.02, 0.0];
-    const ROLL_TUCK_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.55, 1.00, 1.00, 0.90, 0.55, 0.30, 0.10, 0.0];
-    const SLASH_WIND_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.65, 1.00, -0.25, -1.00, -0.80, -0.35, -0.10, 0.0];
-    const SLASH_RAISE_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.70, 1.00, 0.25, -0.55, -0.45, -0.15, 0.0, 0.0];
-    const SLASH_LUNGE_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.15, 0.25, 0.75, 1.00, 0.65, 0.25, 0.08, 0.0];
-    const BOW_STANCE_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.70, 0.95, 1.00, 1.00, 0.95, 0.75, 0.30, 0.0];
-    const BOW_DRAW_PROFILE: [f64; KEY_COUNT] = [0.0, 0.35, 0.75, 1.00, 1.00, 0.35, 0.15, 0.05, 0.0];
-    const BOW_RECOIL_PROFILE: [f64; KEY_COUNT] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.00, 0.35, 0.0, 0.0];
-    const HIT_RECOIL_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.90, 1.00, 0.65, 0.15, -0.15, -0.05, 0.0, 0.0];
-    const HIT_FLAIL_PROFILE: [f64; KEY_COUNT] = [0.0, 1.00, 0.85, 0.45, 0.15, 0.05, 0.0, 0.0, 0.0];
-    const DEATH_Z_PROFILE: [f64; KEY_COUNT] =
-        [0.0, -0.04, -0.15, -0.27, -0.37, -0.43, -0.41, -0.43, -0.43];
-    const DEATH_Y_PROFILE: [f64; KEY_COUNT] =
-        [0.0, -0.04, -0.10, -0.18, -0.24, -0.28, -0.28, -0.29, -0.29];
-    const DEATH_RX_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 10.0, 22.0, 46.0, 70.0, 84.0, 82.0, 87.0, 88.0];
-    const DEATH_RY_PROFILE: [f64; KEY_COUNT] = [0.0, 3.0, 7.0, 13.0, 17.0, 18.0, 16.0, 16.0, 16.0];
-    const DEATH_STAGGER_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 1.00, 0.65, 0.25, 0.05, 0.0, 0.0, 0.0, 0.0];
-    const DEATH_BUCKLE_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.20, 0.90, 0.65, 0.35, 0.20, 0.22, 0.18, 0.18];
-    const DEATH_SLACK_PROFILE: [f64; KEY_COUNT] =
-        [0.0, 0.10, 0.35, 0.65, 0.85, 1.00, 0.95, 1.00, 1.00];
+    use super::combat_stances::{
+        ATTACK_PROFILE, BOW_DRAW_PROFILE, BOW_RECOIL_PROFILE, BOW_STANCE_PROFILE,
+        DEATH_BUCKLE_PROFILE, DEATH_RX_PROFILE, DEATH_RY_PROFILE, DEATH_SLACK_PROFILE,
+        DEATH_STAGGER_PROFILE, DEATH_Y_PROFILE, DEATH_Z_PROFILE, HIT_FLAIL_PROFILE,
+        HIT_RECOIL_PROFILE, JUMP_ARM_PROFILE, JUMP_CROUCH_PROFILE, JUMP_TUCK_PROFILE,
+        JUMP_Z_PROFILE, KEY_COUNT, ROLL_CANT_PROFILE, ROLL_PITCH_PROFILE, ROLL_TUCK_PROFILE,
+        ROLL_Z_PROFILE, SLASH_LUNGE_PROFILE, SLASH_RAISE_PROFILE, SLASH_WIND_PROFILE,
+    };
 
     let bone_names: BTreeSet<&str> = def.bones.iter().map(|b| b.name.as_str()).collect();
     let has = |n: &str| bone_names.contains(n);
@@ -3017,6 +2967,30 @@ pub fn procedural_clip(
                     );
                 }
             }
+            AnimationPreset::CombatIdle => super::combat_stances::eval_combat_idle(
+                def,
+                &bone_names,
+                amp,
+                pulse,
+                wave,
+                rig_scale,
+                l_side,
+                r_side,
+                &mut rot_deltas,
+                &mut xform_deltas,
+            ),
+            AnimationPreset::PredatorCrouch => super::combat_stances::eval_predator_crouch(
+                def,
+                &bone_names,
+                amp,
+                pulse,
+                wave,
+                rig_scale,
+                l_side,
+                r_side,
+                &mut rot_deltas,
+                &mut xform_deltas,
+            ),
         }
 
         let mut deltas: BTreeMap<String, ([f32; 3], [f64; 3])> = rot_deltas
