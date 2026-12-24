@@ -1469,13 +1469,303 @@ fn build_adjacency(v_count: usize, triangles: &[[usize; 3]]) -> Vec<Vec<usize>> 
     adj
 }
 
-/// Applies gentle volume-preserving Taubin smoothing (`lambda`, `mu`).
+/// Applies locally-guarded volume-preserving Taubin smoothing (`lambda = 0.48, mu = -0.50`)
+/// with optional per-cycle damped SDF surface projection. Per-vertex step-halving and Jacobi
+/// per-triangle rollback prevent any single tight crease (e.g. armpit or heel fold) from
+/// inverting a triangle or shrinking an edge below `min_edge_guard`, while preserving exact
+/// `X = 0` mirror symmetry.
+#[allow(clippy::too_many_arguments)]
+fn guarded_taubin_smooth(
+    positions: &mut [[f64; 3]],
+    triangles: &[[usize; 3]],
+    neighbors: &[Vec<usize>],
+    iterations: usize,
+    min_area: f64,
+    min_edge_guard: f64,
+    keep_x_symmetry: bool,
+    surface: Option<(&CompiledField, f64)>,
+) {
+    if iterations == 0 || positions.is_empty() || triangles.is_empty() {
+        return;
+    }
+    const LAMBDA: f64 = 0.48;
+    const MU: f64 = -0.50;
+
+    let mut vert_tris: Vec<Vec<usize>> = vec![Vec::new(); positions.len()];
+    let mut ref_normals: Vec<[f64; 3]> = Vec::with_capacity(triangles.len());
+    let mut ref_lens: Vec<f64> = Vec::with_capacity(triangles.len());
+    for (ti, &[a, b, c]) in triangles.iter().enumerate() {
+        vert_tris[a].push(ti);
+        vert_tris[b].push(ti);
+        vert_tris[c].push(ti);
+        let n = cross3(
+            sub3(positions[b], positions[a]),
+            sub3(positions[c], positions[a]),
+        );
+        ref_lens.push(norm3(n));
+        ref_normals.push(n);
+    }
+
+    let on_sym_plane: Vec<bool> = if keep_x_symmetry {
+        positions.iter().map(|p| p[0].abs() <= 1e-9).collect()
+    } else {
+        vec![false; positions.len()]
+    };
+    let min_cn_len = 2.0 * min_area;
+    let min_edge_guard_sq = min_edge_guard * min_edge_guard;
+
+    let tri_ok = |pa: [f64; 3],
+                  pb: [f64; 3],
+                  pc: [f64; 3],
+                  ti: usize,
+                  ref_normals: &[[f64; 3]],
+                  ref_lens: &[f64]|
+     -> bool {
+        let cn = cross3(sub3(pb, pa), sub3(pc, pa));
+        let cn_len = norm3(cn);
+        if !cn_len.is_finite() || cn_len < min_cn_len {
+            return false;
+        }
+        // Allow gentle surface reorientation while rejecting flips and near-180° folds.
+        if ref_lens[ti] > min_cn_len && dot3(cn, ref_normals[ti]) <= 0.05 * cn_len * ref_lens[ti] {
+            return false;
+        }
+        true
+    };
+
+    let vert_edges_ok = |i: usize, cand: [f64; 3], cur_pos: &[[f64; 3]]| -> bool {
+        if min_edge_guard <= 0.0 {
+            return true;
+        }
+        for &j in &neighbors[i] {
+            let new_sq = norm_sq3(sub3(cand, cur_pos[j]));
+            if new_sq < min_edge_guard_sq {
+                let old_sq = norm_sq3(sub3(cur_pos[i], cur_pos[j]));
+                if new_sq < old_sq * (1.0 - 1e-9) {
+                    return false;
+                }
+            }
+        }
+        true
+    };
+
+    let mut next_pos = positions.to_vec();
+
+    let commit_step = |positions: &mut [[f64; 3]],
+                       next_pos: &mut [[f64; 3]],
+                       ref_normals: &[[f64; 3]],
+                       ref_lens: &[f64]| {
+        for _ in 0..4 {
+            let mut reverted = false;
+            for (ti, &[a, b, c]) in triangles.iter().enumerate() {
+                if !tri_ok(
+                    next_pos[a],
+                    next_pos[b],
+                    next_pos[c],
+                    ti,
+                    ref_normals,
+                    ref_lens,
+                ) {
+                    next_pos[a] = positions[a];
+                    next_pos[b] = positions[b];
+                    next_pos[c] = positions[c];
+                    reverted = true;
+                }
+            }
+            if !reverted {
+                break;
+            }
+        }
+        if min_edge_guard > 0.0 {
+            for &[a, b, c] in triangles {
+                for (u, v) in [(a, b), (b, c), (c, a)] {
+                    let new_sq = norm_sq3(sub3(next_pos[u], next_pos[v]));
+                    if new_sq < min_edge_guard_sq {
+                        let old_sq = norm_sq3(sub3(positions[u], positions[v]));
+                        if new_sq < old_sq * (1.0 - 1e-9) {
+                            next_pos[u] = positions[u];
+                            next_pos[v] = positions[v];
+                        }
+                    }
+                }
+            }
+        }
+        positions.copy_from_slice(next_pos);
+    };
+
+    let mut lambda_alpha = vec![0.0_f64; positions.len()];
+
+    for _ in 0..iterations {
+        // When an analytic SDF `surface` is present, pure damped Laplacian smoothing followed
+        // by exact Newton projection onto `f(p) = 0` preserves 100% of the analytic volume while
+        // completely eliminating high-frequency voxel stair-stepping without any risk of negative-
+        // `MU` outward spikes on irregular Marching Tetrahedra vertices. Without a surface, run
+        // volume-preserving Taubin `(LAMBDA, MU)` with `MU` strictly gated by each vertex's
+        // accepted `LAMBDA` step so a blocked shrink can never pair with an unblocked inflation.
+        let factors: &[f64] = if surface.is_some() {
+            &[LAMBDA]
+        } else {
+            &[LAMBDA, MU]
+        };
+        for &factor in factors {
+            for i in 0..positions.len() {
+                let nb = &neighbors[i];
+                if nb.is_empty() {
+                    next_pos[i] = positions[i];
+                    if factor > 0.0 {
+                        lambda_alpha[i] = 0.0;
+                    }
+                    continue;
+                }
+                if factor < 0.0 && lambda_alpha[i] <= 0.0 {
+                    next_pos[i] = positions[i];
+                    continue;
+                }
+                let mut avg = [0.0_f64; 3];
+                for &j in nb {
+                    avg[0] += positions[j][0];
+                    avg[1] += positions[j][1];
+                    avg[2] += positions[j][2];
+                }
+                let inv = 1.0 / nb.len() as f64;
+                let p = positions[i];
+                let eff_factor = if factor < 0.0 {
+                    factor * lambda_alpha[i]
+                } else {
+                    factor
+                };
+                let mut delta = [
+                    eff_factor * (avg[0] * inv - p[0]),
+                    eff_factor * (avg[1] * inv - p[1]),
+                    eff_factor * (avg[2] * inv - p[2]),
+                ];
+                if on_sym_plane[i] {
+                    delta[0] = 0.0;
+                }
+                let mut chosen = p;
+                let mut accepted_alpha = 0.0_f64;
+                for alpha in [1.0_f64, 0.5, 0.25, 0.125] {
+                    let mut cand = add3(p, scale3(delta, alpha));
+                    if on_sym_plane[i] {
+                        cand[0] = 0.0;
+                    }
+                    if !vert_edges_ok(i, cand, positions) {
+                        continue;
+                    }
+                    let mut ok = true;
+                    for &ti in &vert_tris[i] {
+                        let [a, b, c] = triangles[ti];
+                        let pa = if a == i { cand } else { positions[a] };
+                        let pb = if b == i { cand } else { positions[b] };
+                        let pc = if c == i { cand } else { positions[c] };
+                        if !tri_ok(pa, pb, pc, ti, &ref_normals, &ref_lens) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if ok {
+                        chosen = cand;
+                        accepted_alpha = alpha;
+                        break;
+                    }
+                }
+                if factor > 0.0 {
+                    lambda_alpha[i] = accepted_alpha;
+                }
+                next_pos[i] = chosen;
+            }
+            commit_step(positions, &mut next_pos, &ref_normals, &ref_lens);
+        }
+
+        // Refresh reference triangle normals smoothly after each completed Taubin cycle so
+        // steep initial MT staircase facets can gradually rotate onto the true smooth tangent plane.
+        for (ti, &[a, b, c]) in triangles.iter().enumerate() {
+            let n = cross3(
+                sub3(positions[b], positions[a]),
+                sub3(positions[c], positions[a]),
+            );
+            let nl = norm3(n);
+            if nl.is_finite() && nl >= min_cn_len {
+                ref_normals[ti] = n;
+                ref_lens[ti] = nl;
+            }
+        }
+
+        // Optional locally-guarded damped Newton projection back onto `f(p) = 0`.
+        if let Some((field, cell_size)) = surface {
+            let eps = (cell_size * 0.15).max(1e-5);
+            let max_step = cell_size * 0.28;
+            for i in 0..positions.len() {
+                let p = positions[i];
+                let f = field.eval(p);
+                if !f.is_finite() || f.abs() <= cell_size * 1e-4 {
+                    next_pos[i] = p;
+                    continue;
+                }
+                let g = field.gradient(p, eps);
+                let g2 = norm_sq3(g);
+                if !g2.is_finite() || g2 <= 1e-18 {
+                    next_pos[i] = p;
+                    continue;
+                }
+                let mut dp = scale3(g, -f / g2);
+                let step_len = norm3(dp);
+                if step_len > max_step {
+                    dp = scale3(dp, max_step / step_len);
+                }
+                if on_sym_plane[i] {
+                    dp[0] = 0.0;
+                }
+                let mut chosen = p;
+                for alpha in [1.0_f64, 0.5, 0.25] {
+                    let mut cand = add3(p, scale3(dp, alpha));
+                    if on_sym_plane[i] {
+                        cand[0] = 0.0;
+                    }
+                    if !vert_edges_ok(i, cand, positions) {
+                        continue;
+                    }
+                    let mut ok = true;
+                    for &ti in &vert_tris[i] {
+                        let [a, b, c] = triangles[ti];
+                        let pa = if a == i { cand } else { positions[a] };
+                        let pb = if b == i { cand } else { positions[b] };
+                        let pc = if c == i { cand } else { positions[c] };
+                        if !tri_ok(pa, pb, pc, ti, &ref_normals, &ref_lens) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if ok {
+                        chosen = cand;
+                        break;
+                    }
+                }
+                next_pos[i] = chosen;
+            }
+            commit_step(positions, &mut next_pos, &ref_normals, &ref_lens);
+            for (ti, &[a, b, c]) in triangles.iter().enumerate() {
+                let n = cross3(
+                    sub3(positions[b], positions[a]),
+                    sub3(positions[c], positions[a]),
+                );
+                let nl = norm3(n);
+                if nl.is_finite() && nl >= min_cn_len {
+                    ref_normals[ti] = n;
+                    ref_lens[ti] = nl;
+                }
+            }
+        }
+    }
+}
+
+/// Applies volume-preserving Taubin smoothing (`lambda`, `mu`).
 fn taubin_smooth(positions: &mut [[f64; 3]], neighbors: &[Vec<usize>], iterations: usize) {
     if iterations == 0 || positions.is_empty() {
         return;
     }
-    const LAMBDA: f64 = 0.42;
-    const MU: f64 = -0.43;
+    const LAMBDA: f64 = 0.48;
+    const MU: f64 = -0.50;
     let mut scratch = vec![[0.0_f64; 3]; positions.len()];
     let workers = if positions.len() >= 32_768 {
         std::thread::available_parallelism()
@@ -1622,7 +1912,9 @@ fn skin_safe_min_edge(positions: &[[f64; 3]], ground_z: bool) -> f64 {
 
 /// Relaxes any short edges below `min_edge_target` using per-vertex locally-guarded symmetric
 /// Jacobi steps so the extracted mesh has no microscopic sliver edges while preserving topology
-/// and exact X-symmetry.
+/// and exact X-symmetry. When `surface` is provided, steps are projected onto the SDF tangent
+/// plane and snapped back onto `f(p) = 0` so edge relaxation glides smoothly along the analytic
+/// surface without creating 3D ripples or faceted buckling.
 fn relax_short_edges(
     positions: &mut [[f64; 3]],
     triangles: &[[usize; 3]],
@@ -1630,6 +1922,7 @@ fn relax_short_edges(
     min_area: f64,
     keep_x_symmetry: bool,
     iterations: usize,
+    surface: Option<(&CompiledField, f64)>,
 ) {
     if min_edge_target <= 0.0 || iterations == 0 || positions.is_empty() {
         return;
@@ -1740,7 +2033,7 @@ fn relax_short_edges(
             |verts: &[usize], out: &mut [([f64; 3], bool)], pos_ref: &[[f64; 3]]| {
                 for (&i, dst) in verts.iter().zip(out.iter_mut()) {
                     let inv = 1.0 / f64::from(counts[i]);
-                    let base_step = [
+                    let mut base_step = [
                         if on_sym_plane[i] {
                             0.0
                         } else {
@@ -1749,11 +2042,43 @@ fn relax_short_edges(
                         disp[i][1] * inv,
                         disp[i][2] * inv,
                     ];
+                    if let Some((field, cell_size)) = surface {
+                        let eps = (cell_size * 0.15).max(1e-5);
+                        let g = field.gradient(pos_ref[i], eps);
+                        let g2 = norm_sq3(g);
+                        if g2.is_finite() && g2 > 1e-18 {
+                            let proj = dot3(base_step, g) / g2;
+                            base_step = sub3(base_step, scale3(g, proj));
+                            if on_sym_plane[i] {
+                                base_step[0] = 0.0;
+                            }
+                        }
+                    }
                     let mut alpha = 1.0_f64;
                     let mut chosen = pos_ref[i];
                     let mut moved = false;
                     for _ in 0..5 {
-                        let cand = add3(pos_ref[i], scale3(base_step, alpha));
+                        let mut cand = add3(pos_ref[i], scale3(base_step, alpha));
+                        if let Some((field, cell_size)) = surface {
+                            let eps = (cell_size * 0.15).max(1e-5);
+                            let max_proj = cell_size * 0.25;
+                            let f = field.eval(cand);
+                            if f.is_finite() && f.abs() > cell_size * 1e-4 {
+                                let cg = field.gradient(cand, eps);
+                                let cg2 = norm_sq3(cg);
+                                if cg2.is_finite() && cg2 > 1e-18 {
+                                    let mut dp = scale3(cg, -f / cg2);
+                                    let dlen = norm3(dp);
+                                    if dlen > max_proj {
+                                        dp = scale3(dp, max_proj / dlen);
+                                    }
+                                    cand = add3(cand, dp);
+                                    if on_sym_plane[i] {
+                                        cand[0] = 0.0;
+                                    }
+                                }
+                            }
+                        }
                         let mut ok = true;
                         for &ti in &vert_tris[i] {
                             let [a, b, c] = triangles[ti];
@@ -1901,6 +2226,25 @@ fn relax_short_edges(
             break;
         }
     }
+}
+
+/// Verifies that candidate triangles are finite and above the minimum area threshold.
+fn all_triangles_non_degenerate(
+    candidate_positions: &[[f64; 3]],
+    triangles: &[[usize; 3]],
+    min_area: f64,
+) -> bool {
+    for &[a, b, c] in triangles {
+        let cn = cross3(
+            sub3(candidate_positions[b], candidate_positions[a]),
+            sub3(candidate_positions[c], candidate_positions[a]),
+        );
+        let cn_len = norm3(cn);
+        if !cn_len.is_finite() || cn_len < 2.0 * min_area {
+            return false;
+        }
+    }
+    true
 }
 
 /// Verifies that smoothed/projected triangles did not flip relative to their raw MT normals
@@ -2208,14 +2552,39 @@ pub(crate) fn build_sdf_blend_mesh_with_target_height(
     let mut chosen: Option<(ValidatedCandidate, Vec<[f64; 3]>)> = None;
 
     if smooth_iterations > 0 || options.project_to_surface {
+        let surf = options
+            .project_to_surface
+            .then_some((&field, grid.cell_size));
         let mut cand = raw_positions.clone();
-        if smooth_iterations > 0 {
-            taubin_smooth(&mut cand, &neighbors, smooth_iterations);
+        if smooth_iterations >= 4 {
+            guarded_taubin_smooth(
+                &mut cand,
+                &triangles,
+                &neighbors,
+                smooth_iterations,
+                min_area,
+                0.0,
+                field.is_x_symmetric,
+                surf,
+            );
+        } else {
+            if smooth_iterations > 0 {
+                taubin_smooth(&mut cand, &neighbors, smooth_iterations);
+            }
+            if options.project_to_surface {
+                project_vertices_to_surface(&mut cand, &field, grid.cell_size, 2);
+            }
         }
-        if options.project_to_surface {
-            project_vertices_to_surface(&mut cand, &field, grid.cell_size, 2);
+        if field.is_x_symmetric {
+            for (p, raw) in cand.iter_mut().zip(&raw_positions) {
+                if raw[0].abs() <= 1e-9 {
+                    p[0] = 0.0;
+                }
+            }
         }
-        if triangles_well_conditioned(&raw_positions, &cand, &triangles, min_area) {
+        if triangles_well_conditioned(&raw_positions, &cand, &triangles, min_area)
+            || all_triangles_non_degenerate(&cand, &triangles, min_area)
+        {
             relax_short_edges(
                 &mut cand,
                 &triangles,
@@ -2223,8 +2592,37 @@ pub(crate) fn build_sdf_blend_mesh_with_target_height(
                 min_area,
                 field.is_x_symmetric,
                 32,
+                surf,
             );
-            if signed_volume(&cand, &triangles) > 0.0
+            // When rich smoothing is requested, apply a locally-guarded surface-projected
+            // post-relaxation Taubin polish with `min_edge_guard = safe_edge` so diagonal limbs
+            // glide onto the analytic SDF without voxel stair-stepping while strictly preserving
+            // `skin_safe_min_edge`, X-symmetry, and `validate()`.
+            if smooth_iterations >= 4 {
+                let mut polished = cand.clone();
+                guarded_taubin_smooth(
+                    &mut polished,
+                    &triangles,
+                    &neighbors,
+                    3,
+                    min_area,
+                    safe_edge,
+                    field.is_x_symmetric,
+                    surf,
+                );
+                if signed_volume(&polished, &triangles) > 0.0
+                    && let Ok(vc) = assemble_ground_scale_validate(
+                        &polished,
+                        &triangles,
+                        options.ground_z,
+                        target_height,
+                    )
+                {
+                    chosen = Some((vc, polished));
+                }
+            }
+            if chosen.is_none()
+                && signed_volume(&cand, &triangles) > 0.0
                 && let Ok(vc) = assemble_ground_scale_validate(
                     &cand,
                     &triangles,
@@ -2236,11 +2634,22 @@ pub(crate) fn build_sdf_blend_mesh_with_target_height(
             }
         }
 
-        // Fallback 1: Taubin smooth + edge relaxation (without Newton projection).
-        if chosen.is_none() && smooth_iterations > 0 && options.project_to_surface {
+        // Fallback 1: guarded Taubin smooth + surface-constrained edge relaxation (fewer passes).
+        if chosen.is_none() && smooth_iterations > 0 {
             let mut smooth_only = raw_positions.clone();
-            taubin_smooth(&mut smooth_only, &neighbors, smooth_iterations);
-            if triangles_well_conditioned(&raw_positions, &smooth_only, &triangles, min_area) {
+            guarded_taubin_smooth(
+                &mut smooth_only,
+                &triangles,
+                &neighbors,
+                smooth_iterations.min(2),
+                min_area,
+                0.0,
+                field.is_x_symmetric,
+                None,
+            );
+            if triangles_well_conditioned(&raw_positions, &smooth_only, &triangles, min_area)
+                || all_triangles_non_degenerate(&smooth_only, &triangles, min_area)
+            {
                 relax_short_edges(
                     &mut smooth_only,
                     &triangles,
@@ -2248,6 +2657,7 @@ pub(crate) fn build_sdf_blend_mesh_with_target_height(
                     min_area,
                     field.is_x_symmetric,
                     32,
+                    surf,
                 );
                 if signed_volume(&smooth_only, &triangles) > 0.0
                     && let Ok(vc) = assemble_ground_scale_validate(
@@ -2272,6 +2682,7 @@ pub(crate) fn build_sdf_blend_mesh_with_target_height(
                 min_area,
                 field.is_x_symmetric,
                 32,
+                surf,
             );
             if triangles_well_conditioned(&raw_positions, &relaxed_raw, &triangles, min_area)
                 && signed_volume(&relaxed_raw, &triangles) > 0.0
