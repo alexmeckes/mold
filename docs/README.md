@@ -18,11 +18,12 @@ For a task in progress, jump to [construction](#construction-and-solid-operation
 
 ## Build and use the engine
 
-- [Visual Showcase & Benchmark Summary](showcase/README.md): deterministic PBR showcase renders (`HeroBiped` turnaround, `MaterialGraph` stone archway, exact Boolean flange with callouts, compiled `ribstone_reach` zone), 20/20 blind benchmark highlights, and `mold lookdev` concept-art alignment guide.
+- [Visual Showcase & Benchmark Summary](showcase/README.md): 5 deterministic PBR showcase renders (smooth `HeroBiped` turnaround, `v0.4.0` procedural foliage grove, `MaterialGraph` stone archway, exact Boolean flange with callouts, compiled `ribstone_reach` zone), 20/20 blind benchmark highlights, and `mold lookdev` concept-art alignment guide.
 - [Mold Constitution](../CONSTITUTION.md): mission, hard engineering invariants, crate layering, and evidence standards.
-- [Changelog](../CHANGELOG.md): Phase 1–33 capability history and workspace refactoring log.
+- [Agent Handbook](../AGENTS.md): 12-crate architecture, 53-tool MCP & CLI command reference, and agent build/verification hygiene.
+- [Changelog](../CHANGELOG.md): `v0.1.0`–`v0.4.1` releases and Phase 1–33 capability history.
 - [Kiln, Bevy & WASM Runtime Integration Guide](kiln-wasm-integration.md): embed `mold-runtime` (`wasm32-unknown-unknown` & native) with HTTP `Range` streaming, frustum/instance batching, `TrimeshBvh`, `NavMesh`, and `CharacterAnimator`.
-- [MCP Daily-Driver Setup Guide](mcp-setup.md): connect `mold mcp` + `Mold • Studio 3.0` (`--live-port`) to Antigravity, Claude Desktop, Cursor, VS Code, or Python.
+- [MCP Daily-Driver Setup Guide](mcp-setup.md): connect `mold mcp` + `Mold • Studio 4.1` (`--live-port`) to Antigravity, Claude Desktop, Cursor, VS Code, or Python.
 - [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
 - [Agent workflow](agent-workflow.md): ordinary-session count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
