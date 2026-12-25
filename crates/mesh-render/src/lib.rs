@@ -24,7 +24,8 @@ pub use lookdev::{
 pub use overlays::{ColliderOverlayMesh, OverlayFlags, RenderOverlayData, SocketOverlay};
 pub use quality_audit::{
     GameplayAuditAngle, GameplayAuditOptions, GameplayReadabilityReport, GameplayViewMetrics,
-    ReadabilityWarning, VisualDiffReport, audit_gameplay_readability, compare_renders_png,
+    ReadabilityWarning, VisualDefectItem, VisualDefectReport, VisualDiffReport,
+    audit_gameplay_readability, audit_mesh_visual_defects, compare_renders_png,
 };
 pub use rasterizer::{
     CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RenderOutput, RenderResult,

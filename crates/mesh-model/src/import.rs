@@ -136,12 +136,9 @@ struct WorkingFace {
     is_filled: bool,
 }
 
-struct RawFace {
-    vertices: Vec<usize>,
-    corner_uvs: Vec<[f32; 2]>,
-    corner_colors: Option<Vec<[f32; 4]>>,
-    material: u32,
-}
+#[path = "import_shading.rs"]
+mod import_shading;
+use import_shading::RawFace;
 
 fn validate_import_options(options: &ImportOptions) -> Result<(), ModelError> {
     if !options.scale.is_finite() || options.scale <= 0.0 {
@@ -1478,7 +1475,11 @@ fn build_and_repair_raw_mesh_with_map(
             fid,
             PolyFace {
                 quad_diagonal: None,
-                shading: FaceShading::Flat,
+                shading: if rf.smooth {
+                    FaceShading::Smooth
+                } else {
+                    FaceShading::Flat
+                },
                 vertices,
                 corner_uvs: rf.corner_uvs,
                 material: rf.material,
@@ -1650,12 +1651,7 @@ pub fn import_obj(text: &str, options: &ImportOptions) -> Result<ImportReport, M
                     verts.push(vi);
                     uvs.push(uv);
                 }
-                raw_faces.push(RawFace {
-                    vertices: verts,
-                    corner_uvs: uvs,
-                    corner_colors: None,
-                    material: mat_id,
-                });
+                raw_faces.push(RawFace::flat(verts, uvs, mat_id));
             }
             _ => {}
         }
@@ -1719,12 +1715,7 @@ pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
                 }
                 raw_positions.push([f64::from(x), f64::from(y), f64::from(z)]);
             }
-            raw_faces.push(RawFace {
-                vertices: vec![base, base + 1, base + 2],
-                corner_uvs: vec![[0.0, 0.0]; 3],
-                corner_colors: None,
-                material: 0,
-            });
+            raw_faces.push(RawFace::flat_tri(vec![base, base + 1, base + 2], 0));
         }
     } else {
         let text = std::str::from_utf8(bytes).map_err(|_| {
@@ -1765,12 +1756,7 @@ pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
                 raw_positions.push([x, y, z]);
                 loop_verts.push(idx);
                 if !in_loop && loop_verts.len() == 3 {
-                    raw_faces.push(RawFace {
-                        vertices: std::mem::take(&mut loop_verts),
-                        corner_uvs: vec![[0.0, 0.0]; 3],
-                        corner_colors: None,
-                        material: 0,
-                    });
+                    raw_faces.push(RawFace::flat_tri(std::mem::take(&mut loop_verts), 0));
                 }
             } else if first.eq_ignore_ascii_case("endloop") {
                 if loop_verts.len() != 3 {
@@ -1779,12 +1765,7 @@ pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
                         loop_verts.len()
                     )));
                 }
-                raw_faces.push(RawFace {
-                    vertices: std::mem::take(&mut loop_verts),
-                    corner_uvs: vec![[0.0, 0.0]; 3],
-                    corner_colors: None,
-                    material: 0,
-                });
+                raw_faces.push(RawFace::flat_tri(std::mem::take(&mut loop_verts), 0));
                 in_loop = false;
             }
         }
@@ -3243,6 +3224,11 @@ impl GlbExtractContext<'_> {
                 .ok_or_else(|| invalid("GLB primitive missing POSITION attribute"))?
                 as usize;
             let positions = read_glb_vec3_f32(self.doc, self.bin, pos_acc)?;
+            let normals = attrs
+                .get("NORMAL")
+                .and_then(Value::as_u64)
+                .and_then(|acc| read_glb_vec3_f32(self.doc, self.bin, acc as usize).ok())
+                .filter(|v| v.len() == positions.len());
             let uvs = match attrs.get("TEXCOORD_0").and_then(Value::as_u64) {
                 Some(uv_acc) => {
                     let parsed = read_glb_vec2_f32(self.doc, self.bin, uv_acc as usize)?;
@@ -3434,6 +3420,11 @@ impl GlbExtractContext<'_> {
                         col_buf[ordered[2]],
                     ]
                 });
+                let smooth = import_shading::glb_triangle_has_smooth_normals(
+                    &positions,
+                    normals.as_deref(),
+                    ordered,
+                );
                 self.raw_faces.push(RawFace {
                     vertices: vec![
                         base_vertex + ordered[0],
@@ -3443,6 +3434,7 @@ impl GlbExtractContext<'_> {
                     corner_uvs,
                     corner_colors,
                     material,
+                    smooth,
                 });
             }
         }
@@ -5464,12 +5456,8 @@ impl ThreeMfEmitContext<'_> {
                     [base_vertex + v1, base_vertex + v2, base_vertex + v3]
                 };
                 let material = self.resolve_material(obj.pid.as_deref(), obj.pindex, tri);
-                self.raw_faces.push(RawFace {
-                    vertices: verts.to_vec(),
-                    corner_uvs: vec![[0.0, 0.0]; 3],
-                    corner_colors: None,
-                    material,
-                });
+                self.raw_faces
+                    .push(RawFace::flat_tri(verts.to_vec(), material));
             }
         }
 

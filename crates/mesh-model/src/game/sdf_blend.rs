@@ -18,7 +18,7 @@ pub struct SdfBlendOptions {
     pub resolution: usize,
     /// Extra world-space padding around the primitive AABB before the 2-cell exterior margin.
     pub padding: f64,
-    /// Number of volume-preserving Taubin smoothing passes (`0..=8`).
+    /// Number of volume-preserving Taubin smoothing passes (`0..=12`).
     pub smooth_iterations: usize,
     /// Whether to apply damped Newton projection back onto the exact `f(p) = 0` isosurface.
     pub project_to_surface: bool,
@@ -2517,7 +2517,7 @@ pub(crate) fn build_sdf_blend_mesh_with_target_height(
         return Err(invalid("sdf_blend padding must be finite and >= 0"));
     }
     let resolution = options.resolution.clamp(12, 64);
-    let smooth_iterations = options.smooth_iterations.min(8);
+    let smooth_iterations = options.smooth_iterations.min(12);
 
     let field = compile_field(nodes)?;
     let grid = sample_grid(&field, resolution, options.padding)?;
@@ -2604,7 +2604,7 @@ pub(crate) fn build_sdf_blend_mesh_with_target_height(
                     &mut polished,
                     &triangles,
                     &neighbors,
-                    3,
+                    6,
                     min_area,
                     safe_edge,
                     field.is_x_symmetric,

@@ -17,7 +17,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::f64::consts::{PI, TAU};
+
+#[path = "world_kit_pieces.rs"]
+mod pieces;
 
 // ---------------------------------------------------------------------------
 // 1. Seam-Matched N × M Tiled Streaming World Terrain
@@ -1452,27 +1454,7 @@ fn build_modular_piece_mesh(
                 square(top_half, slab_h),
             ])?
         }
-        ModularPieceKind::Wall => {
-            let plinth_h = (h * 0.10).clamp(0.08, 0.35).min(h * 0.25);
-            let cornice_h = (h * 0.08).clamp(0.06, 0.28).min(h * 0.25);
-            let chamfer_z = (plinth_h * 0.25).min(cornice_h * 0.25).min(0.05);
-            let body_y = (half_t * 0.86).max(0.01);
-            let profile = [
-                [-half_t, 0.0],
-                [half_t, 0.0],
-                [half_t, plinth_h - chamfer_z],
-                [body_y, plinth_h],
-                [body_y, h - cornice_h],
-                [half_t, h - cornice_h + chamfer_z],
-                [half_t, h],
-                [-half_t, h],
-                [-half_t, h - cornice_h + chamfer_z],
-                [-body_y, h - cornice_h],
-                [-body_y, plinth_h],
-                [-half_t, plinth_h - chamfer_z],
-            ];
-            extrude_polygon_2d(&profile, ExtrudeAxis::X, -half_g, half_g)?
-        }
+        ModularPieceKind::Wall => pieces::build_sculpted_wall_mesh(g, h, half_g, half_t)?,
         ModularPieceKind::Doorway => {
             let door_half_w = (g * 0.26).clamp(0.12, half_g * 0.65);
             let door_h = (h * 0.72).clamp(0.4, h - 0.15);
@@ -1488,29 +1470,7 @@ fn build_modular_piece_mesh(
             ];
             extrude_polygon_2d(&profile, ExtrudeAxis::Y, -half_t, half_t)?
         }
-        ModularPieceKind::Archway => {
-            let mut arch_r = (g * 0.30).clamp(0.12, half_g * 0.70);
-            let crown_margin = (h * 0.12).max(0.10);
-            let spring_z = (h - crown_margin - arch_r).max(h * 0.35);
-            if spring_z + arch_r > h - 0.08 {
-                arch_r = (h - 0.08 - spring_z).max(0.08);
-            }
-            const ARCH_SEGS: usize = 5;
-            let mut profile = Vec::with_capacity(7 + ARCH_SEGS);
-            profile.push([-half_g, 0.0]);
-            profile.push([-arch_r, 0.0]);
-            for k in 0..=ARCH_SEGS {
-                let angle = PI * (1.0 - k as f64 / ARCH_SEGS as f64);
-                let ax = (f64::from(arch_r) * angle.cos()) as f32;
-                let az = (f64::from(spring_z) + f64::from(arch_r) * angle.sin()) as f32;
-                profile.push([ax, az]);
-            }
-            profile.push([arch_r, 0.0]);
-            profile.push([half_g, 0.0]);
-            profile.push([half_g, h]);
-            profile.push([-half_g, h]);
-            extrude_polygon_2d(&profile, ExtrudeAxis::Y, -half_t, half_t)?
-        }
+        ModularPieceKind::Archway => pieces::build_sculpted_archway_mesh(g, h, half_g, half_t)?,
         ModularPieceKind::Corner => {
             let profile = [
                 [-half_t, -half_t],
@@ -1523,28 +1483,7 @@ fn build_modular_piece_mesh(
             extrude_polygon_2d(&profile, ExtrudeAxis::Z, 0.0, h)?
         }
         ModularPieceKind::Pillar => {
-            let plinth_r = (half_t * 1.15).min(half_g * 0.45);
-            let shaft_bot_r = plinth_r * 0.72;
-            let shaft_top_r = plinth_r * 0.60;
-            let plinth_h = (h * 0.12).clamp(0.10, 0.40).min(h * 0.25);
-            let cap_h = (h * 0.12).clamp(0.10, 0.40).min(h * 0.25);
-            let oct = |apothem: f32, z: f32| -> Vec<[f32; 3]> {
-                let r = f64::from(apothem) / (PI / 8.0).cos();
-                (0..8)
-                    .map(|k| {
-                        let a = (k as f64 + 0.5) * TAU / 8.0;
-                        [(r * a.cos()) as f32, (r * a.sin()) as f32, z]
-                    })
-                    .collect()
-            };
-            loft_closed_rings(&[
-                oct(plinth_r, 0.0),
-                oct(plinth_r, plinth_h * 0.72),
-                oct(shaft_bot_r, plinth_h),
-                oct(shaft_top_r, h - cap_h),
-                oct(plinth_r, h - cap_h * 0.72),
-                oct(plinth_r, h),
-            ])?
+            loft_closed_rings(&pieces::build_sculpted_pillar_rings(h, half_g, half_t))?
         }
         ModularPieceKind::Stairs => {
             const STEPS: usize = 6;

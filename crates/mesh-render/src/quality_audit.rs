@@ -168,6 +168,30 @@ pub struct GameplayViewMetrics {
     pub role_mean_luminance: BTreeMap<String, f32>,
 }
 
+/// Actionable geometric/shading visual defect detected by [`audit_mesh_visual_defects`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct VisualDefectItem {
+    pub code: String,
+    pub severity: String,
+    pub message: String,
+    pub fix_hint: String,
+    pub metric_value: f32,
+    pub threshold: f32,
+}
+
+/// Deterministic geometric/shading auto-critique report catching common lookdev defects
+/// (faceted curved armor, floating detached shells, high-frequency staircasing ripples).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct VisualDefectReport {
+    pub curved_flat_edge_fraction: f32,
+    pub connected_shell_count: usize,
+    pub floating_shell_count: usize,
+    pub max_shell_gap_m: f32,
+    pub surface_ripple_score: f32,
+    pub defects: Vec<VisualDefectItem>,
+    pub clean: bool,
+}
+
 /// Complete perceptual gameplay-camera readability audit report.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GameplayReadabilityReport {
@@ -187,6 +211,7 @@ pub struct GameplayReadabilityReport {
     pub overall_readability_score: f32,
     pub passed: bool,
     pub warnings: Vec<ReadabilityWarning>,
+    pub visual_defects: VisualDefectReport,
 }
 
 /// Deterministic pixel-level visual regression report produced by [`compare_renders_png`].
@@ -552,6 +577,261 @@ fn count_negative_space_pockets(
     }
 
     holes + concave_pockets
+}
+
+/// Deterministically audit a [`PolyMesh`] for common visual-craft defects:
+/// - Curved surfaces accidentally left flat-shaded (`flat_shaded_curved_surface`)
+/// - Detached floating sub-shells (`disconnected_floating_shell`)
+/// - High-frequency normal-reversal staircasing ripples (`surface_staircasing_ripples`)
+pub fn audit_mesh_visual_defects(mesh: &PolyMesh) -> VisualDefectReport {
+    use mesh_model::{FaceShading, VertexId};
+
+    if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+        return VisualDefectReport {
+            clean: true,
+            ..VisualDefectReport::default()
+        };
+    }
+
+    // 1. Precompute geometric face normals, centroids, and edge -> incident faces map.
+    let mut face_normals: BTreeMap<FaceId, [f64; 3]> = BTreeMap::new();
+    let mut face_centroids: BTreeMap<FaceId, [f64; 3]> = BTreeMap::new();
+    let mut edge_faces: BTreeMap<(VertexId, VertexId), Vec<FaceId>> = BTreeMap::new();
+    let mut vert_faces: BTreeMap<VertexId, Vec<FaceId>> = BTreeMap::new();
+
+    for (&fid, face) in &mesh.faces {
+        if face.vertices.len() < 3 {
+            continue;
+        }
+        let mut c = [0.0_f64; 3];
+        let mut pts = Vec::with_capacity(face.vertices.len());
+        for &vid in &face.vertices {
+            if let Some(&p) = mesh.vertices.get(&vid) {
+                let p64 = [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])];
+                c[0] += p64[0];
+                c[1] += p64[1];
+                c[2] += p64[2];
+                pts.push(p64);
+                vert_faces.entry(vid).or_default().push(fid);
+            }
+        }
+        if pts.len() < 3 {
+            continue;
+        }
+        let inv = 1.0 / pts.len() as f64;
+        face_centroids.insert(fid, [c[0] * inv, c[1] * inv, c[2] * inv]);
+
+        // Newell normal for arbitrary n-gon / triangle.
+        let mut n = [0.0_f64; 3];
+        for i in 0..pts.len() {
+            let a = pts[i];
+            let b = pts[(i + 1) % pts.len()];
+            n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+            n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+            n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+        }
+        let n_len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if n_len.is_finite() && n_len > 1e-12 {
+            face_normals.insert(fid, [n[0] / n_len, n[1] / n_len, n[2] / n_len]);
+        }
+
+        for i in 0..face.vertices.len() {
+            let u = face.vertices[i];
+            let v = face.vertices[(i + 1) % face.vertices.len()];
+            let key = if u <= v { (u, v) } else { (v, u) };
+            edge_faces.entry(key).or_default().push(fid);
+        }
+    }
+
+    // 2. Curved flat-shading + concavity-reversal ripple metrics across interior edges.
+    let mut curved_edges = 0usize;
+    let mut curved_flat_edges = 0usize;
+    let mut smooth_edges = 0usize;
+    let mut face_edge_signs: BTreeMap<FaceId, (usize, usize)> = BTreeMap::new();
+
+    for ((u, v), inc) in &edge_faces {
+        if inc.len() != 2 {
+            continue;
+        }
+        let f0 = inc[0];
+        let f1 = inc[1];
+        let (Some(&n0), Some(&n1)) = (face_normals.get(&f0), face_normals.get(&f1)) else {
+            continue;
+        };
+        let dot = (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]).clamp(-1.0, 1.0);
+        let deg = dot.acos().to_degrees();
+        let s0 = mesh.faces[&f0].shading;
+        let s1 = mesh.faces[&f1].shading;
+
+        if (6.0..=55.0).contains(&deg) {
+            curved_edges += 1;
+            if s0 == FaceShading::Flat || s1 == FaceShading::Flat {
+                curved_flat_edges += 1;
+            }
+        }
+        if s0 == FaceShading::Smooth && s1 == FaceShading::Smooth && deg < 75.0 {
+            smooth_edges += 1;
+            if deg >= 14.0
+                && let (Some(&c0), Some(&c1), Some(&pu), Some(&pv)) = (
+                    face_centroids.get(&f0),
+                    face_centroids.get(&f1),
+                    mesh.vertices.get(u),
+                    mesh.vertices.get(v),
+                )
+            {
+                let _ = (pu, pv);
+                // Positive dot(c1 - c0, n0) => concave crease; negative => convex ridge.
+                let dc = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]];
+                let sign = dc[0] * n0[0] + dc[1] * n0[1] + dc[2] * n0[2];
+                for fid in [f0, f1] {
+                    let entry = face_edge_signs.entry(fid).or_insert((0, 0));
+                    if sign > 1e-6 {
+                        entry.0 += 1;
+                    } else if sign < -1e-6 {
+                        entry.1 += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    let curved_flat_edge_fraction = if curved_edges > 0 {
+        (curved_flat_edges as f32) / (curved_edges as f32)
+    } else {
+        0.0
+    };
+    let oscillating_faces = face_edge_signs
+        .values()
+        .filter(|&&(concave, convex)| concave > 0 && convex > 0)
+        .count();
+    let surface_ripple_score = if smooth_edges >= 24 && !mesh.faces.is_empty() {
+        (oscillating_faces as f32) / (mesh.faces.len() as f32)
+    } else {
+        0.0
+    };
+
+    // 3. Connected-component shell gap check (catches floating armor/attachments).
+    let mut visited: BTreeSet<FaceId> = BTreeSet::new();
+    let mut shells: Vec<(usize, [f32; 3], [f32; 3])> = Vec::new();
+    for &start_fid in mesh.faces.keys() {
+        if !visited.insert(start_fid) {
+            continue;
+        }
+        let mut stack = vec![start_fid];
+        let mut face_count = 0usize;
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        while let Some(fid) = stack.pop() {
+            face_count += 1;
+            if let Some(face) = mesh.faces.get(&fid) {
+                for &vid in &face.vertices {
+                    if let Some(&p) = mesh.vertices.get(&vid) {
+                        for k in 0..3 {
+                            lo[k] = lo[k].min(p[k]);
+                            hi[k] = hi[k].max(p[k]);
+                        }
+                    }
+                    if let Some(nbs) = vert_faces.get(&vid) {
+                        for &nf in nbs {
+                            if visited.insert(nf) {
+                                stack.push(nf);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if lo[0].is_finite() {
+            shells.push((face_count, lo, hi));
+        }
+    }
+
+    let connected_shell_count = shells.len();
+    let mut floating_shell_count = 0usize;
+    let mut max_shell_gap_m = 0.0_f32;
+    if shells.len() > 1 {
+        let primary_idx = shells
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, (cnt, _, _))| *cnt)
+            .map_or(0, |(idx, _)| idx);
+        let (_, p_lo, p_hi) = shells[primary_idx];
+        for (idx, (_, s_lo, s_hi)) in shells.iter().enumerate() {
+            if idx == primary_idx {
+                continue;
+            }
+            let mut gap_sq = 0.0_f32;
+            for k in 0..3 {
+                let g = if s_hi[k] < p_lo[k] {
+                    p_lo[k] - s_hi[k]
+                } else if p_hi[k] < s_lo[k] {
+                    s_lo[k] - p_hi[k]
+                } else {
+                    0.0
+                };
+                gap_sq += g * g;
+            }
+            let gap = gap_sq.sqrt();
+            if gap > max_shell_gap_m {
+                max_shell_gap_m = gap;
+            }
+            if gap > 0.025 {
+                floating_shell_count += 1;
+            }
+        }
+    }
+
+    let mut defects = Vec::new();
+    if curved_edges >= 24 && curved_flat_edge_fraction > 0.35 {
+        defects.push(VisualDefectItem {
+            code: "flat_shaded_curved_surface".into(),
+            severity: "warning".into(),
+            message: format!(
+                "{:.1}% of curved edges ({curved_flat_edges}/{curved_edges}) are flat-shaded",
+                curved_flat_edge_fraction * 100.0
+            ),
+            fix_hint: "Run set_auto_smooth(angle_deg=55.0) before export or preserve smooth GLB vertex normals.".into(),
+            metric_value: curved_flat_edge_fraction,
+            threshold: 0.35,
+        });
+    }
+    if floating_shell_count > 0 {
+        defects.push(VisualDefectItem {
+            code: "disconnected_floating_shell".into(),
+            severity: "warning".into(),
+            message: format!(
+                "{floating_shell_count} detached shell(s) float up to {:.3}m from the primary body",
+                max_shell_gap_m
+            ),
+            fix_hint: "Re-seat attachments closer to the parent body and run fit_equipment before compose_character.".into(),
+            metric_value: max_shell_gap_m,
+            threshold: 0.025,
+        });
+    }
+    if surface_ripple_score > 0.22 {
+        defects.push(VisualDefectItem {
+            code: "surface_staircasing_ripples".into(),
+            severity: "info".into(),
+            message: format!(
+                "High-frequency concave/convex surface ripples detected ({:.1}% of faces)",
+                surface_ripple_score * 100.0
+            ),
+            fix_hint: "Increase character base smoothing/resolution or run sculpt_stroke(brush='smooth') along limbs.".into(),
+            metric_value: surface_ripple_score,
+            threshold: 0.22,
+        });
+    }
+
+    let clean = defects.is_empty();
+    VisualDefectReport {
+        curved_flat_edge_fraction,
+        connected_shell_count,
+        floating_shell_count,
+        max_shell_gap_m,
+        surface_ripple_score,
+        defects,
+        clean,
+    }
 }
 
 /// Evaluate perceptual readability of `mesh` from gameplay camera distances/FOVs.
@@ -999,6 +1279,8 @@ pub fn audit_gameplay_readability(
     let sobel_score = (mean_sobel / 0.08).min(1.0) * 20.0;
     let overall_score = (cov_score + dist_score + contrast_score + sobel_score).clamp(0.0, 100.0);
 
+    let visual_defects = audit_mesh_visual_defects(mesh);
+
     Ok(GameplayReadabilityReport {
         camera_distance: options.camera_distance,
         fov_deg: options.fov_deg,
@@ -1016,6 +1298,7 @@ pub fn audit_gameplay_readability(
         overall_readability_score: overall_score,
         passed: warnings.is_empty(),
         warnings,
+        visual_defects,
     })
 }
 
