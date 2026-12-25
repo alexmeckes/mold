@@ -384,10 +384,10 @@ fn fair_character_base_mesh(mesh: &mut PolyMesh, target_height: f64) -> (f64, f6
     let safe_edge_sq = safe_edge * safe_edge;
     let min_cn_len = (target_height * target_height * 1e-9).max(1e-12);
 
-    const LAMBDA: f64 = 0.42;
-    const MU: f64 = -0.43;
+    const LAMBDA: f64 = 0.48;
+    const MU: f64 = -0.50;
 
-    for passes in [3usize, 2, 1] {
+    for passes in [8usize, 5, 3, 1] {
         let mut pos = base_pos.clone();
         let mut scratch = pos.clone();
         let mut ref_normals = base_ref_normals.clone();
@@ -598,7 +598,7 @@ pub fn build_character_base(
     let sdf_opts = SdfBlendOptions {
         resolution,
         padding: (0.025 * options.height).max(0.02),
-        smooth_iterations: 6,
+        smooth_iterations: 10,
         project_to_surface: true,
         ground_z: true,
     };

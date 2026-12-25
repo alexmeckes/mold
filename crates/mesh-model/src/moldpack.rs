@@ -1024,7 +1024,25 @@ pub fn compress_pack_textures_ktx2(
     pack: &MoldPack,
 ) -> Result<Vec<PackCompressedTexture>, ModelError> {
     use crate::game::texture_compress::{
-        inspect_ktx2, write_ktx2_bc1, write_ktx2_bc4, write_ktx2_bc5,
+        inspect_ktx2, write_ktx2_bc1, write_ktx2_bc4, write_ktx2_bc5, write_ktx2_bc7,
+    };
+
+    let has_variable_alpha = |color_type: png::ColorType, raw: &[u8], pixel_count: usize| -> bool {
+        match color_type {
+            png::ColorType::Rgba => raw
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .take(pixel_count)
+                .any(|px| px[3] < 255),
+            png::ColorType::GrayscaleAlpha => raw
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .take(pixel_count)
+                .any(|px| px[1] < 255),
+            _ => false,
+        }
     };
 
     let mut out = Vec::new();
@@ -1038,13 +1056,28 @@ pub fn compress_pack_textures_ktx2(
                 color_type,
                 png::ColorType::Grayscale | png::ColorType::GrayscaleAlpha
             );
+            let variable_alpha = has_variable_alpha(color_type, &raw, pixel_count);
             let role = classify_texture_role(asset, &tex.uri, is_gray);
             let (format, ktx2_bytes) = match role {
+                TextureChannelRole::AlbedoSrgb if variable_alpha => {
+                    let rgba = pixels_to_rgba(color_type, &raw, pixel_count)?;
+                    (
+                        PackTextureFormat::Ktx2Bc7Srgb,
+                        write_ktx2_bc7(width, height, &rgba, true, true)?,
+                    )
+                }
                 TextureChannelRole::AlbedoSrgb => {
                     let rgb = pixels_to_rgb(color_type, &raw, pixel_count)?;
                     (
                         PackTextureFormat::Ktx2Bc1,
                         write_ktx2_bc1(width, height, &rgb, true, true)?,
+                    )
+                }
+                TextureChannelRole::LinearColor if variable_alpha => {
+                    let rgba = pixels_to_rgba(color_type, &raw, pixel_count)?;
+                    (
+                        PackTextureFormat::Ktx2Bc7Unorm,
+                        write_ktx2_bc7(width, height, &rgba, true, false)?,
                     )
                 }
                 TextureChannelRole::LinearColor => {
