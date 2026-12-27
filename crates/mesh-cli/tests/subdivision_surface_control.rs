@@ -1,4 +1,4 @@
-mod common;
+use super::common;
 use serde_json::{Value, json};
 #[test]
 fn reference_discovery_scalar_regeneration_and_revision_guarded_cpu_reports() {

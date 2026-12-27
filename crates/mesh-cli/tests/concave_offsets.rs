@@ -1,5 +1,5 @@
+use super::common;
 use serde_json::{Value, json};
-mod common;
 fn run(reference: bool) -> Vec<Value> {
     let program: Value = serde_json::from_str(include_str!(
         "../../../artifacts/concave-offsets/offset-program.json"

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-
 use mesh_model::{
     BooleanKind, EdgeId, FaceShading, Operation, PolyEdge, PolyFace, PolyMesh, Primitive, Profile,
     ProfileHole, ProfileShape, VertexId,

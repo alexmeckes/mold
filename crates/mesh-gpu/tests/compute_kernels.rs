@@ -1,4 +1,3 @@
-#![forbid(unsafe_code)]
 //! Verification suite for real WGSL compute kernels in `crates/mesh-gpu`:
 //! 1. High-resolution (`64^3` / `128^3`) 3D SDF voxel grid evaluation (`sdf_grid.wgsl`).
 //! 2. Stack-based BVH2 ray-traced cosine-hemisphere AO baking (`bvh_ao_bake.wgsl`).

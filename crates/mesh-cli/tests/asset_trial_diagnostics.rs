@@ -1,6 +1,5 @@
 //! Intentional part overlap belongs in an assembly; mesh rejection stays atomic.
-mod common;
-
+use super::common;
 use serde_json::{Value, json};
 use std::fs;
 

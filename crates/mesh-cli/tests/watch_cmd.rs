@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-
 use mesh_cli::watch_cmd::{
     ReloadManifest, WatchConfig, ZoneWatcher, reload_manifest_path, sha256_hex,
 };

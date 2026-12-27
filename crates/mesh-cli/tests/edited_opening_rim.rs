@@ -1,5 +1,5 @@
+use super::common;
 use serde_json::{Value, json};
-mod common;
 #[test]
 fn default_gpu_jsonl_routes_edited_rims_and_reports_schema_and_capability() {
     let fixture: Value = serde_json::from_str(include_str!(
