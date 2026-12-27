@@ -70,6 +70,29 @@ pub use character_paint::{
     CharacterZoneMaterial, CharacterZoneRule, CharacterZoneTarget, FacialPaintSpec,
     synthesize_character_pbr,
 };
+pub mod character_garment;
+pub mod character_hardsurface;
+pub mod character_pbr;
+pub mod character_sculpt_mesh;
+pub mod character_subd;
+pub use character_garment::{BodyRegionPreset, GarmentKind, fit_garment_shell};
+pub use character_hardsurface::{
+    CharacterPartOptions, CharacterPartSpec, LoftRing, WeaponPreset, build_character_part,
+};
+pub use character_pbr::{
+    CharacterMaterialOptions, CharacterMaterialStyle, CharacterPbrOutput, TrimEdgeMode,
+    bake_cross_subtool_ao_and_curvature, bake_smart_material_maps, normalize_face_uvs,
+    pack_rgb_atlas, rasterize_ao_curvature_into_textures,
+    rasterize_ao_curvature_into_textures_blended,
+    synthesize_character_pbr as synthesize_smart_character_pbr,
+};
+pub use character_sculpt_mesh::{
+    BoneStation, BootStyle, CrossSectionKind, GnollHeadPartKind, HandPose, HeadPartKind,
+    SculptMeshOptions, SculptMeshSpec, SkullPartKind, build_sculpt_mesh,
+};
+pub use character_subd::{SubdCageOptions, SubdUvMode, build_subd_cage};
+#[cfg(test)]
+mod character_studio_tests;
 pub mod quad_retopo;
 pub use quad_retopo::{QuadRetopoOptions, QuadRetopoResult, quad_retopo_mesh};
 pub mod character_compose;
