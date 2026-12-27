@@ -3,6 +3,7 @@ name = "mesh-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+autotests = false
 default-run = "mold"
 
 [dependencies]
@@ -26,3 +27,15 @@ path = "src/bin/mold.rs"
 [[bin]]
 name = "mesh-cli"
 path = "src/bin/mesh-cli.rs"
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+
+[[test]]
+name = "cli"
+path = "tests/cli.rs"
+
+[[test]]
+name = "local_parts"
+path = "tests/local_parts.rs"

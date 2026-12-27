@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-
 use mesh_model::{
     BooleanKind, Operation, PolyMesh, Primitive,
     assembly::Frame,

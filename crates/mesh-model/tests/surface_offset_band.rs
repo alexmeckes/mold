@@ -1,7 +1,6 @@
+use super::support;
 use mesh_model::*;
 use std::collections::{BTreeMap, BTreeSet};
-#[path = "support/surface_fixture.rs"]
-mod support;
 
 fn rectangle(folded: bool) -> surface_offset_band::Params {
     // Signed intrinsic hinge distance, y. The right triangle has world edge

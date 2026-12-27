@@ -1,6 +1,5 @@
+use super::support;
 use mesh_model::*;
-#[path = "support/surface_fixture.rs"]
-mod support;
 #[test]
 fn unfolds_folded_surface_and_preserves_face_owned_fields() {
     for oblique in [false, true] {

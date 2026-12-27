@@ -109,7 +109,7 @@ Mold distinguishes **deterministic procedural pipeline throughput** from **blind
 | --- | ---: | --- |
 | **Live 20-brief blind novel-brief MCP trial (`v0.2.0`)** | **24.72 s** (`1.24 s/asset`) | **20/20 PASS (100%)** across 295 MCP calls & independent binary `.glb` grader ([report](benchmarks/blind_novel_briefs/MOLD_TRIAL_REPORT.md)): `python3 benchmarks/blind_novel_briefs/run_mold_trial.py --binary target/release/mold` |
 | 33-workflow MCP agent modeling suite (306 calls + PNG/GLB/STL/3MF/MOLDPAK1) | **3.41 s** (`5.68 s` cold) | **33/33 PASS** (`53` MCP tools, 33 isolated sessions): `python3 scripts/agent_modeling_benchmark.py --binary target/release/mold` |
-| Exact arrangement Boolean — 12,480-tri curved sphere `Difference` / `Union` | **157.5 ms** / **225.9 ms** | `cargo test --locked --release -p mesh-model --test arrangement_booleans -- --nocapture` |
+| Exact arrangement Boolean — 12,480-tri curved sphere `Difference` / `Union` | **157.5 ms** / **225.9 ms** | `cargo test --locked --release -p mesh-model arrangement_booleans -- --nocapture` |
 | Exact arrangement N-ary Boolean — 16-tool single-pass `Difference` | **197.1 ms** | 16 through-holes in 1 arrangement pass (`arrangement_booleans`, 8/8 PASS) |
 | `MOLDPAK1` 5-asset biome build + checksummed decode (`510.0 KiB`, 13 PNGs) | **150.4 ms** build / **1.11 ms** decode | `0.08 µs` header · `22.3 µs` index · `58.3 µs` lazy `guardian`: `cargo run --locked --release -p mold --example kiln_loader` |
 | HTTP `Range` streaming + frustum/physics/nav (`mold-runtime` standalone) | **311 B (0.11%)** header+index | `275.0 KiB` pack, `TrimeshBvh` raycast/capsule + `NavMesh` path: `cargo run --locked --release -p mold-runtime --example kiln_range_streamer` |

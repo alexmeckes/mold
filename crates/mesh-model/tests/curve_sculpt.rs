@@ -1,6 +1,5 @@
+use super::support;
 use mesh_model::*;
-#[path = "support/surface_fixture.rs"]
-mod support;
 fn params(brush: curve_sculpt::Brush) -> curve_sculpt::Params {
     curve_sculpt::Params {
         path: support::local(),

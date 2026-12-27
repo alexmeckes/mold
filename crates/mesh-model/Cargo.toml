@@ -3,6 +3,7 @@ name = "mesh-model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+autotests = false
 [dependencies]
 schemars.workspace = true
 mesh-core.workspace = true
@@ -17,3 +18,7 @@ thiserror.workspace = true
 serde_json.workspace = true
 mikktspace = { version = "0.3.0", default-features = false, features = ["glam"] }
 png = "0.18.1"
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
