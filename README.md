@@ -123,3 +123,7 @@ python3 scripts/check.py gpu         # + full workspace & actual GPU parity smok
 ```
 
 Guides: [AGENTS.md](AGENTS.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/README.md](docs/README.md) · [docs/agent-guide.md](docs/agent-guide.md) · [docs/showcase/README.md](docs/showcase/README.md) · [scripts/README.md](scripts/README.md)
+
+## License
+
+Mold is released under the [MIT License](LICENSE).
